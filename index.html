@@ -204,7 +204,7 @@ html.s3-boot-out #s3-splash{opacity:0}
 @keyframes s3spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#s3-splash i{animation:none!important}}
 </style>
-<style id="s3-track-css">.s3nav:not(.open) #tab-track:not(.active){display:none!important}@media print{body.print-track header,body.print-track #stats-ribbon,body.print-track #translator-bar,body.print-track #filter-section,body.print-track .trk-noprint,body.print-track .s3chip{display:none!important}body.print-track #view-track{display:block!important}}</style>
+<style id="s3-track-css">.s3nav:not(.open) #tab-track:not(.active){display:none!important}.s3nav:not(.open) #tab-dash:not(.active){display:none!important}@media print{body.print-track header,body.print-track #stats-ribbon,body.print-track #translator-bar,body.print-track #filter-section,body.print-track .trk-noprint,body.print-track .s3chip{display:none!important}body.print-track #view-track{display:block!important}}</style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900"><div id="s3-splash" aria-hidden="true"><i></i><span>E-Squad | Mr. Makaryous</span><div id="s3-quote" style="max-width:300px;text-align:center;background:var(--surf,#fff);color:var(--tx,#0f172a);border:1.5px solid var(--ac,#4f46e5);border-radius:16px;padding:10px 14px;font:600 13px/1.5 system-ui,sans-serif"><span id="s3-quote-t"></span><div style="font-size:11px;opacity:.65;margin-top:4px;font-weight:700">- Mr. Makaryous</div></div><script>window.S3QUOTES=["English is not a subject. It's a cheat code for life. Let's level up.","Three seconds a question, one giant leap for your English.","Mistakes are proof you're playing. Wrong answers are welcome here.","Your brain is the controller. English is the game. Press start.","Nobody was born speaking English. Everyone in this squad is mid-quest.","Learn one word a day and the dictionary starts getting nervous.","In this squad, 'I don't know' just means 'not yet'.","Grades fade. English stays. Let's build the part that stays."];window.S3Q=S3QUOTES[Math.floor(Math.random()*S3QUOTES.length)];document.getElementById("s3-quote-t").textContent="\u201c"+S3Q+"\u201d";</script></div></div>
 <script id="s3-audio">
@@ -5701,14 +5701,14 @@ const ago=t=>{if(!t)return'never';const m=(Date.now()-t)/6e4;return m<2?'just no
 function refreshChip(){const c=$('s3-chip');if(!c)return;if(!SESS){c.innerHTML='';return}
  let xp='';if(isStudent()){const p=getProg(SESS.id);const _tx=(p.xp||0)+((window.S3CLOUD&&S3CLOUD.tp)?S3CLOUD.tp(SESS.id).t:0),rk=rankOf(_tx);xp='<button class="s3pill s3rk" style="cursor:pointer" onclick="s3Ach()">'+(p.avatar||'🙂')+' '+rk.ic+' '+rk.n+' · '+_tx+'</button><span class="s3pill">🔥 '+(state.streak||0)+'</span>'}
  setTimeout(()=>ach.check(),50);if(window.s3Game)xp+='<button class="s3pill" style="cursor:pointer" onclick="s3Game.open()">🎮</button><button class="s3pill" style="cursor:pointer" onclick="s3Game.place()">🧭 Level</button>';c.innerHTML=xp+'<span class="s3pill">'+(isTeacher()?'👩‍🏫 Teacher':'🎓 '+esc(SESS.name))+'</span><button class="s3pill" onclick="s3Logout()" style="cursor:pointer">Log out</button>'}
-const TABS=['bank','quiz','read','write','exam','play','listen','notebook','srs','reference','worksheet','add','board','report','students','attend','track'];
-const LABEL={bank:'📝 Question Bank',quiz:'🎓 Exam practice',read:'📖 Reading',write:'✍️ Writing',exam:'✍️ Rewrite & Translation',play:'🎮 Play',listen:'🎧 Listening',notebook:'📓 Notebook',srs:'🎯 My weak points',reference:'📚 Study Guide',worksheet:'🖨️ Print exam paper',add:'➕ Add Questions',board:'🏆 Leaderboard',report:'📊 Reports',students:'👥 Students',attend:'🏫 Classroom mode',track:'📈 Tracker'};
-function allowed(t){if(!SESS)return false;if(t==='add'||t==='students'||t==='attend'||t==='track')return isTeacher();return true}
+const TABS=['bank','quiz','read','write','exam','play','listen','notebook','srs','reference','worksheet','add','board','report','students','attend','track','dash'];
+const LABEL={bank:'📝 Question Bank',quiz:'🎓 Exam practice',read:'📖 Reading',write:'✍️ Writing',exam:'✍️ Rewrite & Translation',play:'🎮 Play',listen:'🎧 Listening',notebook:'📓 Notebook',srs:'🎯 My weak points',reference:'📚 Study Guide',worksheet:'🖨️ Print exam paper',add:'➕ Add Questions',board:'🏆 Leaderboard',report:'📊 Reports',students:'👥 Students',attend:'🏫 Classroom mode',track:'📈 Tracker',dash:'📊 Dashboard'};
+function allowed(t){if(!SESS)return false;if(t==='add'||t==='students'||t==='attend'||t==='track'||t==='dash')return isTeacher();return true}
 window.switchTab=function(tab){if(!allowed(tab))tab='bank';state.currentTab=tab;
  TABS.forEach(t=>{const b=$('tab-'+t);if(b){b.className='tabbtn'+(t===tab?' active':'');b.style.display=allowed(t)?'':'none'}const v=$('view-'+t);if(v)v.classList.toggle('hidden',t!==tab)});
  $('filter-section').classList.toggle('hidden',tab!=='bank');
  if(tab==='quiz'&&window.s3Exam)s3Exam.render();if(tab==='read')s3RW.renderRead();if(tab==='write')s3RW.renderWrite();if(tab==='exam')renderExamDrills();if(tab==='srs')renderSRSDashboard();if(tab==='worksheet')WS.render();if(tab==='add')renderCustomQuestionsList();if(window.s3Engage)s3Engage.render(tab);
- if(tab==='play'&&window.s3Play)s3Play.render();if(tab==='listen'&&window.s3Listen)s3Listen.render();if(tab==='bank'&&window.s3Picker)s3Picker.mount();if(tab==='notebook'&&window.s3Nb)s3Nb.render();if(tab==='reference'){renderReferenceSheets();renderFlashcard()}if(tab==='board')renderBoard();if(tab==='report')renderReport();if(tab==='students')renderStudents();if(tab==='attend'&&window.s3Att)s3Att.render();if(tab==='track'&&window.s3Track)s3Track.render();window.scrollTo({top:0})};
+ if(tab==='play'&&window.s3Play)s3Play.render();if(tab==='listen'&&window.s3Listen)s3Listen.render();if(tab==='bank'&&window.s3Picker)s3Picker.mount();if(tab==='notebook'&&window.s3Nb)s3Nb.render();if(tab==='reference'){renderReferenceSheets();renderFlashcard()}if(tab==='board')renderBoard();if(tab==='report')renderReport();if(tab==='students')renderStudents();if(tab==='attend'&&window.s3Att)s3Att.render();if(tab==='track'&&window.s3Track)s3Track.render();if(tab==='dash'&&window.s3Dash)s3Dash.render();window.scrollTo({top:0})};
 
 /* ---------- GATE (login) ---------- */
 let gateMode='student';
@@ -5859,7 +5859,7 @@ function boot(){
  nav.innerHTML=TABS.map(t=>'<button onclick="switchTab(\''+t+'\')" id="tab-'+t+'" class="tabbtn">'+LABEL[t]+(t==='srs'?' <span id="srs-due-badge" class="px-1.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">0</span>':'')+'</button>').join('');nav.insertAdjacentHTML('beforeend','<button type="button" id="tab-more" class="tabbtn" onclick="this.parentNode.classList.toggle(\'open\')">More ▾</button>');
  const chip=document.createElement('div');chip.className='s3chip';chip.innerHTML='<select id="s3-theme" class="s3pill" style="cursor:pointer" onchange="s3Theme(this.value)">'+THEMES.map(t=>'<option value="'+t[0]+'">🎨 '+t[1]+'</option>').join('')+'</select><span id="s3-chip" class="s3chip"></span>';
  nav.parentElement.insertBefore(chip,nav);$('s3-theme').value=document.documentElement.getAttribute('data-theme');
- const main=document.querySelector('main');['board','report','students','attend','track','play','listen','notebook'].forEach(t=>{const s=document.createElement('section');s.id='view-'+t;s.className='hidden space-y-4';main.appendChild(s)});
+ const main=document.querySelector('main');['board','report','students','attend','track','dash','play','listen','notebook'].forEach(t=>{const s=document.createElement('section');s.id='view-'+t;s.className='hidden space-y-4';main.appendChild(s)});
  const g=document.createElement('div');g.id='s3-gate';g.className='no-print';document.body.appendChild(g);
  // voice picker in ribbon
  const vr=$('voice-rate');if(vr){const sp=document.createElement('select');sp.id='s3-voice';sp.className='bg-transparent text-indigo-100 font-semibold focus:outline-none cursor-pointer';sp.style.maxWidth='170px';sp.onchange=e=>s3Voice(e.target.value);vr.parentElement.appendChild(sp);const st=document.createElement('span');st.id='s3-vstat';st.style.cssText='flex-basis:100%;font-size:11px;opacity:.9';vr.parentElement.appendChild(st)}
@@ -8149,12 +8149,12 @@ function openD(){let h='<div style="display:flex;justify-content:space-between;a
  let dcg={};try{dcg=JSON.parse(localStorage.getItem('s3_drg')||'{}')}catch(e){}
  const grp=(t,x,def)=>{if(!x)return '';const o=(t in dcg)?dcg[t]:def;return '<h4 data-g="'+t+'" onclick="s3Shell.tgl(this)" style="cursor:pointer;user-select:none">'+t+'<span style="float:right;font-weight:400">'+(o?'▾':'▸')+'</span></h4><div class="drg"'+(o?'':' style="display:none"')+'>'+x+'</div>'};
  let dcMark='';try{if(stu&&window.DC&&!DC.seen())dcMark=' <span style="color:#4f46e5">🎴</span>'}catch(e){}
- h+=grp('Home',(stu?bt('s3Me.profile()','🪪 Profile')+bt('s3Loot.open()','🎁 Rewards','s3-loot-btn')+bt('s3Game.place()','🧭 My level (placement test)'):tv('profile','🪪 Profile')+tv('place','🧭 My level (placement test)')),true);
+ h+=grp('Home',(stu?bt('s3Me.profile()','🪪 Profile')+bt('s3Loot.open()','🎁 Rewards','s3-loot-btn')+bt('s3Game.place()','🧭 My level (placement test)'):tab('dash')+tv('profile','🪪 Profile')+tv('place','🧭 My level (placement test)')),true);
  if(!stu){
   h+=grp('Teacher · Students',tab('students')+bt('s3Me.pics()','🖼️ Student pictures'),true);
   h+=grp('Teacher · Class',tab('attend')+(window.s3Preview&&s3Preview.canShow()?bt('s3Preview.enter()','👁 Student view'):''),true);
   h+=grp('Teacher · Content',tab('add')+tab('worksheet'),true);
-  h+=grp('Teacher · Reports',tab('track')+tab('report')+bt('s3Rpt.tOpen()','🚩 Problem reports'),true);
+  h+=grp('Teacher · Reports',tab('dash')+tab('track')+tab('report')+bt('s3Rpt.tOpen()','🚩 Problem reports'),true);
  }
  h+=grp('Study',tab('bank')+tab('quiz')+tab('read')+tab('listen')+tab('write')+(stu?bt('s3Game.spk()','🗣️ Speaking'):tv('spk','🗣️ Speaking'))+tab('exam')+tab('srs')+tab('reference'),!stu);
  h+=grp('Play',bt("s3Shell.go('play')",'🎮 Play'+dcMark)+tab('board')+bt('s3Com.friends()',stu?'👥 Friends':'👥 Friendships'),true);
@@ -8377,6 +8377,7 @@ const attId=(cls,date)=>String(cls).replace(/[\/\s]+/g,'_')+'_'+date;
 C.attLoad=async function(cls){const F=fb.F,q=await F.getDocs(F.query(F.collection(fb.db,'attendance'),F.where('cls','==',cls)));const o={};q.forEach(d=>{const x=d.data();if(x.date)o[x.date]={absent:x.absent||[],n:x.n||0}});return o};
 C.attSave=async function(cls,date,absent){const F=fb.F;await Promise.race([F.setDoc(F.doc(fb.db,'attendance',attId(cls,date)),{cls,date,absent,n:0,updated:Date.now()}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))])};
 C.attDel=async function(cls,date){await fb.F.deleteDoc(fb.F.doc(fb.db,'attendance',attId(cls,date)))};
+C.attToday=async function(date){const F=fb.F,q=await F.getDocs(F.query(F.collection(fb.db,'attendance'),F.where('date','==',date)));const o={};q.forEach(d=>{const x=d.data();if(x.cls)o[x.cls]={absent:x.absent||[]}});return o};
 C.tp=function(id){const L=(C.mem&&C.mem['t'+id])||S().ls.get('s3_tp_'+id,null)||{};let t=0,w=0;const wk=Date.now()-7*864e5;for(const k in L){const e=L[k]||{};t+=e.n||0;if((e.t||0)>wk)w+=e.n||0}return{t,w}};
 C.award=async function(op){const F=fb.F,sr=F.doc(fb.db,'students',op.uid),br=F.doc(fb.db,'board',op.uid),tt=op.t||Date.now();
  await Promise.race([F.runTransaction(fb.db,async tx=>{const s=await tx.get(sr);if(!s.exists())throw{code:'not-found'};const d=s.data();if((d.tpLog||{})[op.id])return;const b=await tx.get(br);const up={};up['tpLog.'+op.id]={n:op.n||0,t:tt};if(op.wrong&&op.q!=null)up['tmis.'+op.id]={q:op.q,t:tt};if(op.drop)up['tmis.'+op.drop]=F.deleteField();tx.update(sr,up);if(b.exists()&&op.n){const x=b.data();tx.update(br,{xp:Math.max(0,(x.xp||0)+op.n),wxp:Math.max(0,(x.wxp||0)+op.n)})}}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);
@@ -9499,6 +9500,104 @@ window.s3Track={render:render,
   var rows=shown().map(function(s){var a=analyze(s);return [s.cls||'',s.name,a.x.xp,a.acc==null?'':a.acc,a.n].concat(SKILLS.map(function(k){var o=a.sk[k[0]];return o.n?pct(o.ok,o.n):''})).concat([a.speak&&a.speak.score!=null?a.speak.score:'',a.speak&&a.speak.lv?a.speak.lv[1]:'',a.x.last?new Date(a.x.last).toLocaleDateString():'']).map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(',')});
   var b=new Blob([[h.join(',')].concat(rows).join('\n')],{type:'text/csv'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='tracker_'+(st.cls==='all'?'all':st.cls)+'.csv';document.body.appendChild(l);l.click();l.remove()}};
 window.s3TrackTest={analyze:analyze,insights:insights};
+window.s3Track.analyze=analyze;
+})();
+</script>
+<script id="s3-dash">/* ===== S3 TEACHER DASHBOARD: one-screen overview of every class (read-only; reuses Tracker, Attendance and XP data, no new collections) ===== */
+(function(){
+var S=window.S3;if(!S)return;
+var $=function(id){return document.getElementById(id)},esc=S.esc,DAY=864e5;
+var st={days:7,all:false,att:null,attAt:0,attBusy:false,attErr:''};
+function students(){return S.CLS().students||[]}
+function classes(){var m={};students().forEach(function(s){if(s.cls)m[s.cls]=1});return Object.keys(m).sort()}
+function ready(){return !(window.S3CLOUD&&S3CLOUD.on&&!S3CLOUD.offline&&!S3CLOUD.fresh())}
+function ago(t){if(!t)return 'never';var d=Math.floor((Date.now()-t)/DAY);return d<=0?'today':d===1?'yesterday':d+' days ago'}
+function css(){if($('s3-dash-css'))return;var c=document.createElement('style');c.id='s3-dash-css';
+ c.textContent=''+
+ '#view-dash .dcard{background:var(--surf,#fff);border:1px solid var(--bd,#e2e8f0);border-radius:18px;padding:14px;animation:dashIn .3s ease both}'+
+ '@keyframes dashIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}'+
+ '#view-dash .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}'+
+ '#view-dash .dk{border:1px solid var(--bd,#e2e8f0);background:var(--surf2,#f8fafc);border-radius:14px;padding:9px 6px;text-align:center}'+
+ '#view-dash .dk b{display:block;font-size:20px;line-height:1.2;color:var(--ac,#4f46e5)}#view-dash .dk span{font-size:11px;font-weight:700;color:var(--mu,#64748b);text-transform:uppercase}'+
+ '#view-dash .dbar{height:6px;background:var(--bd,#e2e8f0);border-radius:99px;overflow:hidden;margin-top:5px}#view-dash .dbar i{display:block;height:100%;border-radius:99px;width:0;transition:width .6s ease}'+
+ '#view-dash .drow{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;font-size:14px;border-top:1px solid var(--bd,#e2e8f0)}'+
+ '@media(prefers-reduced-motion:reduce){#view-dash .dcard{animation:none}#view-dash .dbar i{transition:none}}';
+ document.head.appendChild(c)}
+/* ---- attendance for today: one small query (docs with today's date); falls back to the per-class loader the Attendance screen uses ---- */
+function today(){return S.dayKey()}
+async function loadAtt(force){
+ if(st.attBusy)return;if(!force&&st.att&&Date.now()-st.attAt<300000)return;
+ st.attBusy=true;st.attErr='';var out={},d=today();
+ try{
+  if(window.S3CLOUD&&S3CLOUD.on){
+   var r=null;
+   try{if(S3CLOUD.attToday)r=await S3CLOUD.attToday(d)}catch(e){r=null}
+   if(r){out=r}else{for(var c of classes()){var rec=await S3CLOUD.attLoad(c);if(rec[d])out[c]={absent:rec[d].absent||[]}}}
+  }else{var all=S.ls.get('s3_att_v1',{});Object.keys(all).forEach(function(c){var x=all[c]&&all[c][d];if(x)out[c]={absent:x.absent||[]}})}
+  st.att=out;st.attAt=Date.now()
+ }catch(e){st.attErr='Attendance could not be loaded.';if(!st.att)st.att={}}
+ st.attBusy=false}
+/* ---- numbers per class ---- */
+function build(){
+ var T=window.s3Track,out=[];
+ classes().forEach(function(c){
+  var L=students().filter(function(s){return s.cls===c}),A=L.map(function(s){return T.analyze(s)});
+  var act=0,accs=[],un={};
+  A.forEach(function(a){
+   if(a.x.last&&Date.now()-a.x.last<7*DAY)act++;
+   var n=a.n||a.x.att||0,ac=a.n?a.acc:(a.x.att?a.x.acc:null);if(n>=5&&ac!=null)accs.push(ac);
+   Object.keys(a.un).forEach(function(u){var o=un[u]=un[u]||{n:0,ok:0};o.n+=a.un[u].n;o.ok+=a.un[u].ok})});
+  var weak=null;Object.keys(un).forEach(function(u){var o=un[u];if(o.n<15)return;var p=Math.round(o.ok/o.n*100);if(!weak||p<weak.p)weak={u:u,p:p,n:o.n}});
+  var top=A.slice().sort(function(m,n){return (n.x.xp||0)-(m.x.xp||0)}).filter(function(a){return (a.x.xp||0)>0}).slice(0,3).map(function(a){return{id:a.s.id,name:a.s.name,xp:a.x.xp}});
+  var rec=st.att?st.att[c]:null,ids={};L.forEach(function(s){ids[s.id]=1});
+  var absent=rec?(rec.absent||[]).filter(function(i){return ids[i]}).length:0;
+  out.push({c:c,n:L.length,act:act,acc:accs.length?Math.round(accs.reduce(function(m,n){return m+n},0)/accs.length):null,top:top,weak:weak,taken:!!rec,present:L.length-absent,absent:absent})});
+ return out}
+function inactive(days){
+ var now=Date.now(),L=students().filter(function(s){var x=S.statsFor(s);return !x.last||now-x.last>=days*DAY}).map(function(s){var x=S.statsFor(s);return{s:s,last:x.last||0}});
+ L.sort(function(a,b){return (a.last||0)-(b.last||0)||String(a.s.name).localeCompare(b.s.name)});return L}
+/* ---- screen ---- */
+function colAcc(p){return p==null?'#94a3b8':p>=75?'#16a34a':p>=50?'#f59e0b':'#e11d48'}
+function kpi(b,l){return '<div class="dk"><b>'+b+'</b><span>'+l+'</span></div>'}
+function classCard(r){
+ var attTxt=r.taken?r.present+' / '+r.n:'Not taken',attSub=r.taken?(r.absent?r.absent+' absent':'All present'):'Attendance';
+ var medals=['🥇','🥈','🥉'];
+ var top=r.top.length?r.top.map(function(t,i){return '<div class="drow"><span>'+medals[i]+' '+esc(t.name)+'</span><b>'+t.xp+' XP</b></div>'}).join(''):'<div class="drow"><span class="s3sub">No XP yet</span></div>';
+ var weak=r.weak?'<div class="drow"><span>🎯 Weakest unit</span><b style="color:'+colAcc(r.weak.p)+'">Unit '+esc(r.weak.u)+' · '+r.weak.p+'%</b></div>':'<div class="drow"><span>🎯 Weakest unit</span><span class="s3sub">Not enough data</span></div>';
+ var actP=r.n?Math.round(r.act/r.n*100):0;
+ return '<div class="dcard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:19px">Class '+esc(r.c)+'</b><button class="s3btn ghost" style="padding:5px 12px;font-size:12px" onclick="s3Dash.open(\''+esc(r.c)+'\')">Details ›</button></div>'+
+  '<div class="dgrid">'+kpi(r.n,'Students')+kpi(attTxt,attSub)+kpi(r.act+' / '+r.n,'Active this week')+kpi(r.acc==null?'-':r.acc+'%','Avg accuracy')+'</div>'+
+  '<div class="dbar"><i data-w="'+actP+'" style="background:var(--ac,#4f46e5)"></i></div><div class="s3sub" style="font-size:11px;margin:3px 0 8px">'+actP+'% of the class practised in the last 7 days</div>'+
+  '<div style="font-size:12px;font-weight:700;color:var(--mu,#64748b);text-transform:uppercase;margin-top:6px">Top 3 by XP</div>'+top+weak+'</div>'}
+function render(){
+ var v=$('view-dash');if(!v)return;css();if(!S.isTeacher()){v.innerHTML='';return}
+ if(!ready()){v.innerHTML='<div class="s3sub" style="padding:20px;text-align:center">Loading... ⏳</div>';S3CLOUD.load().then(render);return}
+ if(!st.att&&!st.attBusy){v.innerHTML='<div class="s3sub" style="padding:20px;text-align:center">Loading... ⏳</div>';loadAtt().then(render);return}
+ try{
+  var R=build(),tot=R.reduce(function(a,r){a.n+=r.n;a.act+=r.act;return a},{n:0,act:0}),
+   pres=R.filter(function(r){return r.taken}).reduce(function(a,r){a.p+=r.present;a.n+=r.n;return a},{p:0,n:0}),
+   notTaken=R.filter(function(r){return !r.taken}).length;
+  var IN=inactive(st.days),shown=st.all?IN:IN.slice(0,8);
+  var chips=[3,7,14].map(function(d){return '<button class="s3btn '+(st.days===d?'':'ghost')+'" style="padding:5px 12px;font-size:12px" onclick="s3Dash.days('+d+')">'+d+' days</button>'}).join(' ');
+  var list=shown.map(function(z){return '<div class="drow" style="cursor:pointer" onclick="s3Dash.student(\''+esc(z.s.id)+'\')"><span><b>'+esc(z.s.name)+'</b> <span class="s3sub">'+esc(z.s.cls||'')+'</span></span><span class="s3sub" style="white-space:nowrap">'+(z.last?ago(z.last):'Never practised')+'</span></div>'}).join('');
+  var more=IN.length>8?'<div style="text-align:center;margin-top:8px"><button class="s3btn ghost" style="font-size:12px;padding:6px 14px" onclick="s3Dash.toggle()">'+(st.all?'Show less':'Show all ('+IN.length+')')+'</button></div>':'';
+  var dt=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Cairo'});
+  v.innerHTML='<div style="display:grid;gap:12px;max-width:560px;margin:0 auto">'+
+   '<div class="dcard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div style="font-size:20px;font-weight:800">📊 Dashboard</div><div class="s3sub">'+esc(dt)+'</div></div><button class="s3btn ghost" style="padding:6px 12px;font-size:12px" onclick="s3Dash.refresh()">↻ Refresh</button></div>'+
+   '<div class="dgrid" style="grid-template-columns:1fr 1fr 1fr">'+kpi(tot.n,'Students')+kpi(tot.act,'Active this week')+kpi(pres.n?pres.p+'/'+pres.n:'-','Present today')+'</div>'+
+   (notTaken?'<div class="s3sub">Attendance not taken yet for '+notTaken+(notTaken===1?' class':' classes')+'.</div>':'')+(st.attErr?'<div class="s3sub" style="color:#e11d48">'+esc(st.attErr)+'</div>':'')+'</div>'+
+   (R.length?R.map(classCard).join(''):'<div class="dcard s3sub">No students yet.</div>')+
+   '<div class="dcard"><div style="font-size:17px;font-weight:800">😴 Not practised lately</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">'+chips+'</div><div class="s3sub">'+IN.length+(IN.length===1?' student has':' students have')+' not practised in '+st.days+'+ days. Tap a name for the profile.</div>'+(list?'<div style="margin-top:6px">'+list+'</div>':'<div class="s3sub" style="margin-top:8px">Everyone practised recently. 🎉</div>')+more+'</div>'+
+   '<div class="s3sub" style="text-align:center;font-size:11px">Same numbers as Tracker, Attendance and Leaderboard. Nothing here changes any data.</div></div>';
+  requestAnimationFrame(function(){requestAnimationFrame(function(){Array.prototype.forEach.call(v.querySelectorAll('.dbar i[data-w]'),function(e){e.style.width=e.getAttribute('data-w')+'%'})})})
+ }catch(e){console.warn('dash',e);v.innerHTML='<div class="dcard">The dashboard could not load. Use Tracker instead.<div class="s3sub">'+esc(e&&e.message||'')+'</div></div>'}}
+window.s3Dash={render:render,
+ days:function(d){st.days=d;st.all=false;render()},
+ toggle:function(){st.all=!st.all;render()},
+ refresh:function(){st.att=null;st.attAt=0;var go=function(){loadAtt(true).then(render)};var v=$('view-dash');if(v)v.innerHTML='<div class="s3sub" style="padding:20px;text-align:center">Loading... ⏳</div>';if(window.S3CLOUD&&S3CLOUD.on)S3CLOUD.load().then(go);else go()},
+ open:function(c){try{s3Track.mode('classes');s3Track.cls(c);switchTab('track')}catch(e){}},
+ student:function(id){try{s3Track.mode('students');s3Track.open(id);switchTab('track')}catch(e){}}};
+window.s3DashTest={build:build,inactive:inactive};
 })();
 </script>
 <script id="s3-community">/* S3 Community: student profiles, friends, cheers. Uses only new collections: publicProfiles, friendProfiles, friendships, friendRequests, blocks, cheers. */
