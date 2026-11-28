@@ -46,8 +46,8 @@
       .print-avoid-break { page-break-inside: avoid; break-inside: avoid; }
     }
   /* ===== S3 UPGRADE: themes + modern UI ===== */
-html{--bg:#f4f6fb;--surf:#ffffff;--surf2:#f1f4f9;--bd:#e3e8f0;--tx:#0f172a;--mu:#64748b;--ac:#4f46e5;--ac2:#4338ca;--acs:#eef2ff;--acb:#c7d2fe;--acink:#3730a3;--acd:#1e1b4b;--ok:#059669;--okbg:#d1fae5;--okink:#064e3b;--nobg:#ffe4e6;--noink:#881337;--wnbg:#fef3c7;--wnink:#78350f;--acfg:#fff;--glow:rgba(79,70,229,.18)}
-html[data-theme=dark]{--bg:#0b1220;--surf:#131c2e;--surf2:#1a2438;--bd:#27334a;--tx:#e8edf7;--mu:#93a1ba;--ac:#818cf8;--ac2:#6366f1;--acs:#1e2547;--acb:#38407a;--acink:#c7d2fe;--acd:#0a0f1d;--okbg:#0c3b2c;--okink:#a7f3d0;--nobg:#4a1424;--noink:#fecdd3;--wnbg:#3d2c0a;--wnink:#fde68a;--acfg:#0f172a;--acbtn2:#818cf8;--glow:rgba(129,140,248,.2);color-scheme:dark}
+html{--bg:#f4f6fb;--surf:#ffffff;--surf2:#f1f4f9;--bd:#e3e8f0;--tx:#0f172a;--mu:#64748b;--ac:#3B82F6;--ac2:#1D4ED8;--acs:#EFF6FF;--acb:#BFDBFE;--acink:#1E40AF;--acd:#101B3D;--ok:#059669;--okbg:#d1fae5;--okink:#064e3b;--nobg:#ffe4e6;--noink:#881337;--wnbg:#fef3c7;--wnink:#78350f;--acfg:#fff;--glow:rgba(59,130,246,.18)}
+html[data-theme=dark]{--bg:#0b1220;--surf:#131c2e;--surf2:#1a2438;--bd:#27334a;--tx:#e8edf7;--mu:#93a1ba;--ac:#22D3EE;--ac2:#3B82F6;--acs:#182447;--acb:#2C4A6E;--acink:#A5E8F7;--acd:#0a0f1d;--okbg:#0c3b2c;--okink:#a7f3d0;--nobg:#4a1424;--noink:#fecdd3;--wnbg:#3d2c0a;--wnink:#fde68a;--acfg:#0f172a;--acbtn2:#22D3EE;--glow:rgba(34,211,238,.2);color-scheme:dark}
 html[data-theme=ocean]{--bg:#eef7fb;--surf:#fff;--surf2:#e6f2f8;--bd:#cfe4ee;--tx:#0b2a3a;--mu:#5b7b8c;--ac:#0284c7;--ac2:#0369a1;--acs:#e0f2fe;--acb:#bae6fd;--acink:#075985;--acd:#082f49;--acbtn:#0369a1;--acbtn2:#075985;--glow:rgba(2,132,199,.18)}
 html[data-theme=forest]{--bg:#f2f7f2;--surf:#fff;--surf2:#e9f2e9;--bd:#d3e5d3;--tx:#12301c;--mu:#5f7b66;--ac:#15803d;--ac2:#166534;--acs:#dcfce7;--acb:#bbf7d0;--acink:#14532d;--acd:#052e16;--glow:rgba(21,128,61,.18)}
 html[data-theme=sunset]{--bg:#fff6ef;--surf:#fff;--surf2:#fff0e4;--bd:#f6dcc8;--tx:#3a1d0b;--mu:#8a6a55;--ac:#ea580c;--ac2:#c2410c;--acs:#ffedd5;--acb:#fed7aa;--acink:#9a3412;--acd:#431407;--acbtn:#c2410c;--acbtn2:#9a3412;--glow:rgba(234,88,12,.2)}
@@ -5538,7 +5538,7 @@ const isTeacher=()=>SESS&&SESS.role==='teacher';window.s3IsTeacher=isTeacher;
 const toast=m=>{try{showToast(m)}catch(e){alert(m)}};
 
 /* ---------- THEMES ---------- */
-const THEMES=[['light','Light','#4f46e5'],['dark','Dark','#818cf8'],['ocean','Ocean','#0284c7'],['forest','Forest','#15803d'],['sunset','Sunset','#ea580c'],['rose','Rose','#e11d48'],['midnight','Midnight','#a78bfa'],['neon','Neon','#22d3ee'],['ember','Ember','#fb923c'],['aurora','Aurora','#0f766e'],['candy','Candy','#c026d3']];
+const THEMES=[['light','Light','#3B82F6'],['dark','Dark','#22D3EE'],['ocean','Ocean','#0284c7'],['forest','Forest','#15803d'],['sunset','Sunset','#ea580c'],['rose','Rose','#e11d48'],['midnight','Midnight','#a78bfa'],['neon','Neon','#22d3ee'],['ember','Ember','#fb923c'],['aurora','Aurora','#0f766e'],['candy','Candy','#c026d3']];
 function applyTheme(t){if(!THEMES.some(x=>x[0]===t))t='light';document.documentElement.setAttribute('data-theme',t);ls.set(K_THEME,t);const s=$('s3-theme');if(s)s.value=t}
 window.s3Theme=applyTheme;
 applyTheme(ls.get(K_THEME,window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
@@ -8149,7 +8149,7 @@ function openD(){let h='<div style="display:flex;justify-content:space-between;a
  let dcg={};try{dcg=JSON.parse(localStorage.getItem('s3_drg')||'{}')}catch(e){}
  const grp=(t,x,def)=>{if(!x)return '';const o=(t in dcg)?dcg[t]:def;return '<h4 data-g="'+t+'" onclick="s3Shell.tgl(this)" style="cursor:pointer;user-select:none">'+t+'<span style="float:right;font-weight:400">'+(o?'▾':'▸')+'</span></h4><div class="drg"'+(o?'':' style="display:none"')+'>'+x+'</div>'};
  let dcMark='';try{if(stu&&window.DC&&!DC.seen())dcMark=' <span style="color:#4f46e5">🎴</span>'}catch(e){}
- h+=grp('Home',(stu?bt('s3Me.profile()','🪪 Profile')+bt('s3Loot.open()','🎁 Rewards','s3-loot-btn')+bt('s3Game.place()','🧭 My level (placement test)'):tab('dash')+tv('profile','🪪 Profile')+tv('place','🧭 My level (placement test)')),true);
+ h+=grp('Home',(stu?bt('s3Me.profile()','🪪 Profile')+bt('s3Loot.open()','🎁 Rewards','s3-loot-btn')+bt('s3Game.place()','🧭 My level (placement test)'):tab('dash')+tv('profile','🪪 Profile')+tv('place','🧭 My level (placement test)'))+bt("window.open('./landing.html','_blank','noopener')",'🏠 E-Squad Home'),true);
  if(!stu){
   h+=grp('Teacher · Students',tab('students')+bt('s3Me.pics()','🖼️ Student pictures'),true);
   h+=grp('Teacher · Class',tab('attend')+(window.s3Preview&&s3Preview.canShow()?bt('s3Preview.enter()','👁 Student view'):''),true);
