@@ -298,6 +298,54 @@ try{if(window.speechSynthesis){var oc=speechSynthesis.cancel.bind(speechSynthesi
 </script>
 
 <script id="s3-fbconfig">window.S3_FB={apiKey:"AIzaSyDRk19Es3claWEYZybQT0QcMwQTl3xIIe0",authDomain:"english-3-sec.firebaseapp.com",projectId:"english-3-sec",storageBucket:"english-3-sec.firebasestorage.app",messagingSenderId:"563965840525",appId:"1:563965840525:web:1945655946be1045cde6c4"};</script>
+<script id="s3-demo-boot">
+/* E-Squad Demo Preview Mode (preview branch only).
+   Active ONLY with ?demo=pro or ?demo=new in the URL.
+   - Disables the cloud module entirely (window.S3_FB = null before s3-cloud loads):
+     no Firebase SDK is ever loaded, no reads, no writes, no sync.
+   - Seeds an isolated mock student (uid s3demo-pro / s3demo-new) in localStorage.
+   - Backs up any existing local session keys (restored by "Exit demo").
+   Without the parameter this script does nothing. */
+(function(){try{
+var m=/[?&]demo(?:=([a-z]+))?/i.exec(location.search||'');
+if(!m)return;
+var mode=String(m[1]||'pro').toLowerCase(); if(mode!=='new')mode='pro';
+var UID='s3demo-'+mode;
+window.S3_FB=null;
+window.__S3_DEMO__={mode:mode,uid:UID};
+var ls=window.localStorage;
+['s3_class_v1','s3_session_v1'].forEach(function(k){
+ try{ if(ls.getItem('s3demo_bak_'+k)===null){ var v=ls.getItem(k); if(v!==null)ls.setItem('s3demo_bak_'+k,v); } }catch(e){}
+});
+function ckey(t){try{var o={};new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(t).forEach(function(x){o[x.type]=x.value});return o.year+'-'+o.month+'-'+o.day}catch(e){var d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}}
+var NAME='Mazen Samir',CL='A';
+ls.setItem('s3_class_v1',JSON.stringify({teacher:{name:'Mr. Makaryous'},students:[{id:UID,name:NAME,cls:CL}],goal:250}));
+ls.setItem('s3_session_v1',JSON.stringify({role:'student',id:UID,name:NAME,cls:CL}));
+if(ls.getItem('s3demo_seeded_'+mode))return;
+var now=Date.now(),H=36e5,D=864e5,log=[],days={},i,j,t,ok,xp;
+if(mode==='pro'){
+ var kinds=['q','q','q','ls','tr'],units=[1,2,3,4,5],cats=['Grammar','Vocabulary','Language Functions','Reading'];
+ /* 6 past days, 14 entries/day, every 5th wrong (80% accuracy) */
+ for(j=6;j>=1;j--){
+  var dt=now-j*D; days[ckey(dt)]=true;
+  for(i=0;i<10;i++){ t=dt-6*H+i*13*60000; ok=((i+1)%5)!==0; xp=ok?(2+((i+j)%2)):0;
+   log.push({t:t,q:'q'+((j*37+i*11)%600+1),u:units[(i+j)%5],c:cats[(i+j)%4],ok:ok?1:0,xp:xp,k:kinds[(i+j)%5]});
+  }
+ }
+ /* today: 7 correct entries = 45 XP, plus last activity 2h ago (Unit 4) */
+ days[ckey(now)]=true;
+ var tx=[8,6,7,8,6,5,5];
+ for(i=0;i<7;i++){ log.push({t:now-(9-i)*47*60000,q:'q'+(700+i),u:5,c:'Grammar',ok:1,xp:tx[i],k:'q'}); }
+ log.push({t:now-25*60000,q:'g204',u:4,c:'Grammar',ok:1,xp:10,k:'q'});
+ ls.setItem('s3_prog_'+UID,JSON.stringify({log:log,xp:2340,best:14,cur:3,days:days,last:now-25*60000,dc:{d:ckey(now),f:{w:1,s:1,e:1}}}));
+}else{
+ ls.setItem('s3_prog_'+UID,JSON.stringify({log:[],xp:0,best:0,cur:0,days:{},last:0}));
+}
+if(!ls.getItem('sec3_qbank_v2_'+UID))ls.setItem('sec3_qbank_v2_'+UID,'{}');
+ls.setItem('s3demo_seeded_'+mode,'1');
+}catch(e){try{console.warn('s3-demo-boot',e)}catch(_){}}})();
+</script>
+
 <script id="s3-shuf">
 /* Option shuffling: options are reordered in memory per question (new order on every login and every quiz start).
    Saved progress is stored in the ORIGINAL option order ("canonical"), so reports/backups stay correct. */
@@ -13518,5 +13566,100 @@ view();
 tabBtn();
 })();
 </script>
+<script id="s3-demo-ui">
+/* E-Squad Demo Preview Mode - UI layer (preview branch only).
+   Renders only when window.__S3_DEMO__ is set by s3-demo-boot (?demo=pro|new).
+   - One-time mock answer/blob seed for the returning student, using REAL question
+     ids from the loaded pool so every dashboard stat card shows real-shaped data.
+     Written only to the demo uid's own localStorage keys; cloud is off in demo mode.
+   - Bottom DEMO bar: mode switcher, Light/Dark toggle, Exit demo (restores session). */
+(function(){try{
+var D=window.__S3_DEMO__; if(!D)return;
+var ls=window.localStorage;
+
+/* ---- one-time blob seed for the returning student ---- */
+function seedBlob(){
+ if(D.mode!=='pro')return;
+ var mk='s3demo_blob_'+D.uid; if(ls.getItem(mk))return;
+ var st=(typeof state!=='undefined')?state:null; if(!st||!st.allQuestions||st.allQuestions.length<200)return false;
+ if(!(window.S3&&S3.SESS&&S3.SESS()&&S3.SESS().id===D.uid))return false;
+ var L=st.allQuestions,ua={},i,q,n=Math.min(120,L.length);
+ for(i=0;i<n;i++){q=L[i];var nc=(q.c&&q.c.length)||4;
+  ua[q.id]=((i+1)%5!==0)?q.answer:((q.answer+1)%nc);}
+ var bm=[],sm={},now=Date.now();
+ for(i=n;i<Math.min(n+12,L.length);i++)bm.push(L[i].id);
+ for(i=0;i<Math.min(24,L.length);i++)sm[L[i].id]={level:2,consecutiveCorrect:3,nextReviewAt:null};
+ for(i=24;i<Math.min(32,L.length);i++)sm[L[i].id]={level:1,consecutiveCorrect:1,nextReviewAt:now+864e5};
+ st.userAnswers=ua; st.bookmarks=bm; st.srsMap=sm; st.streak=4;
+ try{window.saveState&&saveState()}catch(e){}
+ ls.setItem(mk,'1');
+ /* re-render home if it is showing so the cards pick up the numbers */
+ try{ var v=document.getElementById('view-home');
+  if(v&&!v.classList.contains('hidden')&&window.switchTab)switchTab('home');
+ }catch(e){}
+ return true;
+}
+var tries=0;
+var iv=setInterval(function(){
+ tries++;
+ var poolReady=(typeof state!=='undefined')&&state.allQuestions&&state.allQuestions.length>200;
+ if(poolReady&&seedBlob()){clearInterval(iv);return}
+ if(tries>60)clearInterval(iv);
+},500);
+document.addEventListener('s3-bank-loaded',function(){seedBlob()});
+
+/* ---- DEMO bar ---- */
+function isDark(){var t=document.documentElement.getAttribute('data-theme')||'light';return ['dark','midnight','neon','ember'].indexOf(t)>-1}
+function toggleTheme(){
+ var to=isDark()?'light':'dark';
+ document.documentElement.setAttribute('data-theme',to);
+ try{ls.setItem('s3_theme',JSON.stringify(to))}catch(e){}
+ try{var s=document.getElementById('s3-theme');if(s)s.value=to}catch(e){}
+ paint();
+}
+function go(u){location.href=u}
+function exitDemo(){
+ try{
+  ['s3_class_v1','s3_session_v1'].forEach(function(k){
+   var b=ls.getItem('s3demo_bak_'+k);
+   if(b!==null)ls.setItem(k,b); else ls.removeItem(k);
+   ls.removeItem('s3demo_bak_'+k);
+  });
+ }catch(e){}
+ location.href=location.pathname;
+}
+var bar;
+function paint(){
+ if(!bar)return;
+ var dk=isDark();
+ var tgl=document.getElementById('s3demo-tgl'); if(tgl)tgl.textContent=dk?'☀️ Light':'🌙 Dark';
+ var nb=document.getElementById('s3demo-new'),pb=document.getElementById('s3demo-pro');
+ if(nb)nb.style.fontWeight=D.mode==='new'?'800':'600';
+ if(pb)pb.style.fontWeight=D.mode==='pro'?'800':'600';
+}
+function build(){
+ if(document.getElementById('s3demo-bar'))return;
+ bar=document.createElement('div');
+ bar.id='s3demo-bar';
+ bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99997;background:var(--surf,#fff);color:var(--tx,#111);border-top:2px solid var(--ac,#4f46e5);box-shadow:0 -4px 18px rgba(0,0,0,.18);padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;font:600 12px/1.4 system-ui,sans-serif';
+ var btn='cursor:pointer;border:1px solid var(--bd,#ccc);background:var(--surf2,#f3f4f6);color:var(--tx,#111);border-radius:999px;padding:6px 12px;font:600 12px/1 system-ui,sans-serif';
+ bar.innerHTML='<span style="font-weight:800;color:var(--ac,#4f46e5)">🧪 DEMO PREVIEW</span>'
+  +'<span style="opacity:.8">sample student · mock data · nothing is saved or sent</span>'
+  +'<button id="s3demo-new" style="'+btn+'">🌱 New student</button>'
+  +'<button id="s3demo-pro" style="'+btn+'">📈 Returning student</button>'
+  +'<button id="s3demo-tgl" style="'+btn+'">🌙 Dark</button>'
+  +'<button id="s3demo-exit" style="'+btn+'" title="Restore your own session on this preview">Exit demo ✕</button>';
+ document.body.appendChild(bar);
+ document.body.style.paddingBottom='64px';
+ document.getElementById('s3demo-new').onclick=function(){go(location.pathname+'?demo=new')};
+ document.getElementById('s3demo-pro').onclick=function(){go(location.pathname+'?demo=pro')};
+ document.getElementById('s3demo-tgl').onclick=toggleTheme;
+ document.getElementById('s3demo-exit').onclick=exitDemo;
+ paint();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
+}catch(e){try{console.warn('s3-demo-ui',e)}catch(_){}}})();
+</script>
+
 </body>
 </html>
