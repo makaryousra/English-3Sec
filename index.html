@@ -13128,12 +13128,14 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
 </script>
 
 <script id="s3-home">
-/* ===== S3 HOME: Student Home Dashboard (Phase 1, Batch 2 - test copy) =====
+/* ===== S3 HOME: Student Dashboard, card-based (V57 redesign - test copy) =====
    Additive only. Injects its own CSS, creates view-home + a Home tab button,
    and wraps window.switchTab so students land on Home after login. Teachers
    are untouched. No existing feature, script, question data or JSON file is
    modified. Every number shown comes from the app's own stores
-   (S3.statsFor / S3.getProg / state / DC); nothing is invented. */
+   (S3.statsFor / S3.getProg / S3.CLS / state / DC / ppAvOf); nothing is invented.
+   Skin-ready: all visuals via CSS variables + grid areas, so future experience
+   themes (Modern/Gaming/Playful/Focus) can restyle without touching this JS. */
 (function(){
 'use strict';
 function $(i){return document.getElementById(i)}
@@ -13143,39 +13145,65 @@ function esc(s){try{if(window.S3&&S3.esc)return S3.esc(s)}catch(e){}
 function fmt(n){try{return Number(n||0).toLocaleString('en-US')}catch(e){return String(n)}}
 
 var CSS=[
-'#view-home{max-width:960px;margin:0 auto;padding:2px 2px 90px}',
-'.s3h-hero{position:relative;overflow:hidden;border-radius:20px;padding:22px 20px;color:#fff;background:linear-gradient(135deg,#0B1533 0%,#1E40AF 55%,#2563EB 100%);box-shadow:0 14px 34px -14px var(--ac,#3B82F6)}',
+'/* layout shell: grid areas let future skins rearrange sections in pure CSS */',
+'#view-home{max-width:980px;margin:0 auto;padding:2px 2px 90px;--s3h-r:18px;--s3h-gap:14px}',
+'.s3h-wrap{display:grid;gap:var(--s3h-gap);grid-template-areas:"welcome" "acts" "prog" "chal" "cont"}',
+'@media(min-width:760px){.s3h-wrap{grid-template-columns:1fr 1fr;grid-template-areas:"welcome welcome" "acts acts" "prog prog" "chal chal" "cont cont"}}',
+'.s3h-welcome{grid-area:welcome}.s3h-acts{grid-area:acts}.s3h-prog{grid-area:prog}.s3h-chal{grid-area:chal}.s3h-cont{grid-area:cont}',
+'/* section titles */',
+'.s3h-sec{margin:6px 2px 0}', 
+'.s3h-sec>h2{margin:0;font-size:15px;font-weight:800;color:var(--tx,#0f172a);letter-spacing:.2px;display:flex;align-items:center;gap:8px}',
+'.s3h-sec>h2:before{content:"";width:14px;height:4px;border-radius:99px;background:linear-gradient(90deg,var(--ac,#3B82F6),var(--ac2,#22D3EE))}',
+'/* welcome card */',
+'.s3h-hero{position:relative;overflow:hidden;border-radius:var(--s3h-r);padding:20px;color:#fff;background:var(--s3h-hero-bg,linear-gradient(135deg,#0B1533 0%,#1E40AF 55%,#2563EB 100%));box-shadow:0 14px 34px -14px var(--ac,#3B82F6)}',
 '.s3h-hero:after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.12);pointer-events:none}',
 '.s3h-hero:before{content:"";position:absolute;right:50px;bottom:-100px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}',
-'.s3h-hi{font-size:22px;font-weight:800;letter-spacing:.2px;position:relative;z-index:1}',
-'.s3h-sub{opacity:.92;font-size:13px;margin-top:4px;font-weight:600;position:relative;z-index:1}',
-'.s3h-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;position:relative;z-index:1}',
+'.s3h-hero-in{display:flex;align-items:center;gap:16px;position:relative;z-index:1;flex-wrap:wrap}',
+'.s3h-av{flex:0 0 auto;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.45);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#fff;overflow:hidden}',
+'.s3h-av img,.s3h-av svg{width:100%;height:100%;object-fit:cover;display:block}',
+'.s3h-hi{font-size:21px;font-weight:800;letter-spacing:.2px}',
+'.s3h-sub{opacity:.92;font-size:13px;margin-top:3px;font-weight:600}',
+'.s3h-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;position:relative;z-index:1}',
 '.s3h-chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}',
-'.s3h-grid{display:grid;gap:12px;margin-top:14px}',
-'@media(min-width:760px){.s3h-grid{grid-template-columns:1fr 1fr}}',
-'.s3h-card{background:var(--surf,#fff);border:1px solid var(--bd,#e2e8f0);border-radius:16px;padding:16px;box-shadow:0 8px 22px -16px rgba(2,6,23,.4)}',
+'/* generic card */',
+'.s3h-card{background:var(--surf,#fff);border:1px solid var(--bd,#e2e8f0);border-radius:var(--s3h-r);padding:16px;box-shadow:0 8px 22px -16px rgba(2,6,23,.4)}',
 '.s3h-card h3{margin:0 0 8px;font-size:15px;font-weight:800;color:var(--tx,#0f172a)}',
 '.s3h-muted{color:var(--mu,#64748b);font-size:12.5px;line-height:1.55;font-weight:600}',
 '.s3h-big{font-size:24px;font-weight:800;color:var(--tx,#0f172a);line-height:1.25;margin-bottom:2px}',
 '.s3h-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}',
+'/* activity grid */',
+'.s3h-actgrid{display:grid;gap:var(--s3h-gap);grid-template-columns:repeat(2,1fr);margin-top:10px}',
+'@media(min-width:900px){.s3h-actgrid{grid-template-columns:repeat(4,1fr)}}',
+'.s3h-act{position:relative;display:flex;flex-direction:column;gap:8px;text-align:left;border:1px solid var(--bd,#e2e8f0);background:var(--surf,#fff);border-radius:var(--s3h-r);padding:16px 14px;cursor:pointer;color:var(--tx,#0f172a);font-family:inherit;min-height:148px;box-shadow:0 8px 22px -18px rgba(2,6,23,.45);transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}',
+'.s3h-act:hover{transform:translateY(-2px);border-color:var(--s3h-tint,#3B82F6);box-shadow:0 12px 26px -14px var(--s3h-tint,#3B82F6)}',
+'.s3h-act .ic{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,var(--s3h-tint,#3B82F6),var(--s3h-tint2,#22D3EE))}',
+'.s3h-act .ic svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+'.s3h-act b{font-size:14.5px;font-weight:800}',
+'.s3h-act span{font-size:12px;color:var(--mu,#64748b);font-weight:600;line-height:1.45;flex:1}',
+'.s3h-act .go{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:var(--s3h-tint,#3B82F6)}',
+'.s3h-act .go svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}',
+'/* progress stat cards */',
+'.s3h-statgrid{display:grid;gap:10px;grid-template-columns:repeat(2,1fr);margin-top:10px}',
+'@media(min-width:760px){.s3h-statgrid{grid-template-columns:repeat(4,1fr)}}',
+'.s3h-stat{background:var(--surf,#fff);border:1px solid var(--bd,#e2e8f0);border-radius:var(--s3h-r);padding:14px 10px;text-align:center;box-shadow:0 8px 22px -18px rgba(2,6,23,.45)}',
+'.s3h-stat .ic2{width:34px;height:34px;margin:0 auto 6px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,var(--s3h-tint,#3B82F6),var(--s3h-tint2,#22D3EE))}',
+'.s3h-stat .ic2 svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+'.s3h-stat b{display:block;font-size:18px;color:var(--tx,#0f172a)}',
+'.s3h-stat span{font-size:12px;color:var(--mu,#64748b);font-weight:700}',
+'.s3h-bar{height:10px;border-radius:99px;background:var(--surf2,#e2e8f0);border:1px solid var(--bd,#e2e8f0);overflow:hidden;margin:6px 0 4px}',
+'.s3h-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--ac,#3B82F6),var(--ac2,#22D3EE));transition:width .4s ease}',
+'/* challenge + continue split */',
+'.s3h-split{display:grid;gap:var(--s3h-gap);margin-top:var(--s3h-gap)}',
+'@media(min-width:760px){.s3h-split{grid-template-columns:1fr 1fr}}',
+'.s3h-flag{border:2px solid transparent;background:linear-gradient(var(--surf,#fff),var(--surf,#fff)) padding-box,linear-gradient(135deg,var(--ac,#3B82F6),var(--ac2,#22D3EE)) border-box}',
 '.s3h-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;cursor:pointer;border-radius:12px;padding:12px 18px;min-height:44px;font-size:13px;font-weight:800;color:var(--acfg,#fff);background:linear-gradient(135deg,var(--acbtn,var(--ac,#3B82F6)),var(--acbtn2,var(--ac2,#22D3EE)));box-shadow:0 8px 18px -8px var(--ac,#3B82F6);transition:transform .12s ease}',
 '.s3h-btn:hover{transform:translateY(-1px)}',
 '.s3h-btn.ghost{background:var(--surf2,#f1f5f9);color:var(--tx,#0f172a);border:1px solid var(--bd,#e2e8f0);box-shadow:none}',
-'.s3h-bar{height:10px;border-radius:99px;background:var(--surf2,#e2e8f0);border:1px solid var(--bd,#e2e8f0);overflow:hidden;margin:6px 0 4px}',
-'.s3h-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--ac,#3B82F6),var(--ac2,#22D3EE));transition:width .4s ease}',
-'.s3h-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}',
-'@media(min-width:760px){.s3h-stats{grid-template-columns:repeat(4,1fr)}}',
-'.s3h-stat{background:var(--surf2,#f8fafc);border:1px solid var(--bd,#e2e8f0);border-radius:12px;padding:10px 8px;text-align:center}',
-'.s3h-stat b{display:block;font-size:17px;color:var(--tx,#0f172a)}',
-'.s3h-stat span{font-size:12px;color:var(--mu,#64748b);font-weight:700}',
-'.s3h-quick{display:grid;grid-template-columns:1fr;gap:10px;margin-top:6px}',
-'@media(min-width:560px){.s3h-quick{grid-template-columns:repeat(3,1fr)}}',
-'.s3h-q{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;border:1px solid var(--bd,#e2e8f0);background:var(--surf2,#f8fafc);border-radius:14px;padding:14px;cursor:pointer;color:var(--tx,#0f172a);font-family:inherit;transition:border-color .12s ease,box-shadow .12s ease}',
-'.s3h-q:hover{border-color:var(--ac,#3B82F6);box-shadow:0 10px 22px -14px var(--ac,#3B82F6)}',
-'.s3h-q .ic{font-size:22px}',
-'.s3h-q b{font-size:14px}',
-'.s3h-q span{font-size:12px;color:var(--mu,#64748b);font-weight:600}',
-'@media (prefers-reduced-motion:reduce){.s3h-btn,.s3h-q,.s3h-bar i{transition:none!important}}',
+'.s3h-kpi{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}',
+'.s3h-kpi>div{flex:1;min-width:110px;background:var(--surf2,#f8fafc);border:1px solid var(--bd,#e2e8f0);border-radius:12px;padding:10px;text-align:center}',
+'.s3h-kpi b{display:block;font-size:17px;color:var(--tx,#0f172a)}',
+'.s3h-kpi span{font-size:12px;color:var(--mu,#64748b);font-weight:700}',
+'@media (prefers-reduced-motion:reduce){.s3h-btn,.s3h-act,.s3h-bar i{transition:none!important}.s3h-act:hover{transform:none}}',
 '@media print{#view-home{display:none!important}}'
 ].join('\n');
 
@@ -13185,16 +13213,29 @@ function injectCss(){
  document.head.appendChild(st);
 }
 
-function tile(v,l){return '<div class="s3h-stat"><b>'+v+'</b><span>'+l+'</span></div>'}
-function qbtn(id,ic,t,s){return '<button type="button" class="s3h-q" id="'+id+'"><span class="ic">'+ic+'</span><b>'+t+'</b><span>'+s+'</span></button>'}
+/* consistent inline SVG iconography (stroke = currentColor; themeable) */
+var IC={
+ bank:'<svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3z"/><path d="M4 5v11"/><path d="M8 9h8M8 13h6"/></svg>',
+ exam:'<svg viewBox="0 0 24 24"><path d="M12 4 2 9l10 5 10-5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v5"/></svg>',
+ play:'<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 12v4M6 14h4M15.5 12.5h.01M18 15h.01"/></svg>',
+ review:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+ target:'<svg viewBox="0 0 24 24"><path d="M4 19V5m0 0h12l-2.5 3.5L16 12H4"/></svg>',
+ check:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/></svg>',
+ bolt:'<svg viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 8-11h-6z"/></svg>',
+ book:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/></svg>',
+ flame:'<svg viewBox="0 0 24 24"><path d="M12 3s5 4.5 5 9a5 5 0 0 1-10 0c0-2 1-3.7 2-5 .3 1.2 1 2 2 2.5C11 8 11.5 5 12 3z"/></svg>',
+ arrow:'<svg viewBox="0 0 24 24"><path d="M5 12h13m-5-5 5 5-5 5"/></svg>'
+};
 
 /* real app data only */
 function collect(){
- var d={name:'Student',first:'there',cls:'',xp:0,lvl:1,lvlPct:0,xpToday:0,wxp:0,ds:0,best:0,
-        total:0,answered:0,ok:0,acc:0,nextN:0,nextUnit:'',mastered:0,bookmarks:0,dcKnown:false,dcSeen:false};
+ var d={name:'Student',first:'there',cls:'',sid:'',xp:0,lvl:1,lvlPct:0,xpToday:0,wxp:0,goal:0,ds:0,best:0,
+        total:0,answered:0,ok:0,acc:0,nextN:0,nextUnit:'',mastered:0,bookmarks:0,dcKnown:false,dcSeen:false,
+        last:'',avatarH:''};
  try{
   var sess=S3.SESS()||{};
   var sid=sess.id||sess.uid;
+  d.sid=sid;
   d.name=String(sess.name||'Student');
   d.first=d.name.split(/\s+/)[0]||'there';
   d.cls=String(sess.cls||'');
@@ -13204,8 +13245,17 @@ function collect(){
   d.lvlPct=Math.round((d.xp%1000)/10);
   var p=S3.getProg(sid)||{};
   var today=S3.dayKey();
-  (p.log||[]).forEach(function(e){try{if(e&&e.xp&&S3.dayKey(e.t)===today)d.xpToday+=e.xp}catch(_){}});
+  var lastE=null;
+  (p.log||[]).forEach(function(e){try{
+   if(e&&e.xp&&S3.dayKey(e.t)===today)d.xpToday+=e.xp;
+   if(e&&(!lastE||(e.t||0)>(lastE.t||0)))lastE=e;
+  }catch(_){}});
+  if(lastE){
+   var kind=lastE.k==='bonus'?'Bonus XP':'Question';
+   d.last=kind+(lastE.u?' · Unit '+esc(String(lastE.u)):'')+(lastE.c&&lastE.k!=='bonus'?' · '+esc(String(lastE.c)):'');
+  }
  }catch(e){}
+ try{ d.goal=Math.max(0,parseInt((S3.CLS()||{}).goal,10)||200); }catch(e){ d.goal=200; }
  try{
   var L=state.allQuestions||[],ua=state.userAnswers||{};
   d.total=L.length;
@@ -13217,6 +13267,7 @@ function collect(){
   d.bookmarks=(state.bookmarks||[]).length;
  }catch(e){}
  try{ if(window.DC&&DC.seen){d.dcKnown=true; d.dcSeen=!!DC.seen()} }catch(e){}
+ try{ if(window.ppAvOf&&d.sid){var h=ppAvOf(d.sid,true,false); if(h)d.avatarH=String(h);} }catch(e){}
  return d;
 }
 
@@ -13227,10 +13278,11 @@ function view(){
  anchor.parentNode.insertBefore(v,anchor);
  return v;
 }
+
 function tabBtn(){
  var b=$('tab-home');
  if(!b){
-  var tb=$('tab-bank'); if(!tb||!tb.parentNode)return null;
+  var tb=$('tab-bank'); if(!tb||tb.parentNode===null)return null;
   b=document.createElement('button'); b.id='tab-home'; b.type='button'; b.className='tabbtn';
   b.innerHTML='🏠 Home';
   b.onclick=function(){window.switchTab('home')};
@@ -13252,64 +13304,112 @@ function goCards(){
  setTimeout(function(){try{if(window.s3Play&&s3Play.go)s3Play.go('cards')}catch(e){}},60);
 }
 
+function actBtn(id,tint,tint2,ic,t,s){
+ return '<button type="button" class="s3h-act" id="'+id+'" style="--s3h-tint:'+tint+';--s3h-tint2:'+tint2+'">'
+  +'<span class="ic">'+ic+'</span><b>'+t+'</b><span>'+s+'</span>'
+  +'<span class="go">Open '+IC.arrow+'</span></button>';
+}
+function statCard(tint,tint2,ic,v,l){
+ return '<div class="s3h-stat" style="--s3h-tint:'+tint+';--s3h-tint2:'+tint2+'"><span class="ic2">'+ic+'</span><b>'+v+'</b><span>'+l+'</span></div>';
+}
+
 function renderHome(){
  var v=view(); if(!v)return;
  var d=collect();
  var pct=d.total?Math.round(d.answered*100/d.total):0;
  var date=''; try{date=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}catch(e){}
+
+ /* A. Welcome & Player Stats */
+ var av=d.avatarH?d.avatarH:esc((d.first.charAt(0)||'S').toUpperCase());
  var chips='<span class="s3h-chip">🏅 Level '+d.lvl+'</span><span class="s3h-chip">⭐ '+fmt(d.xp)+' XP</span>'
   +(d.ds?'<span class="s3h-chip">🔥 '+d.ds+'-day streak</span>':'')
   +((d.dcKnown&&!d.dcSeen)?'<span class="s3h-chip">🎴 New cards today</span>':'');
- var hero='<div class="s3h-hero"><div class="s3h-hi">👋 Welcome back, '+esc(d.first)+'!</div>'
-  +'<div class="s3h-sub">'+(d.cls?esc('Class '+d.cls)+' · ':'')+esc(date)+'</div>'
+ var hero='<div class="s3h-hero"><div class="s3h-hero-in">'
+  +'<div class="s3h-av">'+av+'</div>'
+  +'<div style="min-width:180px;flex:1"><div class="s3h-hi">Welcome back, '+esc(d.first)+'!</div>'
+  +'<div class="s3h-sub">'+(d.cls?esc('Class '+d.cls)+' · ':'')+esc(date)+'</div></div></div>'
   +'<div class="s3h-chips">'+chips+'</div></div>';
+
+ /* B. Choose Your Activity */
+ var acts='<div class="s3h-sec"><h2>Choose Your Activity</h2></div><div class="s3h-actgrid">'
+  +actBtn('s3h-q-bank','#2563EB','#22D3EE',IC.bank,'Question Bank','Browse and answer all '+fmt(d.total||2665)+' questions')
+  +actBtn('s3h-q-quiz','#7C3AED','#C084FC',IC.exam,'Exam Practice','Test yourself like the real exam')
+  +actBtn('s3h-q-play','#059669','#34D399',IC.play,'Play &amp; Learn','Games, daily cards and challenges')
+  +actBtn('s3h-q-srs','#D97706','#FBBF24',IC.review,'Daily Review','Repeat your weak points until they stick')
+  +'</div>';
+
+ /* C. Learning Progress */
+ var prog='<div class="s3h-sec"><h2>Learning Progress</h2></div>'
+  +'<div class="s3h-statgrid">'
+  +statCard('#2563EB','#22D3EE',IC.target,d.acc+'%','Accuracy')
+  +statCard('#059669','#34D399',IC.check,fmt(d.answered),'Completed')
+  +statCard('#7C3AED','#C084FC',IC.bolt,fmt(d.mastered),'Mastered')
+  +statCard('#D97706','#FBBF24',IC.book,fmt(d.bookmarks),'Saved')
+  +'</div>'
+  +'<div class="s3h-card" style="margin-top:10px;padding:12px 16px"><div class="s3h-row">'
+  +'<div style="flex:1;min-width:150px"><div class="s3h-bar"><i style="width:'+pct+'%"></i></div></div>'
+  +'<div class="s3h-muted">'+fmt(d.answered)+' / '+fmt(d.total)+' questions · '+pct+'%</div></div></div>';
+
+ /* D. Today's Challenge (real: XP today + teacher-set weekly XP goal) */
+ var left=Math.max(0,d.goal-d.wxp);
+ var wpct=d.goal?Math.min(100,Math.round(d.wxp*100/d.goal)):0;
+ var chalBody;
+ if(d.goal&&left===0){
+  chalBody='<div class="s3h-big">Weekly goal reached 🎉</div>'
+   +'<div class="s3h-muted">You earned '+fmt(d.wxp)+' XP this week, passing the class goal of '+fmt(d.goal)+' XP.</div>';
+ }else{
+  chalBody='<div class="s3h-big">+'+fmt(d.xpToday)+' XP earned today</div>'
+   +'<div class="s3h-muted">Weekly class goal: '+fmt(d.wxp)+' / '+fmt(d.goal)+' XP · <b>'+fmt(left)+' XP to go</b></div>'
+   +'<div class="s3h-bar" style="margin-top:10px"><i style="width:'+wpct+'%"></i></div>'
+   +'<div class="s3h-muted" style="margin-top:4px">'+wpct+'% of this week\u2019s goal</div>';
+ }
+ var chal='<div class="s3h-sec"><h2>Today\'s Challenge</h2></div>'
+  +'<div class="s3h-card s3h-flag">'+chalBody
+  +'<div style="margin-top:12px"><button type="button" class="s3h-btn" id="s3h-chal">⚡ Earn XP now</button></div></div>';
+
+ /* E. Continue Learning + Today's Cards */
  var cont;
  if(d.nextN){
-  cont='<div class="s3h-card"><h3>📚 Continue Learning</h3>'
+  cont='<div class="s3h-card"><h3>Continue Learning</h3>'
+   +(d.last?'<div class="s3h-muted" style="margin-bottom:6px">Last activity: '+d.last+'</div>':'')
    +'<div class="s3h-big">Question #'+fmt(d.nextN)+(d.nextUnit?' <span class="s3h-muted" style="font-size:14px">· Unit '+esc(d.nextUnit)+'</span>':'')+'</div>'
    +'<div class="s3h-muted">Pick up right where you stopped in the Question Bank.</div>'
    +'<div style="margin-top:12px"><button type="button" class="s3h-btn" id="s3h-cont">▶ Continue</button></div></div>';
  }else if(d.total){
-  cont='<div class="s3h-card"><h3>📚 Continue Learning</h3>'
+  cont='<div class="s3h-card"><h3>Continue Learning</h3>'
    +'<div class="s3h-big">All '+fmt(d.total)+' questions answered 🎉</div>'
    +'<div class="s3h-muted">Amazing work. Keep them fresh by reviewing your weak points.</div>'
    +'<div style="margin-top:12px"><button type="button" class="s3h-btn" id="s3h-review">🎯 Review my weak points</button></div></div>';
  }else{
-  cont='<div class="s3h-card"><h3>📚 Continue Learning</h3><div class="s3h-muted">Your questions are loading…</div></div>';
+  cont='<div class="s3h-card"><h3>Continue Learning</h3><div class="s3h-muted">Your questions are loading…</div></div>';
  }
  var cards;
  if(d.dcKnown){
-  cards='<div class="s3h-card"><h3>🎴 Today\'s Cards</h3>'
+  cards='<div class="s3h-card"><h3>Today\'s Cards</h3>'
    +'<div class="s3h-big">'+(d.dcSeen?'Seen today ✓':'3 new cards ✨')+'</div>'
    +'<div class="s3h-muted">'+(d.dcSeen?'Nice! You can review them again any time.':'A word, a saying and an expression, fresh every day.')+'</div>'
    +'<div style="margin-top:12px"><button type="button" class="s3h-btn'+(d.dcSeen?' ghost':'')+'" id="s3h-cards">'+(d.dcSeen?'Review again':'Open today\'s cards')+'</button></div></div>';
  }else{
-  cards='<div class="s3h-card"><h3>🎴 Today\'s Cards</h3><div class="s3h-muted">Cards are not available right now.</div></div>';
+  cards='<div class="s3h-card"><h3>Today\'s Cards</h3><div class="s3h-muted">Cards are not available right now.</div></div>';
  }
- var xp='<div class="s3h-card"><h3>⭐ XP &amp; Streak</h3>'
-  +'<div class="s3h-row"><div class="s3h-big">Level '+d.lvl+'</div>'
-  +'<div style="flex:1;min-width:130px"><div class="s3h-bar"><i style="width:'+d.lvlPct+'%"></i></div>'
-  +'<div class="s3h-muted">'+fmt(d.xp)+' XP total · '+d.lvlPct+'% to Level '+(d.lvl+1)+'</div></div></div>'
-  +'<div class="s3h-stats">'+tile('🔥 '+d.ds,'Day streak')+tile('⚡ '+d.best,'Best streak')
-  +tile('✨ +'+fmt(d.xpToday),'XP today')+tile('📅 +'+fmt(d.wxp),'XP this week')+'</div></div>';
- var prog='<div class="s3h-card"><h3>📈 Progress Overview</h3>'
-  +'<div class="s3h-row"><div class="s3h-big">'+pct+'%</div>'
-  +'<div style="flex:1;min-width:130px"><div class="s3h-bar"><i style="width:'+pct+'%"></i></div>'
-  +'<div class="s3h-muted">'+fmt(d.answered)+' / '+fmt(d.total)+' questions answered</div></div></div>'
-  +'<div class="s3h-stats">'+tile('🎯 '+d.acc+'%','Accuracy')+tile('✅ '+fmt(d.mastered),'Mastered')
-  +tile('🔖 '+fmt(d.bookmarks),'Saved')+tile('📚 '+fmt(d.total),'Questions')+'</div></div>';
- var quick='<div class="s3h-card" style="margin-top:12px"><h3>⚡ Quick Access</h3><div class="s3h-quick">'
-  +qbtn('s3h-q-bank','📝','Question Bank','Browse and answer all questions')
-  +qbtn('s3h-q-quiz','🎓','Exam Practice','Test yourself like the real exam')
-  +qbtn('s3h-q-play','🎮','Play','Games, cards and challenges')
-  +'</div></div>';
- v.innerHTML=hero+'<div class="s3h-grid">'+cont+cards+xp+prog+'</div>'+quick;
+ var contSec='<div class="s3h-split">'+cont+cards+'</div>';
+
+ v.innerHTML='<div class="s3h-wrap">'
+  +'<div class="s3h-welcome">'+hero+'</div>'
+  +'<div class="s3h-acts">'+acts+'</div>'
+  +'<div class="s3h-prog">'+prog+'</div>'
+  +'<div class="s3h-chal">'+chal+'</div>'
+  +'<div class="s3h-cont">'+contSec+'</div>'
+  +'</div>';
+
  var bc=$('s3h-cont'); if(bc)bc.onclick=goContinue;
  var br=$('s3h-review'); if(br)br.onclick=function(){window.switchTab('srs')};
  var bcd=$('s3h-cards'); if(bcd)bcd.onclick=goCards;
+ var bch=$('s3h-chal'); if(bch)bch.onclick=goContinue;
  var qb=$('s3h-q-bank'); if(qb)qb.onclick=function(){window.switchTab('bank')};
  var qq=$('s3h-q-quiz'); if(qq)qq.onclick=function(){window.switchTab('quiz')};
  var qp=$('s3h-q-play'); if(qp)qp.onclick=function(){window.switchTab('play')};
+ var qr=$('s3h-q-srs'); if(qr)qr.onclick=function(){window.switchTab('srs')};
 }
 
 function enterHome(){
