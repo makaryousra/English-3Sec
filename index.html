@@ -6561,6 +6561,7 @@ window.s3Nb={
 };
 /* ---------- scalable bank: bank/index.json + lazy chunks ---------- */
 window.s3Bank={loaded:{},status:'inline',
+ done(){try{document.dispatchEvent(new CustomEvent('s3-bank-loaded',{detail:{total:(typeof BASE_QUESTIONS!=='undefined'?BASE_QUESTIONS.length:0)}}))}catch(e){}},
  async fetchJSON(u){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(u+' '+r.status);return r.json()},
  add(rows){const have=new Set(BASE_QUESTIONS.map(q=>q.id).concat(state.customQuestions.map(q=>q.id)));let n=0;rows.forEach(q=>{if(q&&q.id!=null&&!have.has(q.id)&&Array.isArray(q.options)&&q.options.length>1&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.options.length){have.add(q.id);BASE_QUESTIONS.push(q);window.s3Shuf&&s3Shuf.fresh(q);n++}});
   if(n){rebuildQuestionPool();updateStats&&updateStats();if(state.currentTab==='bank')applyFilters()}return n},
@@ -6568,7 +6569,7 @@ window.s3Bank={loaded:{},status:'inline',
    const need=(idx.chunks||[]).slice();let total=0;
    for(const c of need){if(s3Bank.loaded[c.file])continue;try{const rows=await s3Bank.fetchJSON('bank_'+c.file);s3Bank.loaded[c.file]=rows.length;total+=s3Bank.add(rows)}catch(e){console.warn('bank chunk failed',c.file,e.message)}
     await new Promise(r=>setTimeout(r,30))}
-   s3Bank.status='loaded +'+total}catch(e){s3Bank.status='inline only'}}};
+   s3Bank.status='loaded +'+total;s3Bank.done()}catch(e){s3Bank.status='inline only';s3Bank.done()}}};
 document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>s3Bank.init(),600));
 if(document.readyState!=='loading')setTimeout(()=>s3Bank.init(),600);
 const st=document.createElement('style');st.textContent='.nbin{border:1px solid var(--bd,#cbd5e1);border-radius:10px;padding:6px 8px;background:var(--surf,#fff);color:var(--tx,#0f172a);font-size:13px}.nbb{border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600;background:#4f46e5;color:#fff;cursor:pointer}.nbb.g{background:#e2e8f0;color:#334155}.nbb.r{background:#fee2e2;color:#b91c1c}';document.head.appendChild(st);
@@ -12365,12 +12366,13 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
         +'<div class="qb3-cards">'+cont+units+'</div>';
   }
   function leave(){ left=true; document.body.classList.remove('qb3-home'); try{ window.scrollTo(0,0); }catch(e){} }
+  var lastT=-1;
   function build(){
     var v=$('view-bank'); if(!v) return false;
     var el=$('qb3-start');
     if(!el){ el=document.createElement('div'); el.id='qb3-start'; v.insertBefore(el,v.firstChild); }
     var p=pos();
-    el.innerHTML=html(p);
+    el.innerHTML=html(p); lastT=p.t;
     $('qb3-st-units').onclick=function(){ var b=$('qb3-units-btn'); if(b) b.click(); };
     $('qb3-st-cont').onclick=function(){
       try{ if(typeof unitMsSet==='function') unitMsSet('all'); }catch(e){}
@@ -12384,6 +12386,13 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   }
   function show(){ if(left) return; if(!isDefault()){ left=true; return; } if(build()) document.body.classList.add('qb3-home'); }
   function hideHome(){ document.body.classList.remove('qb3-home'); }
+  /* v56 count-sync: when the question bank finishes loading, refresh the start screen once so its totals match the final pool */
+  document.addEventListener('s3-bank-loaded',function(){
+    if(left) return;
+    if(!document.body.classList.contains('qb3-home')) return;
+    var p=pos(); if(p.t===lastT) return;
+    build();
+  });
   /* student start/login: always land on this start screen (teacher unchanged) */
   function resetForHome(){
     left=false;
