@@ -7725,12 +7725,40 @@ function buildReport(){
 }
 function reportHtml(r){
  const med=i=>i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
- return '<div class="bg-white rounded-2xl border p-4"><div class="s3h" style="font-size:17px">📊 Session report · Class '+esc(r.cls)+'</div>'
- +'<div class="s3sub" style="margin:4px 0 10px">'+dnice(r.date)+' · '+r.dur+' min · Present '+r.present+' ('+r.guests+' guests) · Absent '+r.absent.length+(r.absent.length?': '+r.absent.map(esc).join(', '):'')+' · Class point saved: '+(r.point?('#'+r.point):'not set')+'</div>'
- +'<div class="s3sub" style="margin-bottom:8px">Answers: '+r.q+' · ✅ '+r.ok+' · ❌ '+r.no+' · ⏱ '+r.to+'</div>'
- +(r.rows.length?r.rows.map(function(row,i){const top=i<3&&row.pts>0;
-   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;margin-bottom:4px;font-size:'+(top?'15px':'13.5px')+';'+(top?'background:var(--acs,#e0e7ff);font-weight:800':'background:var(--surf2,#f8fafc)')+'"><span>'+med(i)+' '+esc(row.name)+'</span><span style="font-size:12.5px">'+row.turns+' turns · ✅'+row.ok+' ❌'+row.no+' ⏱'+row.to+' · <b>'+row.pts+' pts</b></span></div>'}).join(''):'<div class="s3sub">No questions were answered this session.</div>')
- +'<button type="button" class="s3btn" style="width:100%;padding:13px;margin-top:10px" onclick="s3Att.closeReport()">Done</button></div>';
+ const tot=r.ok+r.no+r.to;
+ const acc=tot?Math.round(r.ok/tot*100):0;
+ const answered=r.rows.filter(x=>x.turns>0).length;
+ const part=r.rows.length?Math.round(answered/r.rows.length*100):0;
+ const ptsSum=r.rows.reduce((a,x)=>a+x.pts,0);
+ const ring=(p,val,label,color)=>'<div style="display:flex;flex-direction:column;align-items:center;gap:6px;flex:1">'
+  +'<div style="width:88px;height:88px;border-radius:50%;background:conic-gradient('+color+' '+Math.round(Math.max(0,Math.min(100,p))*3.6)+'deg,var(--surf2,#eef2f7) 0);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px -4px rgba(15,23,42,.25)">'
+  +'<div style="width:64px;height:64px;border-radius:50%;background:var(--surf,#fff);display:flex;align-items:center;justify-content:center"><b style="font-size:16px">'+val+'</b></div></div>'
+  +'<div style="font-size:11.5px;font-weight:700;color:var(--mu,#64748b);text-align:center">'+label+'</div></div>';
+ const chip=(icon,v,label)=>'<div style="flex:1;min-width:60px;background:var(--surf2,#f8fafc);border:1px solid var(--bd,#e2e8f0);border-radius:14px;padding:9px 4px;text-align:center"><div style="font-size:15px">'+icon+'</div><b style="font-size:15px">'+v+'</b><div style="font-size:10.5px;color:var(--mu,#64748b);font-weight:700">'+label+'</div></div>';
+ const card=(inner)=>'<div class="bg-white rounded-2xl border" style="padding:14px;margin-bottom:12px;border-radius:18px;box-shadow:0 4px 14px -8px rgba(15,23,42,.12)">'+inner+'</div>';
+ const row=(x,i)=>{const top=i<3&&x.pts>0;
+  return '<div style="display:flex;align-items:center;gap:10px;padding:'+(top?'12px':'9px')+' 12px;border-radius:14px;margin-bottom:6px;border:1px solid '+(top?'var(--acb,#c7d2fe)':'var(--bd,#e2e8f0)')+';background:'+(top?'var(--acs,#eef2ff)':'var(--surf2,#f8fafc)')+'">'
+  +'<span style="width:'+(top?'38px':'30px')+';height:'+(top?'38px':'30px')+';border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surf,#fff);border:1px solid var(--bd,#e2e8f0);font-size:'+(top?'20px':'13px')+';font-weight:800;flex:none">'+med(i)+'</span>'
+  +'<span style="flex:1;min-width:0"><b style="font-size:'+(top?'15px':'13.5px')+'">'+esc(x.name)+'</b><br><span style="font-size:11.5px;color:var(--mu,#64748b)">'+x.turns+' turns · ✅'+x.ok+' ❌'+x.no+' ⏱'+x.to+'</span></span>'
+  +'<b style="font-size:'+(top?'16px':'13.5px')+';background:var(--surf,#fff);border-radius:999px;padding:4px 10px;border:1px solid var(--bd,#e2e8f0);flex:none">'+x.pts+' pts</b></div>'};
+ return card('<div style="display:flex;align-items:center;gap:12px"><div style="width:46px;height:46px;border-radius:14px;background:var(--acs,#eef2ff);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none">📊</div><div style="min-width:0"><div class="s3h" style="font-size:17px">Session report · Class '+esc(r.cls)+'</div><div class="s3sub" style="margin-top:2px">'+dnice(r.date)+' · '+r.dur+' min · Class point saved: '+(r.point?('#'+r.point):'not set')+'</div></div></div>'
+  +'<div class="s3sub" style="margin-top:8px">Present '+r.present+' · Guests '+r.guests+' · Absent '+r.absent.length+(r.absent.length?': '+r.absent.map(esc).join(', '):'')+'</div>')
+ +card('<div style="display:flex;gap:6px">'+ring(acc,acc+'%','Accuracy ✅','#22c55e')+ring(part,part+'%','Participation 🙋','#6366f1')+ring(100,String(ptsSum),'Total pts ⭐','#f59e0b')+'</div>'
+  +'<div style="display:flex;gap:6px;margin-top:12px">'+chip('✅',r.ok,'Correct')+chip('❌',r.no,'Wrong')+chip('⏱',r.to,'Timeout')+chip('❓',r.q,'Answers')+'</div>')
+ +(function(){
+  var log=[];try{log=S.ls.get('s3_sesslog_v1',[])||[]}catch(e){}
+  var byCls={};
+  log.forEach(function(x){var c=byCls[x.cls]=byCls[x.cls]||{cls:x.cls,sess:0,ok:0,no:0,to:0,pts:0};c.sess++;c.ok+=x.ok||0;c.no+=x.no||0;c.to+=x.to||0;(x.rows||[]).forEach(function(rr){c.pts+=rr.pts||0})});
+  var list=Object.values(byCls).sort(function(a,b){return b.pts-a.pts||b.ok-a.ok});
+  if(!list.length)return '';
+  var others=list.filter(function(x){return x.cls!==r.cls});
+  var bars=list.slice(0,6).map(function(c){var t=c.ok+c.no+c.to;var a=t?Math.round(c.ok/t*100):0;var cur=c.cls===r.cls;
+   return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-bottom:3px"><b>'+(cur?'⭐ ':'')+esc(c.cls)+(cur?' (this class)':'')+'</b><span style="color:var(--mu,#64748b);flex:none">'+c.sess+' session'+(c.sess>1?'s':'')+' · ✅ '+a+'% · '+c.pts+' pts</span></div><div style="height:9px;border-radius:99px;background:var(--surf2,#eef2f7);overflow:hidden"><div style="height:100%;width:'+a+'%;border-radius:99px;background:'+(cur?'var(--acb,#6366f1)':'#94a3b8')+'"></div></div></div>'}).join('');
+  return card('<div class="s3h" style="font-size:14.5px;margin-bottom:10px">🏫 Class comparison <span style="font-weight:600;font-size:11px;color:var(--mu,#64748b)">(all saved sessions on this device)</span></div>'+bars+(others.length?'':'<div class="s3sub" style="margin-top:4px">Other classes have no saved session reports yet — the comparison fills in after their first session.</div>'));
+ })()
+ +card('<div class="s3h" style="font-size:14.5px;margin-bottom:10px">🏆 Ranking</div>'
+  +(r.rows.length?r.rows.map(row).join(''):'<div class="s3sub">No questions were answered this session.</div>'))
+ +'<button type="button" class="s3btn" style="width:100%;padding:13px;margin-top:2px" onclick="s3Att.closeReport()">Done</button>';
 }
 function endSession(){
  if(window.__s3stage!=='session')return;
@@ -11835,6 +11863,22 @@ body.qb3-fm .qb3-fnav{margin-top:18px}
 body.qb3-fm #qb3-fmid{display:none}
 body.qb3-fm .qb3-fnav .qb3-fnext{flex:1.4}
 </style>
+<style id="qb3-focus-full">
+/* Focus mode = true full screen at EVERY viewport size. Phone/landscape tweaks stay in their media queries below; this block is the structural base for all sizes. */
+body.qb3-fm:not(.qb3-fopen):has(#view-bank.qb3-focus:not(.hidden)){height:100vh;height:100dvh;height:var(--qbh,100dvh);min-height:0!important;max-height:var(--qbh,100dvh);overflow:hidden}
+body.qb3-fm:not(.qb3-fopen):has(#view-bank.qb3-focus:not(.hidden)) #stats-ribbon{display:none!important}
+body.qb3-fm:not(.qb3-fopen):has(#view-bank.qb3-focus:not(.hidden)) main{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:6px 10px 8px!important}
+body.qb3-fm:not(.qb3-fopen) #view-bank.qb3-focus:not(.hidden){flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:5px}
+body.qb3-fm:not(.qb3-fopen) #view-bank.qb3-focus>*{margin:0!important}
+body.qb3-fm:not(.qb3-fopen) #view-bank.qb3-focus #qb3-focus{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:0!important;max-width:min(1100px,100%)}
+body.qb3-fm #qb3-focus #qb3-focus-card{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.qb3-fm #qb3-focus .qb3-fnav{flex:none}
+@media (min-width:1024px){
+body.qb3-fm #qb3-focus-card article h3{font-size:26px!important}
+body.qb3-fm #qb3-focus-card article .grid>div>button:first-child>span.flex-1{font-size:17px!important}
+body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15px!important}
+}
+</style>
 <script id="qb3-focus-js">
 (function(){
   'use strict';
@@ -12591,7 +12635,7 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     };
     return true;
   }
-  function show(){ if(left) return; if(!isDefault()){ left=true; return; } if(build()) document.body.classList.add('qb3-home'); }
+  function show(){ if(left) return; try{ if(localStorage.getItem('qb3_view_v1')==='focus') return; }catch(e){} if(!isDefault()){ left=true; return; } if(build()) document.body.classList.add('qb3-home'); }
   function hideHome(){ document.body.classList.remove('qb3-home'); }
   /* v56 count-sync: when the question bank finishes loading, refresh the start screen once so its totals match the final pool */
   document.addEventListener('s3-bank-loaded',function(){
