@@ -4036,7 +4036,8 @@ window.S3REMAP={V:V,blob:remapBlob};
     }
 
     function buildQuestionCardHTML(q, displayNumber, isQuizMode, isSRSMode = false) {
-      const userChoice = isSRSMode ? undefined : state.userAnswers[q.id];
+      const sessHide = window.__s3stage==='session' && window.__s3sessBase && window.__s3sessBase[q.id];
+      const userChoice = (isSRSMode || sessHide) ? undefined : state.userAnswers[q.id];
       const isAnswered = userChoice !== undefined;
       const isBookmarked = state.bookmarks.includes(q.id);
       const srsInfo = state.srsMap[q.id];
@@ -6507,15 +6508,16 @@ window.s3Picker={
  skip(){const c=S.cls;if(!S.cur)return;S.skip=S.skip||{};const n=S.cur.name;(S.skip[c]=S.skip[c]||[]).push(n);S.cur=null;rev=null;msg=n+' was skipped for this round.';save();s3Picker.render()},
  answer(i){const cu=S.cur,q=cu&&getItem(cu.k,cu.qid);if(!cu||!q||!q.options)return;s3Picker.judge(i===q.answer?'ok':'no',i)},
  giveUp(){s3Picker.judge('no',-1)},
- judge(kind,chosen){const cu=S.cur;if(!cu)return;const t=Math.min(TLIM,(Date.now()-cu.start)/1000);
+ judge(kind,chosen){const cu=S.cur;if(!cu||cu.judged)return;cu.judged=1;const el=(Date.now()-cu.start)/1000;if(kind!=='to'&&el>TLIM){kind='to';chosen=-1;}const t=Math.min(TLIM,el);
   const mu=TIER[cu.tier||'m'].m,p=kind==='ok'?Math.round((10+10*Math.max(0,TLIM-t)/TLIM)*mu):kind==='part'?Math.round(5*mu):0;
   const aid='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k=key(cu.c,cu.name);S.pts[k]=(S.pts[k]||0)+p;(S.done[cu.c]=S.done[cu.c]||[]).push(cu.name);
-  S.hist.push({c:cu.c,n:cu.name,p,kind,t:Math.round(t),qid:cu.qid,at:Date.now(),aid,uid:cu.uid,k:cu.k,tier:cu.tier});if(S.hist.length>2000)S.hist=S.hist.slice(-2000);award({id:aid,uid:cu.uid,name:cu.name,n:p,t:Date.now(),q:cu.qid,wrong:kind==='no'&&(!cu.k||cu.k==='mcq')});
+  S.hist.push({c:cu.c,n:cu.name,p,kind,t:Math.round(t),qid:cu.qid,at:Date.now(),aid,uid:cu.uid,k:cu.k,tier:cu.tier});if(S.hist.length>2000)S.hist=S.hist.slice(-2000);award({id:aid,uid:cu.uid,name:cu.name,n:p,t:Date.now(),q:cu.qid,wrong:(kind==='no'||kind==='to')&&(!cu.k||cu.k==='mcq')});
   const _q=getItem(cu.k,cu.qid);rev={name:cu.name,c:cu.c,qid:cu.qid,k:cu.k,tier:cu.tier,chosen,chosenTxt:(_q&&_q.options&&chosen>=0)?_q.options[chosen]:null,kind,p,t:Math.round(t)};S.cur=null;clearInterval(tick);save();s3Picker.render()},
  partly(){let PP;if(!rev||rev.kind!=='no')return;const h=S.hist[S.hist.length-1];if(!h||h.n!==rev.name)return;const k=key(rev.c,rev.name);S.pts[k]=(S.pts[k]||0)-h.p+(PP=Math.round(5*TIER[h.tier||'m'].m));const _d=PP-h.p;h.p=PP;if(h.aid&&h.uid)award({id:'p'+h.aid,uid:h.uid,name:h.n,n:_d,t:Date.now()});h.kind='part';rev.kind='part';rev.p=PP;save();s3Picker.render()},
  undo(){if(Date.now()-(window.__pkU||0)<900)return;window.__pkU=Date.now();const h=S.hist.pop();if(!h)return;if(h.aid&&h.uid)award({id:'u'+h.aid,uid:h.uid,name:h.n,n:-h.p,t:Date.now(),drop:h.aid,undo:1});const k=key(h.c,h.n);S.pts[k]=Math.max(0,(S.pts[k]||0)-h.p);S.done[h.c]=(S.done[h.c]||[]).filter(n=>n!==h.n);S.cur=null;rev=null;msg='↩️ Undid: '+h.n+' ('+h.p+' pts)';save();s3Picker.render()},
  newQ(){if(!S.cur)return;const q=nextQ();if(!q)return;S.cur.qid=q.id;S.cur.k=q.k;S.cur.tier=(getItem(q.k,q.id)||{}).tier||'m';S.cur.start=Date.now();save();s3Picker.render()},
  resetRound(){if(!confirm('Start a new round for '+S.cls+'? Everyone present becomes available again (absent students stay out).'))return;S.done[S.cls]=[];S.skip[S.cls]=[];S.cur=null;rev=null;save();s3Picker.render()},
+ clearPts(keys){keys.forEach(k=>{delete S.pts[k]});save()},
  resetPts(){if(!confirm('Clear this list for class '+S.cls+'? Points already saved to student accounts are not removed.'))return;members(S.cls).forEach(n=>delete S.pts[key(S.cls,n)]);S.hist=S.hist.filter(h=>h.c!==S.cls);save();s3Picker.render()},
  exportCSV(){const rows=[['Class','Name','Points','Turns']];classes().forEach(c=>members(c).forEach(n=>rows.push([c,n,S.pts[key(c,n)]||0,S.hist.filter(h=>h.c===c&&h.n===n).length])));
   const csv='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
@@ -6541,7 +6543,7 @@ function mainUI(cl){const c=S.cls,ab=ABS(),allM=members(c),all=allM.filter(n=>!a
    h+='<div style="font-size:12px;opacity:.7">Unit '+it.unit+' · '+(it.options?'the student taps an option':'the student answers aloud, then you mark it')+'</div><button class="pkb g" onclick="s3Picker.newQ()">🔁 Other question</button>'+(it.options?'<button class="pkb g" onclick="s3Picker.giveUp()">🤷 Can\'t answer (0)</button>':'')+'<button class="pkb g" onclick="s3Picker.skip()">Skip</button>'}
   else h+='<div style="margin:10px 0;opacity:.7">That question is not available.</div><button class="pkb g" onclick="s3Picker.newQ()">🔁 Other question</button><button class="pkb g" onclick="s3Picker.skip()">Skip</button>'}
  else{
-  if(rev){const it=getItem(rev.k,rev.qid),tb=TIER[rev.tier||'m'];const lab=rev.kind==='ok'?'✅ Correct':rev.kind==='part'?'🟡 Partly correct':(rev.chosen===-1?'🤷 Could not answer':'❌ Wrong');
+  if(rev){const it=getItem(rev.k,rev.qid),tb=TIER[rev.tier||'m'];const lab=rev.kind==='ok'?'✅ Correct':rev.kind==='part'?'🟡 Partly correct':rev.kind==='to'?'⏱ Time out':(rev.chosen===-1?'🤷 Could not answer':'❌ Wrong');
    h+='<div style="text-align:center;font-weight:800;font-size:20px;margin:8px 0">'+lab+' · +'+rev.p+' pts <span style="font-size:13px;opacity:.7">('+rev.t+'s · '+tb.n+')</span></div>';
    if(it){h+=(it.passage?'<details style="margin:6px 0"><summary style="cursor:pointer;font-weight:700">📖 Passage</summary><div dir="auto" style="font-size:14px;line-height:1.6">'+it.passage.map(p=>'<p style="margin:6px 0">'+esc(p)+'</p>').join('')+'</div></details>':'')+'<div class="pkq" dir="auto" style="white-space:pre-wrap">'+esc(it.question)+'</div>'+
     (it.options?optsUI(it,rev.chosenTxt==null?-1:it.options.indexOf(rev.chosenTxt),true):(it.model?'<div class="pkopt ans" dir="auto" style="white-space:pre-wrap">'+esc(it.model)+'</div>':'')+(it.hint?'<div style="font-size:13px;margin-top:4px" dir="auto">Hint: '+esc(it.hint)+'</div>':''))+
@@ -6553,7 +6555,7 @@ function mainUI(cl){const c=S.cls,ab=ABS(),allM=members(c),all=allM.filter(n=>!a
  h+='<div class="pkc"><b>🏆 Points given · '+esc(c)+'</b><div style="margin-top:6px">'+rows.map((r,i)=>'<div class="pkrow"><span dir="auto">'+(i+1)+'. '+esc(r.n)+((S.done[c]||[]).includes(r.n)?' ✓':'')+(ab.includes(r.n)?' <span style="color:#e11d48;font-size:12px">(absent)</span>':'')+'</span><b>'+r.p+'</b></div>').join('')+'</div>'+
   '<div style="margin-top:10px"><button class="pkb g" onclick="s3Picker.undo()">↩️ Undo last</button><button class="pkb g" onclick="s3Picker.resetRound()">🔄 New round</button><button class="pkb g" onclick="s3Picker.exportCSV()">⬇️ Export points (CSV)</button><button class="pkb g" onclick="s3Picker.resetPts()">Reset list</button></div></div></div>';
  return h}
-function tickStart(){clearInterval(tick);if(!S.cur)return;const f=()=>{const e=$('pk-t');if(!e){clearInterval(tick);return}const t=Math.round((Date.now()-S.cur.start)/1000);e.textContent='⏱️ '+t+'s'+(t>TLIM?' (over '+TLIM+'s)':'');e.style.color=t>TLIM?'#e11d48':''};f();tick=setInterval(f,500)}
+function tickStart(){clearInterval(tick);if(!S.cur)return;const f=()=>{const e=$('pk-t');if(!e){clearInterval(tick);return}const t=Math.round((Date.now()-S.cur.start)/1000);e.textContent='⏱️ '+t+'s'+(t>TLIM?' (over '+TLIM+'s)':'');e.style.color=t>TLIM?'#e11d48':'';if(t>=TLIM&&S.cur&&!S.cur.judged)s3Picker.judge('to',-1)};f();tick=setInterval(f,500)}
 const _sw=window.switchTab;window.switchTab=function(t){_sw.apply(this,arguments);if(typeof state!=='undefined'&&state.currentTab==='bank'){if(window.__s3stale){window.__s3stale=false;try{applyFilters()}catch(e){}}mount()}};
 const _sfq=window.startFocusQuiz;window.startFocusQuiz=function(){try{s3Shuf.many(getFilteredQuestions())}catch(e){}return _sfq.apply(this,arguments)};
 })();
@@ -7665,9 +7667,20 @@ function goHtml(){const c=st.cls;let cpn=0;try{cpn=(JSON.parse(localStorage.getI
   card('▶','Continue from the last point','Question Bank (Focus) · class point '+(cpn?('#'+cpn):'not set yet'),'s3Att.go(\'cont\')',1)+
   card('📚','Choose unit and lessons','Now: '+esc(bsLabel(c))+' · saved for this class','s3Att.go(\'units\')')+
   card('📖','Explain a lesson','Open the Study Guide: grammar slides, reading and writing for a unit','s3Att.go(\'explain\')')+
-  '<div class="s3sub" style="margin-top:4px">Random student, Class games, 1v1 Duel and Attendance are in the buttons above. In the Question Bank, use the 🎲 Class button to pick students.</div></div>'}
+  '<div class="s3sub" style="margin-top:4px">Random student, Class games, 1v1 Duel and Attendance are in the buttons above. In the Question Bank, use the 🎲 Class button to pick students.</div>'+
+ '<button type="button" class="s3btn" style="display:block;width:100%;margin-top:12px;padding:14px;background:#dc2626;border-color:#dc2626" onclick="s3Att.end()">■ End Session</button></div>'}
 async function startSession(){if(st.saving)return;if(st.dirty){await save();if(st.dirty&&!confirm('Attendance was not saved. Start the session anyway?'))return}
- window.__s3stage='session';st.mode='go';st.msg='';draw();window.scrollTo({top:0})}
+ try{const pk0=S.ls.get('s3_picker_v1',{}),P0=pk0.pts||{},ids=sessList().map(s=>s.cls+'|'+s.name);
+  if(ids.some(k=>P0[k])){
+   if(confirm('Start scores from zero for this session?\nOK = everyone starts from 0 (points already on student accounts stay)\nCancel = continue with the current scores')){
+    if(window.s3Picker&&s3Picker.clearPts)s3Picker.clearPts(ids);
+    else{ids.forEach(k=>{delete P0[k]});pk0.pts=P0;S.ls.set('s3_picker_v1',pk0);}
+    if(window.s3Cm&&s3Cm.reloadState)s3Cm.reloadState();
+    st.msg='Scores start from zero this session.';
+   }
+  }
+ }catch(e){}
+ window.__s3stage='session';try{window.__s3sessBase={};if(typeof state!=='undefined')Object.keys(state.userAnswers||{}).forEach(function(k){window.__s3sessBase[k]=1})}catch(e){window.__s3sessBase=null}st.mode='go';st.msg='';st.sessStart=Date.now();try{const pk=S.ls.get('s3_picker_v1',{});st.histMark=(pk.hist||[]).length}catch(e){st.histMark=0}draw();window.scrollTo({top:0})}
 const UTS=["Inside the World of Care","The Power of Machines","Protect Nature, Protect Future","Marine Life","From Muscles to Mindset","Let's Hang Out!","At the Airport","A Journey Through Time","The Universe's Mysteries","People's Hospitality & Kindness","Literature","University Life & Career Choices"];
 function exSheet(n){let h=$('s3-ex-sheet');if(!h){h=document.createElement('div');h.id='s3-ex-sheet';h.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(2,6,23,.55);display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(h);h.addEventListener('click',e=>{if(e.target===h)h.remove()})}
  const box=b=>'<div style="width:100%;max-width:520px;max-height:82vh;overflow:auto;background:var(--surf,#fff);color:var(--tx,#0f172a);border-radius:22px 22px 0 0;padding:16px 16px 20px">'+b+'</div>';
@@ -7700,7 +7713,37 @@ function render(){if(!S.isTeacher())return;const v=$('view-attend');if(!v)return
  if(cloud()&&S3CLOUD.offline){v.innerHTML='<div class="bg-white rounded-2xl border p-5 s3sub">Attendance needs the internet. Try again when you are online.</div>';return}
  if(cloud()&&!S3CLOUD.fresh()){v.innerHTML='<div class="s3sub" style="padding:20px">Loading… ⏳</div>';S3CLOUD.loadTeacher().then(()=>{st.cls='';draw()});return}
  st.cls='';st.date=today();draw()}
-window.s3Att={start:startSession,go:goDo,exUnit:exSheet,exOpen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>{const s=sessList().find(x=>tagName(x)===tn);return s?s.id:null},extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec};
+function sessHist(){try{const pk=S.ls.get('s3_picker_v1',{});return (pk.hist||[]).slice(st.histMark||0)}catch(e){return[]}}
+function buildReport(){
+ const L=sessList(),ab=absToday(),H=sessHist(),rows={};
+ H.forEach(h=>{const key=h.tag||h.n;const r=rows[key]=rows[key]||{name:key,turns:0,ok:0,no:0,to:0,pts:0};r.turns++;if(h.kind==='ok'||h.kind==='part')r.ok++;else if(h.kind==='to')r.to++;else r.no++;r.pts+=h.p||0;});
+ L.filter(s=>!ab.has(s.id)).forEach(s=>{const key=tagName(s);if(!rows[key])rows[key]={name:key,turns:0,ok:0,no:0,to:0,pts:0};});
+ const list=Object.values(rows).sort((a,b)=>b.pts-a.pts||b.ok-a.ok||a.name.localeCompare(b.name));
+ let cpn=0;try{cpn=(JSON.parse(localStorage.getItem('s3_classprog_v1')||'{}')||{})[st.cls]||0}catch(e){}
+ return {date:st.date,cls:st.cls,dur:st.sessStart?Math.round((Date.now()-st.sessStart)/60000):0,
+  present:L.filter(s=>!ab.has(s.id)).length,absent:L.filter(s=>ab.has(s.id)).map(tagName),guests:extraList().length,
+  point:cpn,q:H.length,ok:H.filter(h=>h.kind==='ok'||h.kind==='part').length,no:H.filter(h=>h.kind==='no').length,to:H.filter(h=>h.kind==='to').length,rows:list};
+}
+function reportHtml(r){
+ const med=i=>i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
+ return '<div class="bg-white rounded-2xl border p-4"><div class="s3h" style="font-size:17px">📊 Session report · Class '+esc(r.cls)+'</div>'
+ +'<div class="s3sub" style="margin:4px 0 10px">'+dnice(r.date)+' · '+r.dur+' min · Present '+r.present+' ('+r.guests+' guests) · Absent '+r.absent.length+(r.absent.length?': '+r.absent.map(esc).join(', '):'')+' · Class point saved: '+(r.point?('#'+r.point):'not set')+'</div>'
+ +'<div class="s3sub" style="margin-bottom:8px">Answers: '+r.q+' · ✅ '+r.ok+' · ❌ '+r.no+' · ⏱ '+r.to+'</div>'
+ +(r.rows.length?r.rows.map(function(row,i){const top=i<3&&row.pts>0;
+   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;margin-bottom:4px;font-size:'+(top?'15px':'13.5px')+';'+(top?'background:var(--acs,#e0e7ff);font-weight:800':'background:var(--surf2,#f8fafc)')+'"><span>'+med(i)+' '+esc(row.name)+'</span><span style="font-size:12.5px">'+row.turns+' turns · ✅'+row.ok+' ❌'+row.no+' ⏱'+row.to+' · <b>'+row.pts+' pts</b></span></div>'}).join(''):'<div class="s3sub">No questions were answered this session.</div>')
+ +'<button type="button" class="s3btn" style="width:100%;padding:13px;margin-top:10px" onclick="s3Att.closeReport()">Done</button></div>';
+}
+function endSession(){
+ if(window.__s3stage!=='session')return;
+ if(!confirm('End the session for Class '+st.cls+'?\nAttendance, scores and the class point are saved. The session report opens next.'))return;
+ const r=buildReport();
+ try{const all=S.ls.get('s3_sesslog_v1',[]);all.unshift(r);if(all.length>20)all.length=20;S.ls.set('s3_sesslog_v1',all)}catch(e){}
+ window.__s3sessBase=null;window.__s3stage='setup';st.mode='att';st.msg='';draw();
+ const o=document.createElement('div');o.id='s3-sessrep';o.style.cssText='position:fixed;inset:0;z-index:100040;background:var(--bg,#f1f5f9);color:var(--tx,#0f172a);overflow:auto;padding:14px;box-sizing:border-box';
+ const w=document.createElement('div');w.style.cssText='max-width:640px;margin:0 auto';w.innerHTML=reportHtml(r);o.appendChild(w);document.body.appendChild(o);
+}
+function closeReport(){const o=document.getElementById('s3-sessrep');if(o)o.remove();}
+window.s3Att={start:startSession,go:goDo,end:endSession,closeReport:closeReport,buildReport:buildReport,exUnit:exSheet,exOpen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>{const s=sessList().find(x=>tagName(x)===tn);return s?s.id:null},extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec};
 })();
 
 </script>
@@ -12757,7 +12800,7 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   function curQid(){ var a=document.querySelector('#qb3-focus #qb3-focus-card article'); var m=a&&/q-card-(\d+)/.exec(a.id||''); return m?+m[1]:null; }
   function qOf(id){ try{ return state.allQuestions.find(function(x){return x.id===id;}); }catch(e){return null;} }
   function tierOf(q){ try{ var t=window.s3Level?s3Level(q):'m'; return TM[t]?t:'m'; }catch(e){ return 'm'; } }
-  function answered(id){ try{ return state.userAnswers[id]!==undefined; }catch(e){return false;} }
+  function answered(id){ try{ if(window.__s3stage==='session'&&window.__s3sessBase) return state.userAnswers[id]!==undefined&&!window.__s3sessBase[id]; return state.userAnswers[id]!==undefined; }catch(e){return false;} }
   function nextBtn(){ return $('qb3-fnext'); }
   /* ---- overlay ---- */
   function ov(){
@@ -12807,13 +12850,14 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     if(L.getAttribute('data-k')!==key){
       L.setAttribute('data-k',key);
       if(phase==='q') L.innerHTML='<span class="cm-n">👤 '+esc(cur.name)+'</span><span class="cm-t" id="cm-t"></span><span class="cm-trk"><i id="cm-ti"></i></span><button data-cm="skipst" class="cm-s">Skip</button>';
-      else L.innerHTML='<span class="cm-n">👤 '+esc(cur.name)+'</span><b class="cm-res '+res.kind+'">'+(res.kind==='ok'?'✅ +'+res.p:res.kind==='part'?'🟡 +'+res.p:'❌ 0')+'</b>'+(res.kind==='no'?'<button data-cm="partly" class="cm-s">🟡 Partly</button>':'')+'<button data-cm="nxt" class="cm-s cm-go">🎲 Next student</button>';
+      else L.innerHTML='<span class="cm-n">👤 '+esc(cur.name)+'</span><b class="cm-res '+res.kind+'">'+(res.kind==='ok'?'✅ +'+res.p:res.kind==='part'?'🟡 +'+res.p:res.kind==='to'?'⏱ 0':'❌ 0')+'</b>'+(res.kind==='no'?'<button data-cm="partly" class="cm-s">🟡 Partly</button>':'')+'<button data-cm="nxt" class="cm-s cm-go">🎲 Next student</button>';
     }
     if(phase==='q'&&cur.start){ var t=Math.min(TLIM,(Date.now()-cur.start)/1000), left=Math.max(0,Math.ceil(TLIM-t)); var te=$('cm-t'),ti=$('cm-ti'); if(te) te.textContent='⏱ '+left+'s'; if(ti){ ti.style.transform='scaleX('+(left/TLIM)+')'; ti.className=left<=8?'low':''; } }
   }
   function loop(){ if(tick) return; tick=setInterval(function(){
     var vis=!!document.querySelector('#view-bank.qb3-focus:not(.hidden)');
     var o=$('cm-ov'); if(o&&ovm){ o.hidden=!vis; if(vis) place(); }
+    if(phase==='q'&&cur&&cur.start&&!cur.judged&&(Date.now()-cur.start)/1000>=TLIM) judge('to');
     ensureBtns(); live();
   },250); }
   /* ---- actions ---- */
@@ -12866,13 +12910,14 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     },90);
   }
   function judge(kind){
-    if(!cur||phase!=='q') return; fresh();
-    var t=Math.min(TLIM,(Date.now()-cur.start)/1000), mu=TM[cur.tier||'m'];
+    if(!cur||phase!=='q'||cur.judged) return; cur.judged=1; fresh();
+    var el=(Date.now()-cur.start)/1000; if(kind!=='to'&&el>TLIM) kind='to';
+    var t=Math.min(TLIM,el), mu=TM[cur.tier||'m'];
     var p=kind==='ok'?Math.round((10+10*Math.max(0,TLIM-t)/TLIM)*mu):0;
     var aid='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), k=cur.pc+'|'+cur.pn;
     S.pts[k]=(S.pts[k]||0)+p; (S.done[cur.cls]=S.done[cur.cls]||[]).push(cur.name);
     S.hist.push({c:cur.pc,n:cur.pn,sc:cur.cls,tag:cur.name,p:p,kind:kind,t:Math.round(t),qid:cur.qid,at:Date.now(),aid:aid,uid:cur.uid,tier:cur.tier}); if(S.hist.length>2000) S.hist=S.hist.slice(-2000);
-    award({id:aid,uid:cur.uid,name:cur.pn,n:p,t:Date.now(),q:cur.qid,wrong:kind==='no'});
+    award({id:aid,uid:cur.uid,name:cur.pn,n:p,t:Date.now(),q:cur.qid,wrong:kind==='no'||kind==='to'});
     res={kind:kind,p:p}; phase='j'; save(); live();
   }
   function partly(){
@@ -12923,7 +12968,8 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     if(!b){ b=document.createElement('button'); b.type='button'; b.id='cm-st'; b.className='qb3-fflt'; b.textContent='⭐'; b.title='Class scores'; r.insertBefore(b,r.firstChild); }
     a.classList.toggle('on',on);
   }
-  loop(); window.s3Cm={toggle:toggle,state:function(){return {on:on,phase:phase,cur:cur,res:res};},pts:function(){return S.pts;}};
+  (function wlock(tries){ var prev=window.selectOption; if(typeof prev==='function'&&!prev.__cmLock){ var w=function(){ if(on&&cur&&cur.judged) return; return prev.apply(this,arguments); }; w.__cmLock=1; window.selectOption=w; } if((tries||0)<30) setTimeout(function(){wlock((tries||0)+1);},1500); })();
+  loop(); window.s3Cm={toggle:toggle,state:function(){return {on:on,phase:phase,cur:cur,res:res};},pts:function(){return S.pts;},reloadState:function(){fresh();}};
 })();
 </script>
 <script id="s3-sav-js">
