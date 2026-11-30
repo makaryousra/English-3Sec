@@ -4036,8 +4036,7 @@ window.S3REMAP={V:V,blob:remapBlob};
     }
 
     function buildQuestionCardHTML(q, displayNumber, isQuizMode, isSRSMode = false) {
-      const sessHide = window.__s3stage==='session' && window.__s3sessBase && window.__s3sessBase[q.id];
-      const userChoice = (isSRSMode || sessHide) ? undefined : state.userAnswers[q.id];
+      const userChoice = isSRSMode ? undefined : state.userAnswers[q.id];
       const isAnswered = userChoice !== undefined;
       const isBookmarked = state.bookmarks.includes(q.id);
       const srsInfo = state.srsMap[q.id];
@@ -7680,7 +7679,7 @@ async function startSession(){if(st.saving)return;if(st.dirty){await save();if(s
    }
   }
  }catch(e){}
- window.__s3stage='session';try{window.__s3sessBase={};if(typeof state!=='undefined')Object.keys(state.userAnswers||{}).forEach(function(k){window.__s3sessBase[k]=1})}catch(e){window.__s3sessBase=null}st.mode='go';st.msg='';st.sessStart=Date.now();try{const pk=S.ls.get('s3_picker_v1',{});st.histMark=(pk.hist||[]).length}catch(e){st.histMark=0}draw();window.scrollTo({top:0})}
+ window.__s3stage='session';st.mode='go';st.msg='';st.sessStart=Date.now();try{const pk=S.ls.get('s3_picker_v1',{});st.histMark=(pk.hist||[]).length}catch(e){st.histMark=0}draw();window.scrollTo({top:0})}
 const UTS=["Inside the World of Care","The Power of Machines","Protect Nature, Protect Future","Marine Life","From Muscles to Mindset","Let's Hang Out!","At the Airport","A Journey Through Time","The Universe's Mysteries","People's Hospitality & Kindness","Literature","University Life & Career Choices"];
 function exSheet(n){let h=$('s3-ex-sheet');if(!h){h=document.createElement('div');h.id='s3-ex-sheet';h.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(2,6,23,.55);display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(h);h.addEventListener('click',e=>{if(e.target===h)h.remove()})}
  const box=b=>'<div style="width:100%;max-width:520px;max-height:82vh;overflow:auto;background:var(--surf,#fff);color:var(--tx,#0f172a);border-radius:22px 22px 0 0;padding:16px 16px 20px">'+b+'</div>';
@@ -7738,7 +7737,7 @@ function endSession(){
  if(!confirm('End the session for Class '+st.cls+'?\nAttendance, scores and the class point are saved. The session report opens next.'))return;
  const r=buildReport();
  try{const all=S.ls.get('s3_sesslog_v1',[]);all.unshift(r);if(all.length>20)all.length=20;S.ls.set('s3_sesslog_v1',all)}catch(e){}
- window.__s3sessBase=null;window.__s3stage='setup';st.mode='att';st.msg='';draw();
+ window.__s3stage='setup';st.mode='att';st.msg='';draw();
  const o=document.createElement('div');o.id='s3-sessrep';o.style.cssText='position:fixed;inset:0;z-index:100040;background:var(--bg,#f1f5f9);color:var(--tx,#0f172a);overflow:auto;padding:14px;box-sizing:border-box';
  const w=document.createElement('div');w.style.cssText='max-width:640px;margin:0 auto';w.innerHTML=reportHtml(r);o.appendChild(w);document.body.appendChild(o);
 }
@@ -7747,6 +7746,76 @@ window.s3Att={start:startSession,go:goDo,end:endSession,closeReport:closeReport,
 })();
 
 </script>
+<script id="s3-clsans">
+/* Independent question-bank progress per class (teacher device only).
+   Legacy teacher progress stays untouched in the teacher blob (sec3_qbank_v2_teacher);
+   per-class progress lives in s3_clsans_v1:
+   { classId: { userAnswers, rewriteUserInputs, rewriteChecked, translationUserAnswers, translationChecked } }.
+   userAnswers is stored in canonical option order (s3Shuf.toCanon) and remapped to the
+   current shuffle when applied. Solved state never transfers between classes; students unchanged. */
+(function(){
+  var K='s3_clsans_v1', BLOB='sec3_qbank_v2_teacher';
+  var FIELDS=['userAnswers','rewriteUserInputs','rewriteChecked','translationUserAnswers','translationChecked'];
+  function isT(){try{return !!(window.S3&&S3.isTeacher&&S3.isTeacher())}catch(e){return false}}
+  function jget(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
+  function jset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  function store(){var s=jget(K,{});return (s&&typeof s==='object'&&!Array.isArray(s))?s:{}}
+  function activeCls(){
+    if(!isT())return null;
+    var c='';try{c=(window.s3Att&&s3Att.curCls&&s3Att.curCls())||''}catch(e){}
+    if(!c){try{var el=document.getElementById('qb3-cp-cls');c=(el&&el.value)||''}catch(e){}}
+    return c||null;
+  }
+  function okQ(q){try{return !!(window.s3Shuf&&s3Shuf.ok&&s3Shuf.ok(q))}catch(e){return false}}
+  function qmap(){var m={};try{(state.allQuestions||[]).forEach(function(q){m[q.id]=q})}catch(e){}return m}
+  function toCanon(){try{return (window.s3Shuf&&s3Shuf.toCanon)?s3Shuf.toCanon():(state.userAnswers||{})}catch(e){return state.userAnswers||{}}}
+  function fromCanon(ua){var m=qmap(),o={};Object.keys(ua||{}).forEach(function(id){var q=m[id],v=ua[id];o[id]=(q&&q._p&&okQ(q))?q._p[v]:v});return o}
+  function clone(o){try{return JSON.parse(JSON.stringify(o||{}))}catch(e){return {}}}
+  function push(cls){if(!cls)return;var s=store(),b={};FIELDS.forEach(function(f){b[f]=(f==='userAnswers')?toCanon():clone(state[f])});s[cls]=b;jset(K,s)}
+  function apply(cls){var b=store()[cls]||{};FIELDS.forEach(function(f){var v=b[f]||{};state[f]=(f==='userAnswers')?fromCanon(v):clone(v)})}
+  var cur=null;
+  function sync(){
+    if(!isT()){cur=null;return}
+    var c=activeCls();if(!c)return;
+    if(c===cur)return;
+    if(cur)push(cur);
+    cur=c;apply(c);
+    try{refreshAll()}catch(e){}
+  }
+  /* saveState wrapper: per-class progress goes to s3_clsans_v1; the teacher blob keeps its
+     legacy progress fields byte-for-byte (other fields: bookmarks/streak/srsMap/customQuestions save as before) */
+  (function(){
+    if(typeof window.saveState!=='function'||window.saveState.__cls)return;
+    var orig=window.saveState;
+    var w=function(){
+      if(!isT())return orig.apply(this,arguments);
+      if(!cur)sync();
+      if(!cur)return orig.apply(this,arguments); /* teacher without a class context: legacy global behavior */
+      push(cur);
+      try{
+        if(!(window.S3&&S3.SESS&&S3.SESS()))return;
+        var b=jget(BLOB,{})||{};
+        var o={userAnswers:b.userAnswers||{},bookmarks:state.bookmarks,streak:state.streak,srsMap:state.srsMap,
+               rewriteUserInputs:b.rewriteUserInputs||{},rewriteChecked:b.rewriteChecked||{},
+               translationUserAnswers:b.translationUserAnswers||{},translationChecked:b.translationChecked||{},
+               customQuestions:state.customQuestions};
+        jset(BLOB,o);
+      }catch(e){}
+    };
+    w.__cls=1;window.saveState=w;
+  })();
+  /* after account (re)load, adopt the active class's bucket instead of the legacy blob progress */
+  (function(){
+    if(typeof window.loadBlob!=='function'||window.loadBlob.__cls)return;
+    var orig=window.loadBlob;
+    var w=function(){cur=null;var r=orig.apply(this,arguments);try{sync()}catch(e){}return r};
+    w.__cls=1;window.loadBlob=w;
+  })();
+  setInterval(sync,700);
+  window.s3ClsAns={sync:sync,active:activeCls,cur:function(){return cur},store:store,flush:function(){if(cur)push(cur)}};
+})();
+</script>
+
 <script id="s3-games2">
 /* S3 Games Pack 2: more student games + classroom games with a lesson picker.
    All content comes from the existing question bank / vocab pairs / listening texts. */
@@ -12800,7 +12869,7 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   function curQid(){ var a=document.querySelector('#qb3-focus #qb3-focus-card article'); var m=a&&/q-card-(\d+)/.exec(a.id||''); return m?+m[1]:null; }
   function qOf(id){ try{ return state.allQuestions.find(function(x){return x.id===id;}); }catch(e){return null;} }
   function tierOf(q){ try{ var t=window.s3Level?s3Level(q):'m'; return TM[t]?t:'m'; }catch(e){ return 'm'; } }
-  function answered(id){ try{ if(window.__s3stage==='session'&&window.__s3sessBase) return state.userAnswers[id]!==undefined&&!window.__s3sessBase[id]; return state.userAnswers[id]!==undefined; }catch(e){return false;} }
+  function answered(id){ try{ return state.userAnswers[id]!==undefined; }catch(e){return false;} }
   function nextBtn(){ return $('qb3-fnext'); }
   /* ---- overlay ---- */
   function ov(){
