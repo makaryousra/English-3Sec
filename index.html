@@ -9885,7 +9885,7 @@ function story(id){const c=STORY[id];if(!c)return;const old=document.getElementB
  document.getElementById('s3-story-ok').onclick=()=>bg.remove();
 }
 
-/* ---------- spotlight tour ---------- */
+/* ---------- spotlight tour (TourManager v2 - Phase 1: lifecycle, triggers, sync) ---------- */
 const STEPS=[
  {sel:'#s3-chip',t:'This is YOU 👋',b:'Your rank, XP and 🔥 streak live here. Tap the chip to see all 13 ranks, from Beginner to 🌌 Mythic, and your badge collection. Open the app every day or the fire goes out. No pressure. OK, a little pressure.'},
  {sel:'button[aria-label="Menu"]',t:'The magic menu',b:'Everything hides in here: Bank, Reading, Listening, Speaking, 🎮 Play, 🎁 Rewards, and the 🧭 placement test that finds your English level from A1 to C1. Like a restaurant menu, but free.'},
@@ -9895,57 +9895,104 @@ const STEPS=[
  {sel:'#s3-chip',t:'Loot time 🎁',b:'New goodies: avatar frames up to level 110, 24 milestone avatars to unlock, and bonus XP every week you study hard. Open 🎁 Rewards from the menu and see what you already won.'},
  {sel:'button[aria-label="Settings"]',t:'Your controls',b:'Colors, voice speed, and this tour (if you ever miss it) are in here. Tour over. Now: missions!'}
 ];
-let T=null;
-function startTour(){if(!stu()||T)return;try{switchTab('bank')}catch(e){}try{const g=document.getElementById('s3-greet');if(g)g.remove()}catch(e){}T={i:0};
- T.ring=document.createElement('div');T.ring.style.cssText='position:fixed;z-index:99992;border:3px solid var(--ac,#6366f1);border-radius:14px;box-shadow:0 0 0 9999px rgba(2,6,23,.72);pointer-events:none;transition:all .25s;display:none';
- T.bub=document.createElement('div');T.bub.id='s3-tour-bubble';T.bub.style.cssText='position:fixed;z-index:99993;background:var(--surf,#fff);color:var(--tx,#0f172a);border:1px solid var(--bd,#e2e8f0);border-radius:16px;padding:14px;max-width:320px;box-shadow:0 16px 44px rgba(0,0,0,.4);box-sizing:border-box';
- document.body.append(T.ring,T.bub);step(0)}
-function step(i){
- if(!T)return;
- if(i>=STEPS.length)return endTour(true);
- T.i=i;const s=STEPS[i];let el=document.querySelector(s.sel);
- if(el){const q=el.getBoundingClientRect();if(q.width<4||q.height<4||getComputedStyle(el).visibility==='hidden')el=null}
- if(!el)return step(i+1);
- try{el.scrollIntoView({block:'center',behavior:'instant'})}catch(e){try{el.scrollIntoView()}catch(_){} }
- const r=el.getBoundingClientRect(),pad=6,W=innerWidth,H=innerHeight;
- T.ring.style.display='block';
- T.ring.style.left=Math.max(4,r.left-pad)+'px';T.ring.style.top=Math.max(4,r.top-pad)+'px';
- T.ring.style.width=Math.min(W-8,r.width+pad*2)+'px';T.ring.style.height=Math.min(H-8,r.height+pad*2)+'px';
- const last=i===STEPS.length-1;
- T.bub.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">'+s.t+'</b><span style="font-size:12px;opacity:.6;font-weight:700">'+(i+1)+' / '+STEPS.length+'</span></div>'
-  +'<div style="font-size:13.5px;line-height:1.5;margin:8px 0 12px">'+s.b+'</div>'
-  +'<div style="display:flex;justify-content:space-between;align-items:center"><button data-tskip="1" style="border:0;background:none;color:inherit;opacity:.6;font-size:12.5px;cursor:pointer;text-decoration:underline">Skip tour</button>'
-  +'<button data-tnext="1" style="border:0;background:var(--ac,#4f46e5);color:var(--acfg,#fff);border-radius:10px;padding:9px 16px;font-weight:800;cursor:pointer">'+(last?'Start my missions 🚀':'Next →')+'</button></div>';
- T.bub.querySelector('[data-tnext]').onclick=()=>step(i+1);
- T.bub.querySelector('[data-tskip]').onclick=()=>endTour(false);
- const bw=Math.min(320,W-24);T.bub.style.width=bw+'px';
- const bh=T.bub.offsetHeight;let top=r.bottom+12;if(top+bh>H-8)top=r.top-bh-12;if(top<8)top=Math.max(8,H-bh-8);
- let left=r.left+r.width/2-bw/2;left=Math.max(12,Math.min(W-bw-12,left));
- T.bub.style.top=top+'px';T.bub.style.left=left+'px'}
-function endTour(fin){if(!T)return;T.ring.remove();T.bub.remove();T=null;
- try{S().ls.set('s3tour_v1_'+S().SESS().id,1)}catch(e){}
- if(questDone())return;
- setTimeout(()=>{openSheet();showPill()},fin?150:400)}
-
-/* ---------- settings: replay row ---------- */
+/* TourManager: one lifecycle, one entry point, one instance.
+   - requestTour(source): 'auto' (first login, once per page load, only if not done) or 'manual' (Replay/API, always allowed).
+   - Hard gates: student in app, no overlay open. There is no timed bypass; a blocked auto tour simply waits and never fires late.
+   - Each step knows its screen; the manager navigates there, waits for the target, then shows. No target = no tooltip (step skipped, counter stays truthful).
+   - The student's original tab is restored on Finish/Skip. A tab change the student makes mid-tour ends the tour cleanly (no flag, no navigation).
+   - A real backdrop swallows all page clicks while active. All listeners/timers are removed on cleanup. */
+const TourMgr=(function(){
+ const ZB=100100; /* above every app overlay (highest app overlay is 99995) */
+ let T=null, autoTried=false, readySince=0;
+ function done(){ try{return S().ls.get('s3tour_v1_'+S().SESS().id,0)}catch(e){return 0} }
+ function setDone(){ try{S().ls.set('s3tour_v1_'+S().SESS().id,1)}catch(e){} }
+ function ready(){ try{const g=$('s3-gate');return stu()&&(!g||getComputedStyle(g).display==='none')&&!!$('s3-chip')}catch(e){return false} }
+ function overlayOpen(){ try{return [...document.querySelectorAll('[id$="-ov"]')].some(o=>{const cs=getComputedStyle(o);return cs.display!=='none'&&cs.visibility!=='hidden'&&o.getBoundingClientRect().width>0})}catch(e){return false} }
+ function curTab(){ try{return (typeof state!=='undefined'&&state.currentTab)?state.currentTab:null}catch(e){return null} }
+ function tabFor(sel){ return /^#qb3-st-/.test(sel)?'bank':''; } /* '' = global top bar target, no navigation */
+ function requestTour(src){
+  if(T)return false;
+  if(!ready())return false;
+  if(overlayOpen())return false;
+  if(src==='auto'){ if(autoTried)return false; if(!readySince)readySince=Date.now(); if(Date.now()-readySince<900)return false; autoTried=true; if(done()){ try{if(!questDone())showPill()}catch(e){} return false; } }
+  start(); return true;
+ }
+ function start(){
+  try{const g=document.getElementById('s3-greet');if(g)g.remove()}catch(e){}
+  const bd=document.createElement('div');bd.id='s3-tour-bg';
+  bd.style.cssText='position:fixed;inset:0;z-index:'+ZB+';pointer-events:auto;background:transparent';
+  const ring=document.createElement('div');ring.id='s3-tour-ring';
+  ring.style.cssText='position:fixed;z-index:'+(ZB+1)+';border:3px solid var(--ac,#6366f1);border-radius:14px;box-shadow:0 0 0 9999px rgba(2,6,23,.72);pointer-events:none;transition:all .25s;display:none';
+  const bub=document.createElement('div');bub.id='s3-tour-bubble';
+  bub.style.cssText='position:fixed;z-index:'+(ZB+2)+';background:var(--surf,#fff);color:var(--tx,#0f172a);border:1px solid var(--bd,#e2e8f0);border-radius:16px;padding:14px;max-width:320px;box-shadow:0 16px 44px rgba(0,0,0,.4);box-sizing:border-box';
+  document.body.append(bd,ring,bub);
+  T={i:0,origin:curTab(),expectedTab:curTab(),el:null,bd:bd,ring:ring,bub:bub};
+  T.watch=setInterval(()=>{ if(!T)return; const c=curTab(); if(c!==null&&T.expectedTab!==null&&c!==T.expectedTab) abort(); },250);
+  T.repos=()=>{ if(!T)return; let el=T.el; if(el&&!document.contains(el))el=null; if(!el){try{el=document.querySelector(STEPS[T.i].sel)}catch(e){el=null}} if(el){T.el=el;place(el)} };
+  window.addEventListener('resize',T.repos);
+  window.addEventListener('scroll',T.repos,true);
+  showStep(0);
+ }
+ function cleanup(){
+  if(!T)return;
+  clearInterval(T.watch);
+  window.removeEventListener('resize',T.repos);
+  window.removeEventListener('scroll',T.repos,true);
+  T.bd.remove();T.ring.remove();T.bub.remove();
+  T=null;
+ }
+ function goTab(tab){ try{if(tab&&curTab()!==null&&curTab()!==tab)switchTab(tab)}catch(e){} }
+ function finish(){ const o=T.origin; cleanup(); goTab(o); setDone(); try{if(!questDone())setTimeout(()=>{openSheet();showPill()},150)}catch(e){} }
+ function skip(){ const o=T.origin; cleanup(); goTab(o); setDone(); } /* Skip only closes: no missions sheet */
+ function abort(){ cleanup(); } /* student-driven tab change: end cleanly, no flag, no navigation, no sheet */
+ function showStep(i){
+  if(!T)return;
+  if(i>=STEPS.length)return finish();
+  T.i=i;const s=STEPS[i],tab=tabFor(s.sel);
+  if(tab&&curTab()!==tab){ T.expectedTab=tab; try{switchTab(tab)}catch(e){} }
+  waitEl(s.sel,3000,el=>{ if(!T||T.i!==i)return; if(!el)return showStep(i+1); T.el=el; render(el,s,i); });
+ }
+ function waitEl(sel,ms,cb){ const t0=Date.now();(function q(){ if(!T)return; let el=null; try{el=document.querySelector(sel)}catch(e){} if(el){const r=el.getBoundingClientRect(); if(r.width>=4&&r.height>=4&&getComputedStyle(el).visibility!=='hidden')return cb(el)} if(Date.now()-t0>ms)return cb(null); setTimeout(q,100) })(); }
+ function place(el){
+  if(!T)return;
+  const r=el.getBoundingClientRect(),pad=6,W=innerWidth,H=innerHeight;
+  T.ring.style.display='block';
+  T.ring.style.left=Math.max(4,r.left-pad)+'px';T.ring.style.top=Math.max(4,r.top-pad)+'px';
+  T.ring.style.width=Math.min(W-8,r.width+pad*2)+'px';T.ring.style.height=Math.min(H-8,r.height+pad*2)+'px';
+  const bw=Math.min(320,W-24);T.bub.style.width=bw+'px';
+  T.bub.style.maxHeight=(H-16)+'px';T.bub.style.overflow='auto';
+  const bh=T.bub.offsetHeight;let top=r.bottom+12;if(top+bh>H-8)top=r.top-bh-12;if(top<8)top=Math.max(8,H-bh-8);
+  let left=r.left+r.width/2-bw/2;left=Math.max(12,Math.min(W-bw-12,left));
+  T.bub.style.top=top+'px';T.bub.style.left=left+'px';
+ }
+ function render(el,s,i){
+  if(!T)return;
+  try{el.scrollIntoView({block:'center',behavior:'instant'})}catch(e){try{el.scrollIntoView()}catch(_){}}
+  const last=i===STEPS.length-1;
+  T.bub.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">'+s.t+'</b><span style="font-size:12px;opacity:.6;font-weight:700">'+(i+1)+' / '+STEPS.length+'</span></div>'
+   +'<div style="font-size:13.5px;line-height:1.5;margin:8px 0 12px">'+s.b+'</div>'
+   +'<div style="display:flex;justify-content:space-between;align-items:center"><button data-tskip="1" style="border:0;background:none;color:inherit;opacity:.6;font-size:12.5px;cursor:pointer;text-decoration:underline">Skip tour</button>'
+   +'<button data-tnext="1" style="border:0;background:var(--ac,#4f46e5);color:var(--acfg,#fff);border-radius:10px;padding:9px 16px;font-weight:800;cursor:pointer">'+(last?'Start my missions 🚀':'Next →')+'</button></div>';
+  T.bub.querySelector('[data-tnext]').onclick=()=>showStep(i+1);
+  T.bub.querySelector('[data-tskip]').onclick=()=>skip();
+  place(el);
+ }
+ return {request:requestTour,isActive:()=>!!T};
+})();
+/* settings: replay row (manual trigger, routes through the manager) */
 setInterval(()=>{try{const body=$('s3-set-body');if(!body||$('s3-tour-row'))return;
  const r=document.createElement('div');r.className='row';r.id='s3-tour-row';
  r.innerHTML='<span>🗺️ Tutorial</span>';
- const b=document.createElement('button');b.className='s3btn';b.textContent='Replay the tour';b.onclick=()=>{try{s3Shell.closeS()}catch(e){};setTimeout(startTour,300)};
+ const b=document.createElement('button');b.className='s3btn';b.textContent='Replay the tour';b.onclick=()=>{try{s3Shell.closeS()}catch(e){};setTimeout(()=>TourMgr.request('manual'),300)};
  r.appendChild(b);body.appendChild(r)}catch(e){}},1000);
-
-/* ---------- auto start on first login ---------- */
-let tries=0;
-const boot=setInterval(()=>{tries++;try{
- const g=$('s3-gate'),inApp=stu()&&(!g||getComputedStyle(g).display==='none')&&$('s3-chip');
- const ovOpen=[...document.querySelectorAll('[id$="-ov"]')].some(o=>o.offsetParent!==null||getComputedStyle(o).position==='fixed'&&getComputedStyle(o).display!=='none');
- const homeReady=document.body.classList.contains('qb3-home')||!$('qb3-start')&&tries>8;
- if(inApp&&(ovOpen||!homeReady)&&tries<85)return;
- if(inApp){clearInterval(boot);try{switchTab('bank')}catch(e){}
-  let done=0;try{done=S().ls.get('s3tour_v1_'+S().SESS().id,0)}catch(e){}
-  if(!done)setTimeout(startTour,900);else if(!questDone())showPill()}}catch(e){}
- if(tries>90)clearInterval(boot)},700);
-window.s3Tour={start:startTour,quest:openSheet};
+/* auto trigger: arms once the student is in the app; fires once, ~0.9s after ready, only if no overlay is open.
+   No countdown and no forced fire: if the app never becomes ready this load, nothing happens. */
+(function(){let n=0;const iv=setInterval(()=>{n++;try{
+ if(TourMgr.isActive()){clearInterval(iv);return}
+ if(TourMgr.request('auto')){clearInterval(iv);return}
+ if(n>120)clearInterval(iv); /* give up quietly after ~60s; never fires late */
+}catch(e){if(n>120)clearInterval(iv)}},500)})();
+window.s3Tour={start:function(){TourMgr.request('manual')},quest:openSheet};
 })();
 
 /* Daily Cards reminder: one prompt at a time, every day until all 3 cards are flipped.
