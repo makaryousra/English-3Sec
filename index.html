@@ -14181,5 +14181,177 @@ try{var lo=window.s3Logout;if(typeof lo==='function'&&!lo.__tdash){var lw=functi
 })();
 </script>
 
+<script id="s3-cc">/* ===== TEACHER COMMAND CENTER (v73): new teacher menu and dashboard home. Preview only.
+   Reorganises and restyles existing navigation. It only calls existing handlers (switchTab, s3Tdash.start, s3Preview.enter, s3Me.pics, s3Rpt.tOpen, s3Shell.openS, s3Logout).
+   No data writes, no new storage keys, no Firebase calls. Student tools are hidden from the teacher menu, never removed; Student View still reaches them. ===== */
+(function(){
+var S=window.S3;if(!S)return;
+var $=function(id){return document.getElementById(id)},esc=S.esc;
+var P={
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+ play:'<polygon points="6 3 20 12 6 21 6 3"/>',
+ layers:'<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+ users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+ image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+ monitor:'<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>',
+ eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+ book:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+ plus:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
+ printer:'<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+ trend:'<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
+ file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
+ flag:'<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
+ user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+ sliders:'<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
+ out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+ globe:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'
+};
+function ic(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[n]||'')+'</svg>'}
+function sw(t){try{switchTab(t)}catch(e){}}
+function canView(){try{return !!(window.s3Preview&&s3Preview.canShow())}catch(e){return false}}
+var A={
+ dash:function(){sw('dash');try{window.scrollTo(0,0)}catch(e){}},
+ start:function(){try{s3Tdash.start()}catch(e){sw('attend')}},
+ classes:function(){try{s3Track.mode('classes')}catch(e){}sw('track')},
+ students:function(){sw('students')},
+ pics:function(){try{s3Me.pics()}catch(e){}},
+ attend:function(){sw('attend')},
+ view:function(){try{s3Preview.enter()}catch(e){}},
+ bank:function(){sw('bank')},
+ add:function(){sw('add')},
+ ws:function(){sw('worksheet')},
+ track:function(){sw('track')},
+ report:function(){sw('report')},
+ prob:function(){try{s3Rpt.tOpen()}catch(e){}},
+ settings:function(){try{s3Shell.openS()}catch(e){}},
+ logout:function(){try{s3Logout()}catch(e){}},
+ home:function(){try{window.open('./landing.html','_blank','noopener')}catch(e){}}
+};
+var TABOF={dash:'dash',students:'students',attend:'attend',bank:'bank',add:'add',ws:'worksheet',track:'track',report:'report'};
+function go(k){try{if(window.s3Shell)s3Shell.closeD()}catch(e){}var f=A[k];if(f)f()}
+
+/* ---------- menu (drawer) ---------- */
+var SEC=[
+ ['Command Center',[['dash','grid','Dashboard'],['start','play','Start Session']]],
+ ['Classroom Management',[['classes','layers','Classes'],['students','users','Students'],['pics','image','Student Pictures']]],
+ ['Teaching Tools',[['attend','monitor','Classroom Mode'],['view','eye','Student View']]],
+ ['Content',[['bank','book','Question Bank'],['add','plus','Add Questions']]],
+ ['Exams',[['ws','printer','Print Exam Paper']]],
+ ['Performance and Analytics',[['track','trend','Tracker'],['report','file','Reports'],['prob','flag','Problem Reports']]],
+ ['Account',[['dash','user','Profile'],['settings','sliders','Settings'],['logout','out','Log Out']]]
+];
+function curTab(){try{return (typeof state!=='undefined'&&state.currentTab)||''}catch(e){return ''}}
+function menuHtml(){
+ var ct=curTab();
+ var h='<div class="cc-dh"><div class="cc-brand"><span class="cc-logo">ES</span><div><b>E-Squad</b><small>Teacher Command Center</small></div></div><button class="s3ib cc-x" aria-label="Close menu" onclick="s3Shell.closeD()">✕</button></div>';
+ SEC.forEach(function(s,i){
+  var items=s[1].filter(function(it){return it[0]!=='view'||canView()});
+  if(!items.length)return;
+  h+='<div class="cc-sec">'+esc(s[0])+'</div>';
+  items.forEach(function(it){
+   var on=(i!==6&&TABOF[it[0]]&&TABOF[it[0]]===ct&&it[0]!=='classes')?' on':'';
+   var danger=it[0]==='logout'?' dg':'';
+   h+='<button class="it ccit'+on+danger+'" data-cc="'+it[0]+'" onclick="s3Cc.go(\''+it[0]+'\')"><i>'+ic(it[1])+'</i><span>'+esc(it[2])+'</span></button>'});
+ });
+ return h}
+function hookDrawer(){
+ var dr=$('s3-drawer');if(!dr)return false;if(dr.__cc)return true;dr.__cc=1;
+ try{new MutationObserver(function(){try{if(S.isTeacher()&&!dr.querySelector('.cc-dh'))dr.innerHTML=menuHtml()}catch(e){}}).observe(dr,{childList:true})}catch(e){return false}
+ return true}
+
+/* ---------- dashboard home ---------- */
+function teacherName(){try{return s3Tdash.name()}catch(e){return 'Teacher'}}
+function initials(n){try{return s3Tdash.initials(n)}catch(e){return 'T'}}
+function classList(){var C=S.CLS()||{},m={};(C.students||[]).forEach(function(s){if(s.cls)m[s.cls]=1});return Object.keys(m).sort()}
+function nStu(){var C=S.CLS()||{};return (C.students||[]).length}
+function lastSess(){try{return s3Tdash.last()}catch(e){return null}}
+function isLive(){try{return window.__s3stage==='session'}catch(e){return false}}
+function liveCls(){try{return (window.s3Att&&s3Att.curCls&&s3Att.curCls())||''}catch(e){return ''}}
+function sig(){var l=lastSess();return [teacherName(),nStu(),classList().join(','),isLive()?'1':'0',liveCls(),l?(l.cls+'|'+l.date+'|'+l.q):'none'].join('~')}
+function card(k,i,t,d){return '<button class="cc-card" onclick="s3Cc.go(\''+k+'\')"><span class="cc-ico">'+ic(i)+'</span><span class="cc-ct">'+esc(t)+'</span><span class="cc-cd">'+esc(d)+'</span></button>'}
+function pill(k,i,t){return '<button class="cc-pill" onclick="s3Cc.go(\''+k+'\')"><i>'+ic(i)+'</i>'+esc(t)+'</button>'}
+function homeHtml(){
+ var n=teacherName(),cl=classList(),ns=nStu(),l=lastSess(),lv=isLive();
+ var chips=(cl.length?cl.slice(0,5).map(function(c){return '<span>Class '+esc(c)+'</span>'}).join('')+(cl.length>5?'<span>+'+(cl.length-5)+'</span>':''):'<span>No classes yet</span>')+'<span>'+ns+(ns===1?' student':' students')+'</span>';
+ var lastTxt='';if(l&&l.cls){var d=String(l.date||'').split('-');var ds=d.length===3?(d[2]+'/'+d[1]):'';lastTxt='Last session: Class '+esc(l.cls)+(ds?' · '+ds:'')+' · '+(l.q||0)+(l.q===1?' answer':' answers')}
+ var h='<div class="cc-hd"><div class="cc-av">'+esc(initials(n))+'</div><div class="cc-who"><div class="cc-brandline"><span class="cc-logo sm">ES</span>E-Squad · Teacher Command Center</div><div class="cc-wel">Welcome back, '+esc(n)+'</div><div class="cc-chips">'+chips+'</div></div><div class="cc-acct"><button class="cc-ib" aria-label="Settings" title="Settings" onclick="s3Cc.go(\'settings\')">'+ic('sliders')+'</button><button class="cc-ib" aria-label="Log out" title="Log out" onclick="s3Cc.go(\'logout\')">'+ic('out')+'</button></div></div>';
+ h+='<div class="cc-pri"><button class="cc-start" id="cc-start" onclick="s3Cc.go(\'start\')"><span class="cc-sico">'+ic(ns?'play':'users')+'</span><span class="cc-stx"><b>'+(ns?(lv?'Back to the session':'Start Session'):'Add your students')+'</b><small>'+(ns?(lv?'Session in progress'+(liveCls()?' · Class '+esc(liveCls()):''):'Attendance, then straight to the question bank'):'Create accounts first, then Start Session opens attendance')+'</small></span></button>'+
+  '<button class="cc-sec2" onclick="s3Cc.go(\'classes\')"><span class="cc-sico2">'+ic('layers')+'</span><b>Manage Classes</b></button>'+
+  '<button class="cc-sec2" onclick="s3Cc.go(\'students\')"><span class="cc-sico2">'+ic('users')+'</span><b>Manage Students</b></button></div>';
+ if(lastTxt)h+='<div class="cc-last">'+lastTxt+'</div>';
+ h+='<div class="cc-h">Teaching tools</div><div class="cc-tools">'+
+  card('students','users','Student Management','Accounts, classes and login cards')+
+  card('bank','book','Question Bank','Browse and practise the full bank')+
+  card('ws','printer','Exams and Worksheets','Build and print exam papers')+
+  card('track','trend','Performance Analytics','Follow every student and class')+
+  card('attend','monitor','Classroom Tools','Attendance, live session and games')+'</div>';
+ h+='<div class="cc-h">More</div><div class="cc-pills">'+pill('track','trend','Tracker')+pill('report','file','Reports')+pill('prob','flag','Problem Reports')+(canView()?pill('view','eye','Student View'):'')+pill('add','plus','Add Questions')+pill('pics','image','Student Pictures')+pill('settings','sliders','Settings')+pill('home','globe','E-Squad Home')+'</div>';
+ h+='<div class="cc-h">Class snapshot</div>';
+ return h}
+function css(){
+ if($('cc-css'))return;
+ var c=document.createElement('style');c.id='cc-css';
+ c.textContent=
+ 'body.cc-dash{--bg:#050b1f;--surf:rgba(15,26,58,.82);--surf2:rgba(22,38,82,.75);--bd:rgba(56,140,255,.26);--tx:#e6efff;--mu:#8fa5cf;--ac:#22d3ee;--ac2:#2f7bff;--acb:#2f7bff;--acb2:#22d3ee;--acbtn:#2f7bff;--acbtn2:#22d3ee;--acs:rgba(47,123,255,.18);--acfg:#fff;--glow:rgba(34,211,238,.16);--okbg:rgba(34,197,94,.18)}'+
+ 'body.cc-dash header,body.cc-dash header *{color:var(--tx)}'+
+ 'body.cc-t #tdash-hero{display:none!important}'+
+ '#cc-home{max-width:1120px;margin:0 auto 6px;display:grid;gap:14px;color:#e6efff;font-family:Inter,system-ui,sans-serif}'+
+ '#cc-home button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}'+
+ '#cc-home svg,.ccit svg{width:100%;height:100%;display:block}'+
+ '.cc-logo{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;font:800 13px/1 system-ui,sans-serif;letter-spacing:.5px;color:#031024;background:linear-gradient(135deg,#22d3ee,#2f7bff);box-shadow:0 0 14px rgba(34,211,238,.55)}'+
+ '.cc-logo.sm{width:20px;height:20px;border-radius:6px;font-size:9px;margin-right:7px;vertical-align:-5px}'+
+ '.cc-hd{display:flex;gap:14px;align-items:center;padding:16px 18px;border-radius:22px;background:linear-gradient(135deg,rgba(47,123,255,.28),rgba(34,211,238,.09) 62%,rgba(10,18,48,.65));border:1px solid rgba(56,189,248,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 14px 44px -20px rgba(34,211,238,.55);backdrop-filter:blur(12px)}'+
+ '.cc-av{width:60px;height:60px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:800 22px/1 system-ui,sans-serif;color:#031024;background:linear-gradient(135deg,#67e8f9,#3b82f6);box-shadow:0 0 0 3px rgba(34,211,238,.25),0 0 22px rgba(34,211,238,.5)}'+
+ '.cc-who{min-width:0;flex:1}.cc-brandline{font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#7dd3fc}'+
+ '.cc-wel{font-size:23px;font-weight:800;line-height:1.2;margin:5px 0 8px;overflow-wrap:anywhere;color:#fff!important}'+
+ '.cc-chips{display:flex;gap:6px;flex-wrap:wrap}.cc-chips span{font:700 11.5px/1 system-ui,sans-serif;padding:6px 10px;border-radius:999px;background:rgba(56,140,255,.16);border:1px solid rgba(56,189,248,.3);color:#bfdcff}'+
+ '.cc-acct{display:flex;gap:8px;flex:none}.cc-ib{width:42px;height:42px;padding:10px;border-radius:12px;border:1px solid rgba(56,189,248,.35);background:rgba(10,20,50,.6);color:#bfe9ff;transition:transform .15s,box-shadow .15s,border-color .15s}'+
+ '.cc-ib:hover{border-color:#22d3ee;box-shadow:0 0 14px rgba(34,211,238,.5);transform:translateY(-1px)}.cc-ib:active{transform:scale(.95)}'+
+ '.cc-pri{display:grid;grid-template-columns:2.2fr 1fr 1fr;gap:12px}'+
+ '.cc-start{display:flex;align-items:center;gap:16px;text-align:left;padding:22px 22px;border-radius:22px;border:1px solid rgba(103,232,249,.6);background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 0 30px rgba(34,211,238,.45),0 16px 40px -16px rgba(37,99,235,.8);transition:transform .15s,box-shadow .2s;min-height:96px}'+
+ '.cc-start:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 0 44px rgba(34,211,238,.7),0 20px 44px -16px rgba(37,99,235,.9)}.cc-start:active{transform:scale(.985)}'+
+ '.cc-sico{width:52px;height:52px;padding:13px;border-radius:16px;background:rgba(255,255,255,.2);flex:none}.cc-stx b{display:block;font-size:23px;font-weight:800;line-height:1.15}.cc-stx small{display:block;margin-top:4px;font-size:13px;opacity:.92;line-height:1.35}'+
+ '.cc-sec2{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;padding:18px;border-radius:20px;border:1px solid rgba(56,140,255,.4);background:linear-gradient(160deg,rgba(23,40,88,.85),rgba(10,18,46,.85));color:#e6efff;text-align:left;transition:transform .15s,border-color .15s,box-shadow .2s}'+
+ '.cc-sec2:hover{transform:translateY(-2px);border-color:#22d3ee;box-shadow:0 0 22px rgba(34,211,238,.35)}.cc-sec2:active{transform:scale(.98)}.cc-sec2 b{font-size:16px;font-weight:800}.cc-sico2{width:38px;height:38px;padding:9px;border-radius:12px;background:rgba(34,211,238,.14);color:#67e8f9}'+
+ '.cc-last{font-size:12.5px;color:#8fa5cf;padding:0 4px}'+
+ '.cc-h{font:800 12px/1 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#7dd3fc;margin:6px 4px 0;display:flex;align-items:center;gap:10px}.cc-h:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(56,189,248,.4),transparent)}'+
+ '.cc-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}'+
+ '.cc-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:18px;border-radius:20px;border:1px solid rgba(56,140,255,.3);background:linear-gradient(160deg,rgba(20,34,74,.88),rgba(9,16,40,.88));color:#e6efff;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);transition:transform .15s,border-color .15s,box-shadow .2s}'+
+ '.cc-card:hover{transform:translateY(-3px);border-color:#22d3ee;box-shadow:0 0 26px rgba(34,211,238,.35),0 14px 30px -16px rgba(37,99,235,.7)}.cc-card:active{transform:scale(.98)}'+
+ '.cc-ico{width:46px;height:46px;padding:11px;border-radius:14px;margin-bottom:6px;color:#67e8f9;background:linear-gradient(135deg,rgba(47,123,255,.3),rgba(34,211,238,.14));border:1px solid rgba(56,189,248,.35)}.cc-ct{font-size:16.5px;font-weight:800;color:#fff}.cc-cd{font-size:12.5px;color:#8fa5cf;line-height:1.4}'+
+ '.cc-pills{display:flex;flex-wrap:wrap;gap:9px}.cc-pill{display:inline-flex;align-items:center;gap:8px;padding:10px 15px;min-height:44px;border-radius:999px;border:1px solid rgba(56,140,255,.35);background:rgba(15,26,58,.8);color:#cfe4ff;font-size:13.5px;font-weight:700;transition:border-color .15s,box-shadow .15s,transform .15s}'+
+ '.cc-pill i{width:17px;height:17px;display:block;color:#67e8f9}.cc-pill:hover{border-color:#22d3ee;box-shadow:0 0 16px rgba(34,211,238,.35);transform:translateY(-1px)}.cc-pill:active{transform:scale(.97)}'+
+ '#cc-home button:focus-visible,.ccit:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}'+
+ 'body.cc-dash #view-dash>div[style*="max-width:560px"]{max-width:1120px!important;grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}'+
+ 'body.cc-dash #view-dash>div[style*="max-width:560px"]>.dcard:first-child,body.cc-dash #view-dash>div[style*="max-width:560px"]>.s3sub{grid-column:1/-1}'+
+ 'body.cc-dash #view-dash .dcard{background:linear-gradient(160deg,rgba(18,31,68,.85),rgba(9,16,40,.85));border-color:rgba(56,140,255,.3);color:#e6efff}'+
+ 'body.cc-dash #view-dash .dcard .s3btn.ghost{background:rgba(10,20,50,.6);color:#bfe9ff;border-color:rgba(56,189,248,.4)}'+
+ /* menu */
+ 'body.cc-t #s3-drawer{width:min(88vw,330px);background:linear-gradient(180deg,#0a1433,#050b1f);color:#e6efff;border-right:1px solid rgba(34,211,238,.3);box-shadow:0 0 40px rgba(34,211,238,.18)}'+
+ 'body.cc-t #s3-drawer .cc-dh{display:flex;justify-content:space-between;align-items:center;padding:4px 2px 10px;border-bottom:1px solid rgba(56,140,255,.25)}'+
+ 'body.cc-t #s3-drawer .cc-brand{display:flex;align-items:center;gap:10px}.cc-brand b{display:block;font-size:17px;color:#fff}.cc-brand small{display:block;font-size:11px;color:#7dd3fc;letter-spacing:.05em}'+
+ 'body.cc-t #s3-drawer .cc-x{color:#bfe9ff}'+
+ 'body.cc-t #s3-drawer .cc-sec{font:800 10.5px/1 system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:#5eb8e8;margin:16px 6px 6px}'+
+ 'body.cc-t #s3-drawer button.ccit{min-height:44px;padding:9px 10px;margin:1px 0;border-radius:12px;font-size:14.5px;font-weight:600;color:#dbe9ff;transition:background .15s,box-shadow .15s}'+
+ '.ccit i{width:30px;height:30px;padding:6px;border-radius:9px;flex:none;color:#67e8f9;background:rgba(34,211,238,.1);display:block}'+
+ 'body.cc-t #s3-drawer button.ccit:hover{background:rgba(47,123,255,.2);box-shadow:inset 0 0 0 1px rgba(56,189,248,.35)}'+
+ 'body.cc-t #s3-drawer button.ccit.on{background:linear-gradient(90deg,rgba(47,123,255,.35),rgba(34,211,238,.12));box-shadow:inset 3px 0 0 #22d3ee;color:#fff}'+
+ 'body.cc-t #s3-drawer button.ccit.dg i{color:#fda4af;background:rgba(244,63,94,.12)}'+
+ 'body.cc-t #view-track,body.cc-t #view-worksheet{max-width:100%;overflow-x:auto}'+
+ '@media(max-width:900px){.cc-pri{grid-template-columns:1fr 1fr}.cc-start{grid-column:1/-1}}'+
+ '@media(max-width:560px){#cc-home{gap:12px}.cc-hd{padding:14px;gap:10px;flex-wrap:wrap}.cc-av{width:50px;height:50px;font-size:18px}.cc-wel{font-size:19px}.cc-acct{display:none}.cc-start{padding:18px;min-height:88px}.cc-stx b{font-size:20px}.cc-sec2{padding:14px}.cc-tools{grid-template-columns:1fr 1fr;gap:10px}.cc-card{padding:14px}.cc-cd{font-size:11.5px}body.cc-dash #view-dash>div[style*="max-width:560px"]{grid-template-columns:1fr}}'+
+ '@media(prefers-reduced-motion:reduce){#cc-home *,.ccit{transition:none!important}}';
+ document.head.appendChild(c)}
+function paint(){try{var v=$('view-dash');if(!v||!S.isTeacher())return;css();var s=sig(),h=$('cc-home');
+ if(h&&h.getAttribute('data-sig')===s&&v.firstChild===h)return;
+ if(!h){h=document.createElement('div');h.id='cc-home'}
+ h.setAttribute('data-sig',s);h.innerHTML=homeHtml();if(v.firstChild!==h)v.insertBefore(h,v.firstChild)}catch(e){}}
+function watch(){var v=$('view-dash');if(!v)return false;if(v.__ccw)return true;try{new MutationObserver(function(){paint()}).observe(v,{childList:true});v.__ccw=1}catch(e){return false}return true}
+function sync(){try{var t=S.isTeacher(),b=document.body;if(!b)return;b.classList.toggle('cc-t',!!t);b.classList.toggle('cc-dash',!!t&&curTab()==='dash');if(t){css();hookDrawer();watch();paint()}}catch(e){}}
+sync();setInterval(sync,500);
+window.s3Cc={go:go,menu:menuHtml,home:homeHtml,paint:paint,sync:sync};
+})();
+</script>
+
 </body>
 </html>
