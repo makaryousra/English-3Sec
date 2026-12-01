@@ -11978,7 +11978,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
     var iv=setInterval(function(){ if(++tries>200){clearInterval(iv);return;} ensureUI(); syncToggles(); },400);
     try{
       var af=window.applyFilters;
-      if(af&&!af.__qb3f){ var w=function(){ var r=af.apply(this,arguments); try{ if(getMode()==='focus'){ seeded=false; render(); } }catch(e){} return r; }; w.__qb3f=1; window.applyFilters=w; }
+      if(af&&!af.__qb3f){ var w=function(){ var keep=null; try{ var ca=document.querySelector('#qb3-focus-card article'); var mk=ca&&/q-card-(\d+)/.exec(ca.id||''); keep=mk?+mk[1]:null; }catch(e){} var r=af.apply(this,arguments); try{ if(getMode()==='focus'){ seeded=false; render(); if(keep!=null){ var L2=questions(),j=-1; for(var z=0;z<L2.length;z++){ if(L2[z].id===keep){ j=z; break; } } if(j>-1&&j!==idx){ idx=j; render(); } } } }catch(e){} return r; }; w.__qb3f=1; window.applyFilters=w; }
       var sw=window.switchTab;
       if(sw&&!sw.__qb3f){ var w2=function(t){ var r=sw.apply(this,arguments); try{ if(t==='bank') apply(); }catch(e){} return r; }; w2.__qb3f=1; window.switchTab=w2; }
     }catch(e){}
@@ -12970,6 +12970,7 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   function loop(){ if(tick) return; tick=setInterval(function(){
     var vis=!!document.querySelector('#view-bank.qb3-focus:not(.hidden)');
     var o=$('cm-ov'); if(o&&ovm){ o.hidden=!vis; if(vis) place(); }
+    if(phase==='q'&&cur&&!cur.judged){ var dq=curQid(); if(dq!=null&&dq!==cur.qid&&!answered(dq)){ cur.qid=dq; cur.tier=tierOf(qOf(dq)||{}); } }
     if(phase==='q'&&cur&&cur.start&&!cur.judged&&(Date.now()-cur.start)/1000>=TLIM) judge('to');
     ensureBtns(); live();
   },250); }
@@ -13935,6 +13936,22 @@ function goDash(){try{if(S.isTeacher()&&typeof switchTab==='function')switchTab(
 try{var os=S3.start;if(os&&!os.__tdash){var ns2=function(){var r=os.apply(this,arguments);try{if(S.isTeacher()&&!sget()){sset(1);goDash()}}catch(e){}return r};for(var k in os)try{ns2[k]=os[k]}catch(e){}ns2.__tdash=1;S3.start=ns2}}catch(e){}
 ['s3Login','s3Setup'].forEach(function(n){try{var f=window[n];if(typeof f!=='function'||f.__tdash)return;var w=function(){var r=f.apply(this,arguments);try{if(S.isTeacher()){sset(1);goDash()}}catch(e){}return r};w.__tdash=1;window[n]=w}catch(e){}});
 try{var lo=window.s3Logout;if(typeof lo==='function'&&!lo.__tdash){var lw=function(){sset(0);return lo.apply(this,arguments)};lw.__tdash=1;window.s3Logout=lw}}catch(e){}
+})();
+</script>
+
+<script id="qb3-fopen-close">/* v67: in Focus mode the Filters panel (body.qb3-fopen) used to stay open after you applied a filter or picked units, which turned the full-screen Focus layout off and hid the class timer bar. Close it after applying. Nothing else changes. */
+(function(){
+  var t=null;
+  function close(){ try{ var b=document.body; if(!b.classList.contains('qb3-fm')||!b.classList.contains('qb3-fopen')) return; b.classList.remove('qb3-fopen'); var f=document.getElementById('qb3-fflt'); if(f) f.classList.remove('on'); try{ window.scrollTo(0,0); }catch(e){} }catch(e){} }
+  function later(ms){ clearTimeout(t); t=setTimeout(close,ms); }
+  document.addEventListener('click',function(e){
+    var x=e.target&&e.target.closest?e.target.closest('#qb3-units-done,#qb3-uopen,#qb3-u20,#qb3-upaper'):null;
+    if(x) later(250);
+  },false);
+  document.addEventListener('change',function(e){
+    var el=e.target; if(!el||!el.id) return;
+    if(el.id==='filter-level'||el.id==='filter-category'||el.id==='filter-status') later(700);
+  },false);
 })();
 </script>
 
