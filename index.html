@@ -13955,5 +13955,32 @@ try{var lo=window.s3Logout;if(typeof lo==='function'&&!lo.__tdash){var lw=functi
 })();
 </script>
 
+<script id="s3-endq-js">/* v68: End Session button inside the questions screen during a live session. Calls the existing s3Att.end() (same confirm, same save, same report). Shown only while a session is running (window.__s3stage==='session'). */
+(function(){
+  var css=document.createElement('style');
+  css.textContent='#s3-endq{display:none;flex:none;border:1px solid #dc2626;background:#dc2626;color:#fff;border-radius:10px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;line-height:1.4}'
+   +'#s3-endq[data-m=in]{display:inline-block}'
+   +'#s3-endq[data-m=fl]{display:inline-block;position:fixed;right:12px;bottom:84px;z-index:9000;padding:8px 14px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)}'
+   +'body.cm-act #qb3-fbar>#s3-endq[data-m=in]{display:inline-block!important}';
+  document.head.appendChild(css);
+  var b=document.createElement('button'); b.type='button'; b.id='s3-endq'; b.textContent='■ End';
+  b.setAttribute('aria-label','End Session');
+  b.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); try{ if(window.s3Att&&s3Att.end) s3Att.end(); }catch(x){} },false);
+  function tick(){
+    try{
+      var on=window.__s3stage==='session';
+      var bank=document.getElementById('view-bank'); var bankOn=bank&&!bank.classList.contains('hidden');
+      var fb=document.getElementById('qb3-fbar'); var body=document.body;
+      var inBar=on&&bankOn&&fb&&body.classList.contains('qb3-fm')&&!body.classList.contains('qb3-fopen');
+      if(inBar){ if(b.parentNode!==fb) fb.appendChild(b); b.setAttribute('data-m','in'); }
+      else if(on&&bankOn){ if(b.parentNode!==body) body.appendChild(b); b.setAttribute('data-m','fl'); }
+      else { b.removeAttribute('data-m'); }
+    }catch(e){}
+    
+  }
+  setInterval(tick,400); tick();
+})();
+</script>
+
 </body>
 </html>
