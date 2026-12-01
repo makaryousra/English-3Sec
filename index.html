@@ -9233,6 +9233,7 @@ function readingCard(r){
   var tid = 'g-text-'+curU+'-'+r.lesson;
   var h = '<div class="g-card"><span class="g-tag">Reading • Lesson '+r.lesson+'</span>';
   h += '<h3>'+esc(r.title)+'</h3><p class="g-goal">🎯 '+esc(r.goal)+'</p>';
+  h += '<div class="g-actions" style="margin-bottom:6px"><button class="g-btn ok" onclick="guidePracticeLesson('+curU+','+r.lesson+')">✏ Practice questions</button></div>';
   gReadTxt[tid] = r.paras.join(' ');
   h += '<div class="g-actions"><button class="g-btn sec" onclick="document.getElementById(\''+tid+'\').classList.toggle(\'open\')">📖 Read the text</button>'+
     '<button class="g-btn ok" id="gr-'+tid+'" onclick="gReadToggle(\''+tid+'\')">🔊 Listen</button>'+
@@ -9249,6 +9250,7 @@ function writingCard(w){
   var mid = 'g-model-'+curU;
   var h = '<div class="g-card"><span class="g-tag">Writing • Lesson '+w.lesson+'</span>';
   h += '<h3>'+esc(w.title)+'</h3><p class="g-sub">✍ Task: '+esc(w.task)+'</p>';
+  h += '<div class="g-actions" style="margin-bottom:6px"><button class="g-btn ok" onclick="guidePracticeLesson('+curU+','+w.lesson+')">✏ Practice questions</button></div>';
   h += '<h4>How to write '+esc(w.kind)+'</h4><ul class="g-notes">';
   w.notes.forEach(function(n){ h += '<li><b>'+esc(n[0])+':</b> '+esc(n[1])+'</li>'; });
   h += '</ul>';
@@ -9318,6 +9320,25 @@ window.guidePractice = function(n){
   set('filter-category', 'Grammar');
   set('filter-status', 'all');
   set('filter-search', '');
+  guideCloseDeck();
+  switchTab('bank');
+  applyFilters();
+  window.scrollTo({top:0});
+};
+
+/* v69: Practice questions for any Study Guide lesson (reading, writing). Same filters the Grammar button uses, plus the lesson number. Existing questions only. */
+window.guidePracticeLesson = function(n, lesson){
+  try{
+    var qs = (window.state && state.allQuestions) ? state.allQuestions.filter(function(q){ return String(q.unit)===String(n) && String(q.lesson)===String(lesson); }) : null;
+    if (qs && !qs.length){ try{ S3.toast('No questions for Unit '+n+' Lesson '+lesson+' yet'); }catch(e){} return; }
+  }catch(e){}
+  var set = function(id,v){var e=document.getElementById(id); if(e) e.value=v;};
+  set('filter-unit', String(n));
+  set('filter-lesson', String(lesson));
+  set('filter-category', 'all');
+  set('filter-status', 'all');
+  set('filter-search', '');
+  try{ if(window.lesMsSync) lesMsSync(); }catch(e){}
   guideCloseDeck();
   switchTab('bank');
   applyFilters();
