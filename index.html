@@ -7770,7 +7770,7 @@ function endSession(){
  const w=document.createElement('div');w.style.cssText='max-width:640px;margin:0 auto';w.innerHTML=reportHtml(r);o.appendChild(w);document.body.appendChild(o);
 }
 function closeReport(){const o=document.getElementById('s3-sessrep');if(o)o.remove();}
-window.s3Att={start:startSession,go:goDo,end:endSession,closeReport:closeReport,buildReport:buildReport,exUnit:exSheet,exOpen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>{const s=sessList().find(x=>tagName(x)===tn);return s?s.id:null},extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec};
+window.s3Att={sess:function(){return {cls:st.cls,start:st.sessStart||0,hm:st.histMark||0}},resume:function(o){try{if(!o||!o.cls)return false;window.__s3gated=true;window.__s3stage='session';st.mode='go';st.msg='';st.cls=o.cls;st.sessStart=o.start||Date.now();st.histMark=o.hm||0;try{localStorage.setItem('s3_lastcls',o.cls)}catch(e){}pick(o.cls,st.date);return true}catch(e){return false}},start:startSession,go:goDo,end:endSession,closeReport:closeReport,buildReport:buildReport,exUnit:exSheet,exOpen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>{const s=sessList().find(x=>tagName(x)===tn);return s?s.id:null},extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec};
 })();
 
 </script>
@@ -12000,6 +12000,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
     try{
       var af=window.applyFilters;
       if(af&&!af.__qb3f){ var w=function(){ var keep=null; try{ var ca=document.querySelector('#qb3-focus-card article'); var mk=ca&&/q-card-(\d+)/.exec(ca.id||''); keep=mk?+mk[1]:null; }catch(e){} var r=af.apply(this,arguments); try{ if(getMode()==='focus'){ seeded=false; render(); if(keep!=null){ var L2=questions(),j=-1; for(var z=0;z<L2.length;z++){ if(L2[z].id===keep){ j=z; break; } } if(j>-1&&j!==idx){ idx=j; render(); } } } }catch(e){} return r; }; w.__qb3f=1; window.applyFilters=w; }
+      window.__qb3GoTo=function(id){ try{ var L=questions(); for(var z=0;z<L.length;z++){ if(L[z].id===id){ idx=z; render(); return true; } } }catch(e){} return false; };
       var sw=window.switchTab;
       if(sw&&!sw.__qb3f){ var w2=function(t){ var r=sw.apply(this,arguments); try{ if(t==='bank') apply(); }catch(e){} return r; }; w2.__qb3f=1; window.switchTab=w2; }
     }catch(e){}
@@ -13104,7 +13105,7 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     a.classList.toggle('on',on);
   }
   (function wlock(tries){ var prev=window.selectOption; if(typeof prev==='function'&&!prev.__cmLock){ var w=function(){ if(on&&cur&&cur.judged) return; return prev.apply(this,arguments); }; w.__cmLock=1; window.selectOption=w; } if((tries||0)<30) setTimeout(function(){wlock((tries||0)+1);},1500); })();
-  loop(); window.s3Cm={toggle:toggle,state:function(){return {on:on,phase:phase,cur:cur,res:res};},pts:function(){return S.pts;},reloadState:function(){fresh();}};
+  loop(); window.s3Cm={resume:function(o){try{if(!isT()||!o||!o.cur)return false;fresh();on=true;document.body.classList.add('cm-on');extra={};extraCls='';absIds={};var c=o.cur;cur={name:c.name,pn:c.pn,pc:c.pc,uid:c.uid,cls:c.cls,qid:c.qid,tier:c.tier,start:c.startAt||Date.now()};if(o.phase==='q'){phase='q';res=null;ovm=null}else if(o.phase==='j'&&o.res){phase='j';res=o.res;cur.judged=1;ovm=null}else{phase='t';cur=null;res=null;ovm='turn'}draw();live();loadAbs();ensureBtns();return true}catch(e){return false}},toggle:toggle,state:function(){return {on:on,phase:phase,cur:cur,res:res};},pts:function(){return S.pts;},reloadState:function(){fresh();}};
 })();
 </script>
 <script id="s3-sav-js">
@@ -14000,6 +14001,183 @@ try{var lo=window.s3Logout;if(typeof lo==='function'&&!lo.__tdash){var lw=functi
     
   }
   setInterval(tick,400); tick();
+})();
+</script>
+
+<script id="s3-srv">
+/* v70: teacher live-session save to the server (Firebase) with read-back check.
+   Collections (teacher only, see rules block): liveSessions/{teacherUid}, sessionReports/{id}, classAnswers/{class}.
+   Every write is read back from the server and compared. Failed writes wait in a local queue (s3_srv_q) and retry.
+   Local storage stays the fallback; nothing existing is removed. Teacher + Firebase login only. */
+(function(){
+  var QK='s3_srv_q', HK='s3_srv_h', MAXAGE=8*3600*1000;
+  function jget(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
+  function jset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  function hash(s){var h=5381,i;for(i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0}return String(h)+':'+s.length}
+  function X(){try{if(window.S3CLOUD&&S3CLOUD.on&&S3CLOUD.vTeacher&&S3CLOUD.vTeacher()&&S3CLOUD.fbx){return S3CLOUD.fbx()}}catch(e){}return null}
+  var Q=jget(QK,[]); if(!Array.isArray(Q)) Q=[];
+  var busy=false, lastErr='', lastOk=0, verifyBad=0, retryT=null, lastPut={};
+  function race(p,ms){return Promise.race([p,new Promise(function(_,r){setTimeout(function(){r({code:'timeout'})},ms)})])}
+  async function put(c,id,j){
+    var x=X(); if(!x) throw {code:'no-cloud'};
+    var h=hash(j), ref=x.F.doc(x.db,c,id);
+    await race(x.F.setDoc(ref,{j:j,h:h,t:Date.now()}),15000);
+    var g=await race(x.F.getDocFromServer?x.F.getDocFromServer(ref):x.F.getDoc(ref),15000);
+    var d=g&&g.exists&&g.exists()?g.data():null;
+    if(!d||d.h!==h||d.j!==j) throw {code:'verify-failed'};
+    return true;
+  }
+  function enqueue(c,id,obj){
+    if(!X()) return;
+    var j=JSON.stringify(obj), k=c+'/'+id, i;
+    for(i=0;i<Q.length;i++){ if(Q[i].k===k){ Q.splice(i,1); break; } }
+    Q.push({k:k,c:c,id:id,j:j}); jset(QK,Q); kick(400);
+  }
+  function kick(ms){ clearTimeout(retryT); retryT=setTimeout(flush,ms||0); }
+  async function flush(){
+    if(busy||!Q.length) return; if(!X()){ kick(15000); return; }
+    busy=true;
+    try{
+      while(Q.length){
+        var e=Q[0], gap=Date.now()-(lastPut[e.k]||0);
+        if(gap<3000){ await new Promise(function(r){setTimeout(r,3000-gap)}); e=Q[0]; if(!e) break; }
+        try{ await put(e.c,e.id,e.j); lastPut[e.k]=Date.now(); lastOk=Date.now(); lastErr=''; if(Q[0]&&Q[0].k===e.k&&Q[0].j===e.j) Q.shift(); else { var q2=Q.filter(function(z){return !(z.k===e.k&&z.j===e.j)}); Q=q2; } jset(QK,Q); }
+        catch(err){ lastErr=(err&&(err.code||err.message))||'error'; throw err; }
+      }
+    }catch(err){ kick(15000); }
+    busy=false; chip();
+  }
+  window.addEventListener('online',function(){kick(500)});
+  /* ---------- status chip ---------- */
+  function state(){ if(!X()) return 'off'; if(verifyBad&&Date.now()<verifyBad) return 'bad'; if(Q.length) return lastErr?'bad':'pend'; return 'ok'; }
+  var css=document.createElement('style');
+  css.textContent='#s3-srvchip{display:none;flex:none;font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px;white-space:nowrap;border:1px solid var(--bd,#cbd5e1);background:var(--surf,#fff);color:#16a34a}'
+   +'#s3-srvchip[data-s=pend]{color:#b45309}#s3-srvchip[data-s=bad]{color:#e11d48;border-color:#e11d48}'
+   +'#s3-srvchip[data-m]{display:inline-block}body.cm-act #qb3-fbar>#s3-srvchip[data-m]{display:inline-block!important}#s3-srvchip[data-m=fl]{position:fixed;right:12px;bottom:128px;z-index:9000;padding:5px 10px;box-shadow:0 4px 14px rgba(0,0,0,.2)}';
+  document.head.appendChild(css);
+  var cp=document.createElement('span'); cp.id='s3-srvchip';
+  function chip(){
+    try{
+      var s=state(), live=window.__s3stage==='session', e=document.getElementById('s3-endq'), m=e&&e.getAttribute('data-m');
+      if(s==='off'||!live||!m){ cp.removeAttribute('data-m'); return; }
+      if(e.parentNode&&cp.parentNode!==e.parentNode||cp.nextSibling!==e) e.parentNode.insertBefore(cp,e);
+      cp.setAttribute('data-m',m); cp.setAttribute('data-s',s);
+      cp.textContent=s==='ok'?'☁ Saved':s==='pend'?'☁ Saving…':'⚠ Not saved';
+      cp.title=s==='ok'?'Saved to the server and checked':s==='pend'?'Saving to the server':'Not saved to the server yet, retrying ('+(lastErr||'check')+')';
+    }catch(e){}
+  }
+  setInterval(chip,700);
+  /* ---------- live marker ---------- */
+  var lastMk='', lastMkAt=0, wasLive=false, mkCls='';
+  function picker(){var p=jget('s3_picker_v1',{})||{}; return p}
+  function marker(){
+    var sd=(window.s3Att&&s3Att.sess)?s3Att.sess():null; if(!sd||!sd.cls) return null;
+    var cm=(window.s3Cm&&s3Cm.state)?s3Cm.state():{}, cur=cm.cur||null, p=picker(), hist=(p.hist||[]).slice(sd.hm||0), pts={}, k;
+    Object.keys(p.pts||{}).forEach(function(n){ if(n.indexOf(sd.cls+'|')===0) pts[n]=p.pts[n]; });
+    hist.forEach(function(h){ var n=h.c+'|'+h.n; if(p.pts&&p.pts[n]!=null) pts[n]=p.pts[n]; });
+    return {v:1,stage:'session',cls:sd.cls,start:sd.start,hm:sd.hm,
+      cm:{on:!!cm.on,phase:cm.phase||'off',cur:cur?{name:cur.name,pn:cur.pn,pc:cur.pc,uid:cur.uid,cls:cur.cls,qid:cur.qid,tier:cur.tier,startAt:cur.start||null}:null,res:cm.res||null},
+      pk:{hist:hist,pts:pts,done:(p.done||{})[sd.cls]||[],post:(p.post||{})[sd.cls]||[]}};
+  }
+  function ukey(){ var x=X(); return x&&x.uid; }
+  function markerTick(){
+    var x=X(); if(!x) return;
+    var live=window.__s3stage==='session';
+    if(live){
+      var m=marker(); if(!m) return; mkCls=m.cls; wasLive=true;
+      var s=JSON.stringify(m);
+      if(s!==lastMk&&Date.now()-lastMkAt>=3000){ lastMk=s; lastMkAt=Date.now(); m.upd=Date.now(); enqueue('liveSessions',x.uid,m); }
+    } else if(wasLive){
+      wasLive=false; lastMk=''; enqueue('liveSessions',x.uid,{v:1,stage:'ended',cls:mkCls,upd:Date.now()});
+    }
+  }
+  setInterval(markerTick,1000);
+  /* ---------- reports ---------- */
+  function reportTick(){
+    var x=X(); if(!x) return;
+    var L=jget('s3_sesslog_v1',[]); if(!Array.isArray(L)||!L.length) return;
+    var r=L[0], j=JSON.stringify(r), h=hash(j), seen=jget(HK,{}); seen.rep=seen.rep||{};
+    if(seen.rep[h]) return; seen.rep[h]=Date.now();
+    var ks=Object.keys(seen.rep); if(ks.length>40){ ks.sort(function(a,b){return seen.rep[a]-seen.rep[b]}); delete seen.rep[ks[0]]; }
+    jset(HK,seen);
+    enqueue('sessionReports',String(r.cls||'x').replace(/[\/\s]+/g,'_')+'_'+(r.date||'')+'_'+h.replace(/[^0-9a-z]/gi,'_'),{v:1,report:r,saved:Date.now()});
+  }
+  setInterval(reportTick,2000);
+  /* ---------- per-class answers ---------- */
+  function answersTick(){
+    var x=X(); if(!x) return;
+    var all=jget('s3_clsans_v1',{}); if(!all||typeof all!=='object') return; var seen=jget(HK,{}); seen.ans=seen.ans||{}; var ch=false;
+    Object.keys(all).forEach(function(c){ var j=JSON.stringify(all[c]), h=hash(j); if(seen.ans[c]!==h&&!Q.some(function(z){return z.k==='classAnswers/'+String(c).replace(/[\/\s]+/g,'_')})){ seen.ans[c]=h; ch=true; enqueue('classAnswers',String(c).replace(/[\/\s]+/g,'_'),{v:1,cls:c,data:all[c],saved:Date.now()}); } });
+    if(ch) jset(HK,seen);
+  }
+  setInterval(answersTick,10000);
+  /* ---------- read-back for the existing class point and attendance saves ---------- */
+  var cpSeen=null;
+  function cpTick(){
+    var x=X(); if(!x) return; var o=jget('s3_classprog_v1',{})||{};
+    if(cpSeen===null){ cpSeen=JSON.stringify(o); return; }
+    Object.keys(o).forEach(function(c){ var prev=(JSON.parse(cpSeen)||{})[c]||0; if(o[c]!==prev){ setTimeout(function(){ verifyCp(c,o[c]); },4000); } });
+    cpSeen=JSON.stringify(o);
+  }
+  async function verifyCp(c,n){
+    var x=X(); if(!x) return;
+    try{ var g=await race(x.F.getDocFromServer?x.F.getDocFromServer(x.F.doc(x.db,'classprog',String(c))):x.F.getDoc(x.F.doc(x.db,'classprog',String(c))),15000);
+      var d=g&&g.exists&&g.exists()?g.data():null; if(!d||(d.n||0)<n){ verifyBad=Date.now()+30000; lastErr='class point not on server'; } }
+    catch(e){ verifyBad=Date.now()+30000; lastErr='class point check failed'; }
+  }
+  setInterval(cpTick,3000);
+  (function wrapAtt(tries){
+    var C=window.S3CLOUD; if(C&&C.attSave&&!C.attSave.__srv){
+      var o=C.attSave; var w=async function(cls,date,absent){ await o.apply(this,arguments); var x=X(); if(!x) return;
+        var id=String(cls).replace(/[\/\s]+/g,'_')+'_'+date, g=await race(x.F.getDocFromServer?x.F.getDocFromServer(x.F.doc(x.db,'attendance',id)):x.F.getDoc(x.F.doc(x.db,'attendance',id)),15000);
+        var d=g&&g.exists&&g.exists()?g.data():null, a=((d&&d.absent)||[]).slice().sort().join(','), b=(absent||[]).slice().sort().join(',');
+        if(!d||a!==b) throw {code:'verify-failed'};
+        lastOk=Date.now(); };
+      w.__srv=1; C.attSave=w; }
+    if((tries||0)<40) setTimeout(function(){wrapAtt((tries||0)+1)},1500);
+  })(0);
+  /* ---------- resume an unfinished session ---------- */
+  var asked=false;
+  async function checkResume(){
+    var x=X(); if(!x||asked) return; asked=true;
+    if(window.__s3stage==='session') return;
+    var g; try{ g=await race((x.F.getDocFromServer||x.F.getDoc)(x.F.doc(x.db,'liveSessions',x.uid)),15000); }catch(e){ asked=false; return; }
+    var d=g&&g.exists&&g.exists()?g.data():null; if(!d) return; var m; try{ m=JSON.parse(d.j); }catch(e){ return; }
+    if(!m||m.stage!=='session'||!m.cls||!(m.upd&&Date.now()-m.upd<MAXAGE)) return;
+    banner(m);
+  }
+  function banner(m){
+    if(document.getElementById('s3-srv-resume')) return;
+    var o=document.createElement('div'); o.id='s3-srv-resume'; o.style.cssText='position:fixed;inset:0;z-index:100060;background:rgba(2,6,23,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+    var cm=m.cm||{}, cur=cm.cur, left='';
+    if(cm.phase==='q'&&cur&&cur.startAt){ var s=Math.ceil(30-(Date.now()-cur.startAt)/1000); left=s>0?(' ('+s+'s left on the timer)'):' (timer already ended)'; }
+    var when=m.start?new Date(m.start).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):'';
+    o.innerHTML='<div style="background:var(--surf,#fff);color:var(--tx,#0f172a);border-radius:16px;padding:18px;max-width:380px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.4)"><div style="font-weight:800;font-size:17px;margin-bottom:6px">Unfinished session found</div><div style="font-size:14px;opacity:.85;margin-bottom:14px">Class '+String(m.cls).replace(/[<>&]/g,'')+(when?' · started '+when:'')+(cur&&cm.phase!=='t'?'<br>Student: '+String(cur.name).replace(/[<>&]/g,'')+left:'')+'<br>Saved on the server.</div><div style="display:flex;gap:8px"><button id="s3-srv-go" style="flex:1;padding:12px;border-radius:12px;border:0;background:#4f46e5;color:#fff;font-weight:800">Resume</button><button id="s3-srv-no" style="flex:1;padding:12px;border-radius:12px;border:1px solid var(--bd,#cbd5e1);background:transparent;color:inherit;font-weight:700">Discard</button></div></div>';
+    document.body.appendChild(o);
+    document.getElementById('s3-srv-go').onclick=function(){ o.remove(); resume(m); };
+    document.getElementById('s3-srv-no').onclick=function(){ o.remove(); var x=X(); if(x) enqueue('liveSessions',x.uid,{v:1,stage:'ended',cls:m.cls,upd:Date.now()}); };
+  }
+  function resume(m){
+    try{
+      var hm=m.hm||0, pk=m.pk||{}, p=picker(); p.pts=p.pts||{}; p.hist=p.hist||[]; p.done=p.done||{}; p.post=p.post||{};
+      if(p.hist.length<hm+(pk.hist||[]).length){
+        var base=p.hist.length>=hm?p.hist.slice(0,hm):p.hist.slice(); hm=base.length; p.hist=base.concat(pk.hist||[]);
+        Object.keys(pk.pts||{}).forEach(function(k){ p.pts[k]=Math.max(p.pts[k]||0,pk.pts[k]); });
+        p.done[m.cls]=pk.done||[]; p.post[m.cls]=pk.post||[]; jset('s3_picker_v1',p);
+        try{ if(window.s3Cm&&s3Cm.reloadState) s3Cm.reloadState(); }catch(e){}
+      }
+      if(window.s3Att&&s3Att.resume) s3Att.resume({cls:m.cls,start:m.start,hm:hm});
+      try{ switchTab('bank'); }catch(e){}
+      var cm=m.cm||{};
+      setTimeout(function(){
+        try{ if(cm.cur&&cm.cur.qid!=null&&window.__qb3GoTo) __qb3GoTo(cm.cur.qid); }catch(e){}
+        try{ if(cm.on&&window.s3Cm&&s3Cm.resume) s3Cm.resume(cm); }catch(e){}
+        try{ S3.toast('Session restored'); }catch(e){}
+      },900);
+    }catch(e){ try{ S3.toast('Could not restore the session'); }catch(_){} }
+  }
+  var rt=setInterval(function(){ if(X()){ clearInterval(rt); setTimeout(checkResume,2500); } },1500);
+  window.s3Srv={state:state,flush:flush,queue:function(){return Q.slice()},enqueue:enqueue,checkResume:function(){asked=false;return checkResume()},marker:marker,hash:hash};
 })();
 </script>
 
