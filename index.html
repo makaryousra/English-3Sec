@@ -8807,7 +8807,7 @@ async function pics(){const t=window.S3&&S3.isTeacher&&S3.isTeacher(),x=fx();if(
 async function appr(id){const x=fx();try{const s=await x.F.getDoc(x.F.doc(x.db,'wallet',id));const v=s.data()||{};if(v.pv)await x.F.updateDoc(x.F.doc(x.db,'wallet',id),{av:v.pv,pv:''})}catch(e){}pics()}
 async function rej(id,all){const x=fx();try{await x.F.updateDoc(x.F.doc(x.db,'wallet',id),all?{av:'',pv:''}:{pv:''})}catch(e){}pics()}
 function duel(){const s=SS();if(s&&s.role==='teacher')s3Duel.teacher();else s3Duel.home()}
-let hn=0;const ht=setInterval(()=>{hn++;const s=SS();if(hn>60)return clearInterval(ht);if(s&&s.role==='student'&&fx()&&!sessionStorage.getItem('s3_home')){sessionStorage.setItem('s3_home','1');clearInterval(ht);profile()}},500);
+let hn=0;const ht=setInterval(()=>{hn++;const s=SS();if(hn>60)return clearInterval(ht);if(s&&s.role==='student'&&fx()&&!sessionStorage.getItem('s3_home')){sessionStorage.setItem('s3_home','1');clearInterval(ht)}},500);
 window.s3Me={pTab,sTab,pic,preset,photo,photoUnlock,avTab,_av:avInner,_PC:PC,pics,appr,rej,confetti,profile,shop,buy,eq,framePick,avPick,chal,filt,send,accept,duel,close,duelEnd,classEnd,ctPrev,ctBuy,ctSave,_lvl:lvl,_frame:frame,_FR:FR,_PRE:PRE,_wget:wget};
 })();
 </script>
@@ -13709,6 +13709,17 @@ function renderHome(){
  var qq=$('s3h-q-quiz'); if(qq)qq.onclick=function(){window.switchTab('quiz')};
  var qp=$('s3h-q-play'); if(qp)qp.onclick=function(){window.switchTab('play')};
  var qr=$('s3h-q-srs'); if(qr)qr.onclick=function(){window.switchTab('srs')};
+ /* v86: show the real profile picture (photo or avatar) in the hero circle; display only, read only */
+ try{
+  var ha=v.querySelector('.s3h-av');
+  if(ha&&!d.avatarH&&window.s3Me&&s3Me._av){
+   var nm=(S3.SESS()||{}).name||d.first;
+   var loc=''; try{loc=((S3.getProg(d.sid)||{}).avatar)||''}catch(e){}
+   if(loc)ha.innerHTML=s3Me._av(loc,nm,64);
+   var x=window.S3CLOUD&&S3CLOUD.fbx&&S3CLOUD.fbx();
+   if(x&&s3Me._wget)s3Me._wget(x.uid).then(function(W){var el=v.querySelector('.s3h-av');var av=W&&(W.av||'');if(el&&av)el.innerHTML=s3Me._av(av,nm,64)}).catch(function(){});
+  }
+ }catch(e){}
 }
 
 function enterHome(){
