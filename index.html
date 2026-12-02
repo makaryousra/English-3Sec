@@ -10010,6 +10010,7 @@ setInterval(()=>{try{
 /* ---------- quest pill + sheet ---------- */
 let pill=null;
 function showPill(){
+ return; /* v87: quest pill off with the tutorial */
  if(!stu()||questDone())return;
  if(!pill){pill=document.createElement('button');pill.style.cssText='position:fixed;right:12px;bottom:14px;z-index:99970;border:2px solid var(--ac,#4f46e5);background:var(--surf,#fff);color:var(--tx,#0f172a);border-radius:999px;padding:9px 14px;font-weight:800;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer';pill.onclick=openSheet;document.body.appendChild(pill)}
  pill.textContent='🗺️ Quest '+doneCount()+'/7';pill.style.display='block'}
@@ -10081,6 +10082,7 @@ const TourMgr=(function(){
  function curTab(){ try{return (typeof state!=='undefined'&&state.currentTab)?state.currentTab:null}catch(e){return null} }
  function tabFor(sel){ return /^#qb3-st-/.test(sel)?'bank':''; } /* '' = global top bar target, no navigation */
  function requestTour(src){
+  return false; /* v87: tutorial cancelled, tour never starts */
   if(T)return false;
   if(!ready())return false;
   if(overlayOpen())return false;
@@ -10150,7 +10152,7 @@ const TourMgr=(function(){
  return {request:requestTour,isActive:()=>!!T};
 })();
 /* settings: replay row (manual trigger, routes through the manager) */
-setInterval(()=>{try{const body=$('s3-set-body');if(!body||$('s3-tour-row'))return;
+setInterval(()=>{try{return;const body=$('s3-set-body');if(!body||$('s3-tour-row'))return;
  const r=document.createElement('div');r.className='row';r.id='s3-tour-row';
  r.innerHTML='<span>🗺️ Tutorial</span>';
  const b=document.createElement('button');b.className='s3btn';b.textContent='Replay the tour';b.onclick=()=>{try{s3Shell.closeS()}catch(e){};setTimeout(()=>TourMgr.request('manual'),300)};
