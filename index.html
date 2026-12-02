@@ -5686,15 +5686,12 @@ window.speakText=speak;
    return fetch(u).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){if(b.size<1000||/html|json/.test(b.type||''))throw 0;B[u]=URL.createObjectURL(b)}).catch(fail)}
   return S3A.prime(f,t).then(function(ok){if(!ok)fail()},fail)}
  function pump(){if(run)return;run=1;(function nx(){if(!queue.length||document.hidden||sv()){run=0;return}one(queue.shift()).then(function(){setTimeout(nx,120)})})()}
- function fireQs(qs){var out=[];qs.forEach(function(q){if(q)texts(q).forEach(function(t){out.push(t)})});queue=out;pump();return qs.length}
- function fire(art){var arts=[art],n=art.nextElementSibling;while(n&&arts.length<=AHEAD){if(n.tagName==='ARTICLE')arts.push(n);n=n.nextElementSibling}
-  return fireQs(arts.map(function(a){return qOf(String(a.id).replace('q-card-',''))}))}
- function fireFocus(id){var L=(typeof getFilteredQuestions==='function')?getFilteredQuestions():(state.displayOrder||[]),j=-1;for(var i=0;i<L.length;i++){if(String(L[i].id)===String(id)){j=i;break}}if(j<0)return 0;return fireQs(L.slice(j,j+AHEAD+1))}
- setInterval(function(){try{if(document.hidden||sv()||!window.S3A||!S3A.prime)return;var a=null,fc=document.querySelector('#qb3-focus-card article'),vb=document.getElementById('view-bank'),focus=!!(fc&&fc.offsetParent&&vb&&vb.classList.contains('qb3-focus')&&!vb.classList.contains('hidden'));
-  if(focus)a=fc;else{var c=document.getElementById('questions-container');if(!c||!c.offsetParent)return;var el=document.elementFromPoint(innerWidth/2,innerHeight*.4);a=el&&el.closest?el.closest('#questions-container>article'):null}
-  var id=a?a.id:null;
-  if(id!==curId){curId=id;since=Date.now();return}if(id&&fired!==id&&Date.now()-since>=DWELL){fired=id;if(focus)fireFocus(String(id).replace('q-card-',''));else fire(a)}}catch(e){}},400);
- window.S3QB={fire:fire,fireFocus:fireFocus,stats:function(){return{primed:cnt,queued:queue.length}}};
+ function fire(art){var arts=[art],n=art.nextElementSibling,q,out=[];while(n&&arts.length<=AHEAD){if(n.tagName==='ARTICLE')arts.push(n);n=n.nextElementSibling}
+  arts.forEach(function(a){q=qOf(String(a.id).replace('q-card-',''));if(q)texts(q).forEach(function(t){out.push(t)})});queue=out;pump();return arts.length}
+ setInterval(function(){try{if(document.hidden||sv())return;var c=document.getElementById('questions-container');if(!c||!c.offsetParent||!window.S3A||!S3A.prime)return;
+  var el=document.elementFromPoint(innerWidth/2,innerHeight*.4),a=el&&el.closest?el.closest('#questions-container>article'):null,id=a?a.id:null;
+  if(id!==curId){curId=id;since=Date.now();return}if(id&&fired!==id&&Date.now()-since>=DWELL){fired=id;fire(a)}}catch(e){}},400);
+ window.S3QB={fire:fire,stats:function(){return{primed:cnt,queued:queue.length}}};
 })();
 function fillVoiceSel(){const s=$('s3-voice');vStatus();if(!s)return;const lang=state.voiceAccent||'en-US';
  const list=listFor(lang).sort((a,b)=>scoreV(b)-scoreV(a)),cur=ls.get(K_VOICE+'_'+nl(lang),'auto');
@@ -8519,6 +8516,15 @@ C.syncRead=async function(){const F=fb.F;await C.loadTeacher();const q=await F.g
  const ids=new Set(rows.map(r=>r.id));Object.keys(bd).forEach(id=>{if(!ids.has(id))rows.push({id,name:bd[id].name||'',cls:bd[id].cls||'',has:true,now:bd[id].xp||0,nowW:bd[id].wxp||0,real:null,realW:null})});
  return{rows,boardRaw:bd}};
 function syncPicker(list){try{if(window.s3Picker&&s3Picker.syncRoster)s3Picker.syncRoster(list.map(s=>({c:s.cls||'',n:s.name})))}catch(e){}}
+/* v91: automatic board sync (teacher client). Raises board xp/wxp up to the real total. Never lowers, never creates, never touches anything else. */
+C.syncApply=async function(only){const F=fb.F;const r=await C.syncRead();const out={written:0,checked:0,higher:0,noBoard:0,errors:0,ids:[]};
+ for(const w of r.rows){if(w.real==null)continue;if(only&&only.indexOf(w.id)<0)continue;out.checked++;
+  if(!w.has){out.noBoard++;continue}
+  if(w.real<w.now){out.higher++}
+  const px={};if(w.real>w.now)px.xp=w.real;const fx=px.xp!=null?px.xp:w.now;if(w.realW>w.nowW&&w.realW<=fx)px.wxp=w.realW;
+  if(!Object.keys(px).length)continue;
+  try{await F.updateDoc(F.doc(fb.db,'board',w.id),px);out.written++;out.ids.push(w.id)}catch(e){out.errors++}}
+ return out};
 C.saveNote=async function(id,t){try{await fb.F.updateDoc(fb.F.doc(fb.db,'students',id),{note:t})}catch(e){S().toast(msg(e))}};
 /* ---------- teacher: accounts ---------- */
 const ALPH='abcdefghjkmnpqrstuvwxyz23456789';
@@ -14352,7 +14358,7 @@ function syH(){
  if(syBusy)h+='<div style="margin-top:8px;font-size:13px;color:var(--mu)">Loading...</div>';
  if(sy&&sy.err)h+='<div style="margin-top:8px;font-size:13px;color:#e11d48">'+esc(sy.err)+'</div>';
  if(sy&&sy.rows){var R=sy.rows.slice().sort(function(a,b){return Math.abs((b.real==null?0:b.real)-b.now)-Math.abs((a.real==null?0:a.real)-a.now)}),ch=R.filter(function(r){return r.real!=null&&r.real!==r.now}).length;
-  h+='<div style="margin:10px 0 6px;font-size:13px"><b>'+R.length+'</b> students, <b>'+ch+'</b> would change. Read only, nothing was saved.</div><div style="overflow-x:auto"><table class="s3tbl" style="min-width:420px"><thead><tr><th>Student</th><th>Class</th><th>Board now</th><th>Real total</th><th>Diff</th></tr></thead><tbody>';
+  h+='<div style="margin:10px 0 6px;font-size:13px"><b>'+R.length+'</b> students, <b>'+ch+'</b> would change ('+R.filter(function(r){return r.real!=null&&r.real<r.now}).length+' have a board higher than the real total and are never lowered). Read only, nothing was saved.</div><div style="overflow-x:auto"><table class="s3tbl" style="min-width:420px"><thead><tr><th>Student</th><th>Class</th><th>Board now</th><th>Real total</th><th>Diff</th></tr></thead><tbody>';
   R.forEach(function(r){var d=r.real==null?null:r.real-r.now;h+='<tr><td>'+esc(r.name)+'</td><td>'+esc(r.cls)+'</td><td>'+syNum(r.now)+(r.has?'':' (no board record)')+'</td><td>'+syNum(r.real)+'</td><td>'+(d==null?'-':(d>0?'+':'')+Math.round(d))+'</td></tr>'});
   h+='</tbody></table></div>'}
  return h+'</div>'}
@@ -14362,6 +14368,11 @@ function syPreview(){syLoad()}
 function syBackup(){syLoad().then(function(r){if(!r)return;var L=['id,name,class,xp,wxp'];Object.keys(r.boardRaw).forEach(function(id){var x=r.boardRaw[id];L.push([id,x.name||'',x.cls||'',x.xp||0,x.wxp||0].map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(','))});
   var b=new Blob([L.join('\n')],{type:'text/csv'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='board-backup-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u)},500)})}
 function syWrite(){try{S3.toast('Write is locked in this version. Nothing was changed.')}catch(e){}}
+/* v91: automatic sync. OFF until the owner approves the real-data write (SY_AUTO). Runs in the teacher app, at most once every 5 minutes. */
+var SY_AUTO=false,syAutoAt=0,syAutoBusy=false;
+function syAuto(){try{if(!(SY_AUTO||window.S3_SYNC_AUTO===true)||!S.isTeacher()||syAutoBusy||Date.now()-syAutoAt<300000||!window.S3CLOUD||!S3CLOUD.syncApply)return;
+ syAutoBusy=true;syAutoAt=Date.now();S3CLOUD.syncApply(window.S3_SYNC_ONLY||null).then(function(o){syAutoBusy=false;window.S3_SYNC_LAST=o;if(o&&o.written&&$('cc-sync')&&!syBusy)syLoad()}).catch(function(){syAutoBusy=false})}catch(e){syAutoBusy=false}}
+
 function lbC(c){lbCls=c||'all';lbR()}
 function lbM(m){lbMode=m==='week'?'week':'all';lbR()}
 function homeHtml(){
@@ -14448,7 +14459,7 @@ function paint(){try{var v=$('view-dash');if(!v||!S.isTeacher())return;css();var
  if(!h){h=document.createElement('div');h.id='cc-home'}
  h.setAttribute('data-sig',s);h.innerHTML=homeHtml();if(v.firstChild!==h)v.insertBefore(h,v.firstChild)}catch(e){}}
 function watch(){var v=$('view-dash');if(!v)return false;if(v.__ccw)return true;try{new MutationObserver(function(){paint()}).observe(v,{childList:true});v.__ccw=1}catch(e){return false}return true}
-function sync(){try{var t=S.isTeacher(),b=document.body;if(!b)return;b.classList.toggle('cc-t',!!t);b.classList.toggle('cc-dash',!!t&&curTab()==='dash');if(t){css();hookDrawer();watch();paint()}}catch(e){}}
+function sync(){try{var t=S.isTeacher(),b=document.body;if(!b)return;b.classList.toggle('cc-t',!!t);b.classList.toggle('cc-dash',!!t&&curTab()==='dash');if(t){css();hookDrawer();watch();paint();syAuto()}}catch(e){}}
 sync();setInterval(sync,500);
 window.s3Cc={go:go,menu:menuHtml,home:homeHtml,paint:paint,sync:sync,lbC:lbC,lbM:lbM,lbR:lbR,syBackup:syBackup,syPreview:syPreview,syWrite:syWrite};
 })();
