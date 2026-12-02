@@ -8490,6 +8490,11 @@ C.loadBoard=async function(){const CLS=S().CLS(),me=S().SESS();try{const q=await
 C.loadTeacher=async function(){const CLS=S().CLS(),F=fb.F;try{const[ss,sc]=await Promise.all([F.getDocs(F.collection(fb.db,'students')),F.getDocs(F.collection(fb.db,'secrets'))]);const secs={};sc.forEach(d=>secs[d.id]=d.data());const list=[],mem={};
  ss.forEach(d=>{const x=d.data(),p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(x.prog,{}));p.note=x.note||'';mem['p'+d.id]=p;mem['b'+d.id]=parse(x.blob,{});mem['t'+d.id]=x.tpLog||{};const c=secs[d.id]||{};list.push({id:d.id,name:x.name,cls:x.cls,un:x.username||c.username||'',pw:c.pw||'',created:x.created||0})});
  C.mem=mem;CLS.students=list;loadedAt=Date.now();syncPicker(list)}catch(e){loadedAt=Date.now();S().toast(msg(e))}};
+/* v82: READ-ONLY board sync data. Reads board docs and the full student records. Writes nothing. */
+C.syncRead=async function(){const F=fb.F;await C.loadTeacher();const q=await F.getDocs(F.collection(fb.db,'board'));const bd={};q.forEach(d=>{bd[d.id]=d.data()});
+ const rows=(S().CLS().students||[]).map(s=>{const t=S().statsFor({id:s.id}),b=bd[s.id];return{id:s.id,name:s.name||'',cls:s.cls||'',has:!!b,now:b?(b.xp||0):0,nowW:b?(b.wxp||0):0,real:t.xp||0,realW:t.wxp||0}});
+ const ids=new Set(rows.map(r=>r.id));Object.keys(bd).forEach(id=>{if(!ids.has(id))rows.push({id,name:bd[id].name||'',cls:bd[id].cls||'',has:true,now:bd[id].xp||0,nowW:bd[id].wxp||0,real:null,realW:null})});
+ return{rows,boardRaw:bd}};
 function syncPicker(list){try{if(window.s3Picker&&s3Picker.syncRoster)s3Picker.syncRoster(list.map(s=>({c:s.cls||'',n:s.name})))}catch(e){}}
 C.saveNote=async function(id,t){try{await fb.F.updateDoc(fb.F.doc(fb.db,'students',id),{note:t})}catch(e){S().toast(msg(e))}};
 /* ---------- teacher: accounts ---------- */
@@ -14290,6 +14295,27 @@ function pill(k,i,t){return '<button class="cc-pill" onclick="s3Cc.go(\''+k+'\')
 var lbCls='all',lbMode='all';
 function lbHtml(){if(!window.s3BoardHtml)return '<div class="cc-lbe">Leaderboard is not available.</div>';try{return s3BoardHtml(lbMode,lbCls,'s3Cc.lbC','s3Cc.lbM')}catch(e){return '<div class="cc-lbe">Leaderboard could not load.</div>'}}
 function lbR(){var e=$('cc-lb');if(e&&e.offsetParent!==null)e.innerHTML=lbHtml()}
+/* v82: Sync board (teacher only). Steps 1 and 2 only read. Step 3 is locked and writes nothing. */
+var sy=null,syBusy=false;
+function syNum(n){return n==null?'-':String(Math.round(n))}
+function syH(){
+ var h='<div class="cc-card2" style="margin-bottom:10px"><div style="font-size:13px;color:var(--mu);margin-bottom:8px">Compare the student board with the real totals. Nothing is changed by steps 1 and 2.</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+ '<button class="cc-sec2" '+(syBusy?'disabled ':'')+'onclick="s3Cc.syBackup()"><b>1. Backup board (download)</b></button>'+
+ '<button class="cc-sec2" '+(syBusy?'disabled ':'')+'onclick="s3Cc.syPreview()"><b>2. Preview changes</b></button>'+
+ '<button class="cc-sec2" disabled style="opacity:.5" onclick="s3Cc.syWrite()"><b>3. Write to board (locked)</b></button></div>';
+ if(syBusy)h+='<div style="margin-top:8px;font-size:13px;color:var(--mu)">Loading...</div>';
+ if(sy&&sy.err)h+='<div style="margin-top:8px;font-size:13px;color:#e11d48">'+esc(sy.err)+'</div>';
+ if(sy&&sy.rows){var R=sy.rows.slice().sort(function(a,b){return Math.abs((b.real==null?0:b.real)-b.now)-Math.abs((a.real==null?0:a.real)-a.now)}),ch=R.filter(function(r){return r.real!=null&&r.real!==r.now}).length;
+  h+='<div style="margin:10px 0 6px;font-size:13px"><b>'+R.length+'</b> students, <b>'+ch+'</b> would change. Read only, nothing was saved.</div><div style="overflow-x:auto"><table class="s3tbl" style="min-width:420px"><thead><tr><th>Student</th><th>Class</th><th>Board now</th><th>Real total</th><th>Diff</th></tr></thead><tbody>';
+  R.forEach(function(r){var d=r.real==null?null:r.real-r.now;h+='<tr><td>'+esc(r.name)+'</td><td>'+esc(r.cls)+'</td><td>'+syNum(r.now)+(r.has?'':' (no board record)')+'</td><td>'+syNum(r.real)+'</td><td>'+(d==null?'-':(d>0?'+':'')+Math.round(d))+'</td></tr>'});
+  h+='</tbody></table></div>'}
+ return h+'</div>'}
+function syR(){var e=$('cc-sync');if(e)e.innerHTML=syH()}
+function syLoad(){if(syBusy)return Promise.resolve(null);syBusy=true;sy=null;syR();return S3CLOUD.syncRead().then(function(r){syBusy=false;sy=r;syR();return r}).catch(function(e){syBusy=false;sy={err:'Could not read the board: '+((e&&(e.code||e.message))||'error')};syR();return null})}
+function syPreview(){syLoad()}
+function syBackup(){syLoad().then(function(r){if(!r)return;var L=['id,name,class,xp,wxp'];Object.keys(r.boardRaw).forEach(function(id){var x=r.boardRaw[id];L.push([id,x.name||'',x.cls||'',x.xp||0,x.wxp||0].map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(','))});
+  var b=new Blob([L.join('\n')],{type:'text/csv'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='board-backup-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u)},500)})}
+function syWrite(){try{S3.toast('Write is locked in this version. Nothing was changed.')}catch(e){}}
 function lbC(c){lbCls=c||'all';lbR()}
 function lbM(m){lbMode=m==='week'?'week':'all';lbR()}
 function homeHtml(){
@@ -14308,6 +14334,7 @@ function homeHtml(){
   card('attend','monitor','Classroom Tools','Attendance, live session and games')+'</div>';
  h+='<div class="cc-h">More</div><div class="cc-pills">'+pill('report','file','Reports')+pill('prob','flag','Problem Reports')+(canView()?pill('view','eye','Student View'):'')+pill('add','plus','Add Questions')+pill('pics','image','Student Pictures')+pill('home','globe','E-Squad Home')+'</div>';
  h+='<div class="cc-h">Leaderboard</div><div id="cc-lb">'+lbHtml()+'</div>';
+ h+='<div class="cc-h">Sync board</div><div id="cc-sync">'+syH()+'</div>';
  h+='<div class="cc-h">Class snapshot</div>';
  return h}
 function css(){
@@ -14372,7 +14399,7 @@ function paint(){try{var v=$('view-dash');if(!v||!S.isTeacher())return;css();var
 function watch(){var v=$('view-dash');if(!v)return false;if(v.__ccw)return true;try{new MutationObserver(function(){paint()}).observe(v,{childList:true});v.__ccw=1}catch(e){return false}return true}
 function sync(){try{var t=S.isTeacher(),b=document.body;if(!b)return;b.classList.toggle('cc-t',!!t);b.classList.toggle('cc-dash',!!t&&curTab()==='dash');if(t){css();hookDrawer();watch();paint()}}catch(e){}}
 sync();setInterval(sync,500);
-window.s3Cc={go:go,menu:menuHtml,home:homeHtml,paint:paint,sync:sync,lbC:lbC,lbM:lbM,lbR:lbR};
+window.s3Cc={go:go,menu:menuHtml,home:homeHtml,paint:paint,sync:sync,lbC:lbC,lbM:lbM,lbR:lbR,syBackup:syBackup,syPreview:syPreview,syWrite:syWrite};
 })();
 </script>
 
