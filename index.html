@@ -8484,7 +8484,7 @@ const vis=()=>{if(document.visibilityState==='hidden')flush()};
 C.beforeLogout=function(){S().ls.set(LAST,null);C.offline=false;const done=()=>fb&&fb.Au.signOut(fb.auth);flush().then(done,done);stopSync()};
 /* ---------- data for dashboard / leaderboard ---------- */
 C.fresh=()=>Date.now()-loadedAt<60000;
-C.load=function(){return S().isTeacher()?C.loadTeacher():C.loadBoard()};
+C.load=function(){return (S().isTeacher()||(window.S3_PREVIEW&&C.vTeacher&&C.vTeacher()))?C.loadTeacher():C.loadBoard()}; /* v81: teacher's Student View reads the full student records (same numbers as teacher cards) instead of the capped board copy */
 C.loadBoard=async function(){const CLS=S().CLS(),me=S().SESS();try{const q=await fb.F.getDocs(fb.F.collection(fb.db,'board'));const list=[];q.forEach(d=>{const x=d.data();if(me&&d.id===me.id)list.push({id:d.id,name:x.name,cls:x.cls});else list.push({id:d.id,name:x.name,cls:x.cls,sum:{xp:x.xp,wxp:x.wxp,cur:x.cur,best:x.best,ds:x.ds,acc:x.acc,att:x.att,mastered:x.mastered,last:x.last}})});
  CLS.students=list;loadedAt=Date.now()}catch(e){loadedAt=Date.now();S().toast(msg(e))}};
 C.loadTeacher=async function(){const CLS=S().CLS(),F=fb.F;try{const[ss,sc]=await Promise.all([F.getDocs(F.collection(fb.db,'students')),F.getDocs(F.collection(fb.db,'secrets'))]);const secs={};sc.forEach(d=>secs[d.id]=d.data());const list=[],mem={};
