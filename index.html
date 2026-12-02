@@ -14247,7 +14247,17 @@ var A={
  prob:function(){try{s3Rpt.tOpen()}catch(e){}},
  settings:function(){try{s3Shell.openS()}catch(e){}},
  logout:function(){try{s3Logout()}catch(e){}},
- home:function(){try{window.open('./landing.html','_blank','noopener')}catch(e){}}
+ home:function(){try{window.open('./landing.html','_blank','noopener')}catch(e){}},
+ ss_quiz:function(){sw('quiz')},
+ ss_exam:function(){sw('exam')},
+ ss_play:function(){sw('play')},
+ ss_srs:function(){sw('srs')},
+ ss_ref:function(){sw('reference')},
+ ss_nb:function(){sw('notebook')},
+ sk_spk:function(){var ok=0;try{if(window.s3Game&&s3Game.spk){s3Game.spk();ok=1}}catch(e){}if(!ok)sw('play')},
+ sk_lis:function(){sw('listen')},
+ sk_rea:function(){sw('read')},
+ sk_wri:function(){sw('write')}
 };
 var TABOF={dash:'dash',students:'students',attend:'attend',bank:'bank',add:'add',ws:'worksheet',track:'track',report:'report'};
 function go(k){try{if(window.s3Shell)s3Shell.closeD()}catch(e){}var f=A[k];if(f)f()}
@@ -14332,6 +14342,11 @@ function homeHtml(){
   card('ws','printer','Exams and Worksheets','Build and print exam papers')+
   card('track','trend','Performance Analytics','Follow every student and class')+
   card('attend','monitor','Classroom Tools','Attendance, live session and games')+'</div>';
+ /* v84: Core Skills cards on the teacher Dashboard (same four sections the students see) */
+ function skc(k,e,t,d){return '<button class="cc-card" onclick="s3Cc.go(\''+k+'\')"><span class="cc-ico"><span style="font-size:22px;line-height:1">'+e+'</span></span><span class="cc-ct">'+esc(t)+'</span><span class="cc-cd">'+esc(d)+'</span></button>'}
+ h+='<div class="cc-h">Core Skills</div><div class="cc-tools">'+skc('sk_spk','\ud83c\udfa4','Speaking','Listen, repeat and talk')+skc('sk_lis','\ud83c\udfa7','Listening','Texts, audio and games')+skc('sk_rea','\ud83d\udcd6','Reading','Passages and questions')+skc('sk_wri','\u270d\ufe0f','Writing','Tasks, model answers, coach')+'</div>';
+ function sps(k,e,t){return '<button class="cc-pill" onclick="s3Cc.go(\''+k+'\')"><i style="font-style:normal;width:auto;font-size:15px;line-height:1">'+e+'</i>'+esc(t)+'</button>'}
+ h+='<div class="cc-h">Student sections</div><div class="cc-pills">'+sps('ss_quiz','\ud83c\udf93','Exam Practice')+sps('ss_exam','\u270d\ufe0f','Rewrite & Translation')+sps('ss_play','\ud83c\udfae','Play & Learn')+sps('ss_srs','\ud83c\udfaf','Weak Points Review')+sps('ss_ref','\ud83d\udcda','Study Guide')+sps('ss_nb','\ud83d\udcd3','Notebook')+'</div>';
  h+='<div class="cc-h">More</div><div class="cc-pills">'+pill('report','file','Reports')+pill('prob','flag','Problem Reports')+(canView()?pill('view','eye','Student View'):'')+pill('add','plus','Add Questions')+pill('pics','image','Student Pictures')+pill('home','globe','E-Squad Home')+'</div>';
  h+='<div class="cc-h">Leaderboard</div><div id="cc-lb">'+lbHtml()+'</div>';
  h+='<div class="cc-h">Sync board</div><div id="cc-sync">'+syH()+'</div>';
@@ -14410,6 +14425,9 @@ body.s3-stu #s3-back.on{display:inline-flex}
 body.s3-stu #stats-ribbon #voice-box{display:none!important}
 #s3-bk-strip{display:none;justify-content:flex-end;align-items:center;flex:none;min-height:26px}
 body.s3-stu #s3-bk-strip{display:flex}
+#s3-bk-strip{justify-content:space-between}#s3-bk-back{display:inline-flex;align-items:center;gap:6px;font:700 13px/1 system-ui,sans-serif;padding:8px 14px;min-height:36px;border-radius:999px;background:var(--surf2);border:1px solid var(--bd);color:var(--tx);cursor:pointer}
+body.qb3-home #view-bank>#s3-bk-strip{display:flex!important}body.qb3-home #s3-bk-streak{display:none}
+#view-bank.qb3-focus #s3-bk-strip{display:flex!important}
 #s3-bk-streak{font-weight:800;font-size:12.5px;white-space:nowrap;color:var(--tx);background:var(--surf2);border:1px solid var(--bd);border-radius:999px;padding:4px 10px}
 </style>
 <script id="s3-v79">
@@ -14420,7 +14438,7 @@ body.s3-stu #s3-bk-strip{display:flex}
  var sw=window.switchTab;
  window.switchTab=function(t){var from=cur;var r=sw.apply(this,arguments);var now=(typeof state!=='undefined'&&state.currentTab)||t;if(!going&&from&&now&&from!==now){hist.push(from);if(hist.length>30)hist.shift()}cur=now;sync();return r};
  function mk(){var rb=document.getElementById('stats-ribbon');if(!rb)return;if(!document.getElementById('s3-back')){var b=document.createElement('button');b.id='s3-back';b.type='button';b.setAttribute('aria-label','Back to the previous page');b.innerHTML='\u2190 Back';b.onclick=function(){var t=hist.pop()||null;if(!t)return;going=true;try{window.switchTab(t)}finally{going=false}sync()};var vb=document.getElementById('voice-box');if(vb&&vb.parentNode)vb.parentNode.appendChild(b);else rb.appendChild(b)}
-  var vb2=document.getElementById('view-bank');if(vb2&&!document.getElementById('s3-bk-strip')){var d=document.createElement('div');d.id='s3-bk-strip';d.innerHTML='<span id="s3-bk-streak" aria-label="Streak"></span>';vb2.insertBefore(d,vb2.firstChild)}else if(vb2){var d2=document.getElementById('s3-bk-strip');if(d2&&vb2.firstChild!==d2)vb2.insertBefore(d2,vb2.firstChild)}
+  var vb2=document.getElementById('view-bank');if(vb2&&!document.getElementById('s3-bk-strip')){var d=document.createElement('div');d.id='s3-bk-strip';d.innerHTML='<button id="s3-bk-back" type="button" aria-label="Back">\u2190 Back</button><span id="s3-bk-streak" aria-label="Streak"></span>';d.firstChild.onclick=function(){var g=document.getElementById('s3-back');if(hist.length&&g){g.click()}else{try{window.switchTab('home')}catch(e){}}};vb2.insertBefore(d,vb2.firstChild)}else if(vb2){var d2=document.getElementById('s3-bk-strip');if(d2&&vb2.firstChild!==d2)vb2.insertBefore(d2,vb2.firstChild)}
   sync()}
  setInterval(mk,700);
  document.addEventListener('DOMContentLoaded',mk);
