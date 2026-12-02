@@ -7170,7 +7170,7 @@ function placeStart(){clean();const old=readPlace();
  if(old){return placeResult(old)}
  const pr=S.ls.get(pk(),null);
  ov('🧭 Placement test',card('<div class="s3sub" style="line-height:1.7">50 questions: Grammar, Vocabulary, Reading, Listening, Writing skills and Speaking.<br>It takes about 25 minutes. You can stop and continue later. The questions adapt to you: harder when you answer right, easier when you answer wrong. At the end you get your English level from A1 to C1, your level in each skill and a study plan.<br>Please use headphones for Listening and a quiet place for Speaking.</div><div style="margin-top:12px">'+btn(pr&&pr.i?'▶ Continue ('+pr.i+'/50)':'▶ Start the test','s3Game.placeGo()')+'</div>'));}
-async function placeGo(){ov('🧭 Placement test',card('Preparing…'));const pr0=S.ls.get(pk(),null);const seed=(pr0&&pr0.seed)||((Math.random()*4294967295)>>>0);const mr=Math.random;Math.random=mb32(seed);let t;try{t=await buildTest()}finally{Math.random=mr}
+async function placeGo(){ov('🧭 Placement test',card('Preparing…'));try{if(window.S3A&&S3A.prefetch)S3A.prefetch(S3A.fam(state.voiceAccent||'en-US'))}catch(e){}/* v88: download the audio index in the background while the student does the early sections, so the first Listening question does not wait for it */const pr0=S.ls.get(pk(),null);const seed=(pr0&&pr0.seed)||((Math.random()*4294967295)>>>0);const mr=Math.random;Math.random=mb32(seed);let t;try{t=await buildTest()}finally{Math.random=mr}
  if(!t){ov('🧭 Placement test',card('The question bank is not ready. Please try again.'));return}
  T=t;T.a={};T.i=0;T.seed=seed;T.rng=mb32(seed^0x9e3779b9);T.cur=3;T.hist=[];if(pr0&&pr0.seed===seed&&pr0.a)Object.assign(T,{a:pr0.a,i:pr0.i});
  T.f=flat();T.total=T.f.length;if(T.i>=T.total)T.i=0;
