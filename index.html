@@ -5617,7 +5617,7 @@ function listFor(lang){const w=want(lang);
 function bestVoice(lang){const list=listFor(lang);
  if(want(lang)!=='ar'){const sv=ls.get(K_VOICE+'_'+nl(lang),'auto');if(sv!=='auto'){const v=list.find(x=>x.name===sv);if(v)return v}}
  return list.slice().sort((a,b)=>scoreV(b)-scoreV(a))[0]||null}
-function prep(t){return String(t).replace(/\.{3,}|_{2,}/g,' blank ').replace(/\be\.g\./gi,'for example').replace(/\bi\.e\./gi,'that is').replace(/\bvs\.?\b/gi,'versus').replace(/\bCPR\b/g,'C P R').replace(/\bAI\b/g,'A I').replace(/\bU\.?S\.?\b/g,'U S').replace(/[“”]/g,'"').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu,'').replace(/\s*\/\s*/g,', ').replace(/\s*[-–—]\s*/g,', ').replace(/\s+/g,' ').trim()}
+function prep(t){return String(t).replace(/\s*\((?:BPUH|APWH)\)/g,'').replace(/\.{3,}|_{2,}/g,' blank ').replace(/\be\.g\./gi,'for example').replace(/\bi\.e\./gi,'that is').replace(/\bvs\.?\b/gi,'versus').replace(/\bCPR\b/g,'C P R').replace(/\bAI\b/g,'A I').replace(/\bU\.?S\.?\b/g,'U S').replace(/[“”]/g,'"').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu,'').replace(/\s*\/\s*/g,', ').replace(/\s*[-–—]\s*/g,', ').replace(/\s+/g,' ').trim()}
 const AUD_K='s3_audio';
 function saveAud(){ls.set(AUD_K,{accent:state.voiceAccent,rate:state.voiceRate})}
 function vStatus(){const s=document.getElementById('s3-vstat');if(!s)return;const lang=state.voiceAccent||'en-US';
