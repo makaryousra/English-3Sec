@@ -5675,6 +5675,24 @@ function speak(raw,cb,pitch,langOv,_try,_nolw){
    s3Pill();if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(run,80)}else run()});return}
  if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(run,80)}else run()}
 window.speakText=speak;
+/* v90: Question Bank look-ahead. After about 1 second on a question, download the audio of that question and the next 10 (question, completed sentence, every option) into the clip cache, so the 🔊 buttons play without waiting. */
+(function(){var DWELL=1000,AHEAD=10,CAP=400,done={},cnt=0,queue=[],run=0,curId=null,since=0,fired=null,byId=null,nb=0;
+ function sv(){try{var c=navigator.connection;return !!(c&&c.saveData)}catch(e){return false}}
+ function qOf(id){if(!byId||nb!==state.allQuestions.length){byId={};nb=state.allQuestions.length;state.allQuestions.forEach(function(q){byId[q.id]=q})}return byId[id]}
+ function texts(q){var o=q.options||[],r=[],bl=/\.{3,}|_{2,}/g;try{r.push(prep(q.question));if(o[q.answer]!=null)r.push(prep(q.question.replace(bl,o[q.answer])));o.forEach(function(x){r.push(prep(x))})}catch(e){}return r}
+ function one(t){var f=S3A.fam(state.voiceAccent||'en-US'),k=f+'|'+t;if(!f||!t||/[\u0600-\u06FF]/.test(t)||done[k]||cnt>=CAP)return Promise.resolve();done[k]=1;cnt++;
+  var fail=function(){delete done[k];cnt--};
+  if(/^[A-Za-z'\-]{2,30}$/.test(t)){var u='lw/'+f+'_'+S3A.key(t.toLowerCase())+'.mp3',B=window.__lwB=window.__lwB||{};if(B[u])return Promise.resolve();
+   return fetch(u).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){if(b.size<1000||/html|json/.test(b.type||''))throw 0;B[u]=URL.createObjectURL(b)}).catch(fail)}
+  return S3A.prime(f,t).then(function(ok){if(!ok)fail()},fail)}
+ function pump(){if(run)return;run=1;(function nx(){if(!queue.length||document.hidden||sv()){run=0;return}one(queue.shift()).then(function(){setTimeout(nx,120)})})()}
+ function fire(art){var arts=[art],n=art.nextElementSibling,q,out=[];while(n&&arts.length<=AHEAD){if(n.tagName==='ARTICLE')arts.push(n);n=n.nextElementSibling}
+  arts.forEach(function(a){q=qOf(String(a.id).replace('q-card-',''));if(q)texts(q).forEach(function(t){out.push(t)})});queue=out;pump();return arts.length}
+ setInterval(function(){try{if(document.hidden||sv())return;var c=document.getElementById('questions-container');if(!c||!c.offsetParent||!window.S3A||!S3A.prime)return;
+  var el=document.elementFromPoint(innerWidth/2,innerHeight*.4),a=el&&el.closest?el.closest('#questions-container>article'):null,id=a?a.id:null;
+  if(id!==curId){curId=id;since=Date.now();return}if(id&&fired!==id&&Date.now()-since>=DWELL){fired=id;fire(a)}}catch(e){}},400);
+ window.S3QB={fire:fire,stats:function(){return{primed:cnt,queued:queue.length}}};
+})();
 function fillVoiceSel(){const s=$('s3-voice');vStatus();if(!s)return;const lang=state.voiceAccent||'en-US';
  const list=listFor(lang).sort((a,b)=>scoreV(b)-scoreV(a)),cur=ls.get(K_VOICE+'_'+nl(lang),'auto');
  s.innerHTML='<option value="auto" class="text-slate-900">Auto (best voice)</option>'+list.map(v=>'<option class="text-slate-900" value="'+esc(v.name)+'">'+esc(v.name.replace(/^Microsoft |^Google /,''))+(/natural|neural/i.test(v.name)?' ✨':'')+'</option>').join('');
