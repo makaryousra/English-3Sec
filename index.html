@@ -14427,5 +14427,18 @@ body.s3-stu #s3-bk-strip{display:flex}
  var ss=document.getElementById('stat-streak');if(ss)try{new MutationObserver(sync).observe(ss,{childList:true,characterData:true,subtree:true})}catch(e){}
 })();
 </script>
+<style id="s3-v83">
+/* v83: press feedback + menu backdrop fade + menu item press/active scroll. opacity/transform only. */
+.tabbtn,.s3card,.s3h-act,.s3h-btn{transition:transform .1s,opacity .1s,box-shadow .15s,background-color .15s}
+.tabbtn:active,.s3card:active,.s3h-act:active,.s3h-btn:active{transform:scale(.95);opacity:.86}
+#s3-drawer-bg{display:block!important;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility 0s .2s}
+#s3-drawer-bg[style*="block"]{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .2s}
+#s3-drawer button.it,#s3-drawer button.ccit{transition:transform .1s,background-color .12s}
+#s3-drawer button.it:active,#s3-drawer button.ccit:active{transform:scale(.97);background:var(--acs,#eef2ff)}
+@media (prefers-reduced-motion:reduce){.tabbtn,.s3card,.s3h-act,.s3h-btn,#s3-drawer-bg,#s3-drawer button.it,#s3-drawer button.ccit{transition:none!important}.tabbtn:active,.s3card:active,.s3h-act:active,.s3h-btn:active,#s3-drawer button:active{transform:none!important}}
+</style>
+<script id="s3-v83-js">(function(){function hook(){var d=document.getElementById('s3-drawer');if(!d){return setTimeout(hook,300)}
+ new MutationObserver(function(){if(!d.classList.contains('open'))return;setTimeout(function(){try{var ct=(typeof state!=='undefined'&&state.currentTab)||'';if(ct)d.querySelectorAll('button.it').forEach(function(b){var o=b.getAttribute('onclick')||'';if(o.indexOf("s3Shell.go('"+ct+"')")>-1)b.classList.add('on')});var a=d.querySelector('button.it.on,button.ccit.on');if(a)a.scrollIntoView({block:'center'})}catch(e){}},30)}).observe(d,{attributes:true,attributeFilter:['class']})}
+ hook()})();</script>
 </body>
 </html>
