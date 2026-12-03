@@ -14399,18 +14399,22 @@ function pill(k,i,t){return '<button class="cc-pill" onclick="s3Cc.go(\''+k+'\')
 var lbCls='all',lbMode='all';
 function lbHtml(){if(!window.s3BoardHtml)return '<div class="cc-lbe">Leaderboard is not available.</div>';try{return s3BoardHtml(lbMode,lbCls,'s3Cc.lbC','s3Cc.lbM')}catch(e){return '<div class="cc-lbe">Leaderboard could not load.</div>'}}
 function lbR(){var e=$('cc-lb');if(e&&e.offsetParent!==null)e.innerHTML=lbTop()}
-/* v102: the dashboard shows only the top 3 by XP; the full leaderboard lives on its own page (tab 'board'). */
+/* v103: the dashboard shows only the top 3, as a podium with medals (same look as the full leaderboard page); the full list stays on its own page (tab 'board'). */
 function lbTop(){
  try{
   var rows=(S.CLS().students||[]).map(function(x){return S.statsFor(x)}).filter(function(x){return x&&x.s})
    .sort(function(a,b){return ((b.xp||0)-(a.xp||0))||((b.acc||0)-(a.acc||0))||String(a.s.name).localeCompare(String(b.s.name))}).slice(0,3);
   if(!rows.length)return '<div style="padding:10px 2px;color:var(--mu);font-size:13px">No students yet.</div>';
-  var med=[1,2,3].map(function(n){return '<span style="display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;background:var(--acs);color:var(--acink,var(--ac));font:800 11.5px system-ui,sans-serif;vertical-align:-4px;margin-right:6px">'+n+'</span>'});
-  return '<div style="border:1px solid var(--bd);border-radius:16px;background:var(--surf2);padding:6px 12px">'+
-   rows.map(function(x,i){return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0'+(i?' border-top:1px solid var(--bd)':'')+'">'+
-    '<span style="min-width:0"><b style="font-size:14.5px">'+med[i]+esc(x.s.name)+'</b> <span style="font-size:11.5px;color:var(--mu)">'+esc(x.s.cls||'')+'</span></span>'+
-    '<b style="white-space:nowrap;font-size:13.5px">'+(x.xp||0)+' XP</b></div>'}).join('')+
-   '<button type="button" onclick="s3Cc.go(\'board\')" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 2px;padding:11px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--surf);color:var(--tx);font:800 13.5px system-ui,sans-serif;cursor:pointer">'+
+  var me=S.isStudent()?S.SESS().id:null;
+  var pod=[1,0,2].filter(function(i){return rows[i]}).map(function(i){
+   var x=rows[i],av='';
+   try{av=(window.s3Frx&&window.s3Me)?'<div style="width:66px;height:66px;margin:2px auto;position:relative"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.63)">'+s3Frx.av(s3Me._frame(s3Me._lvl(x.xp)),(function(){var pav=(x.p&&x.p.avatar)||(typeof ppAvOf==='function'?ppAvOf(x.s.id,x.s.id===me,false):null);if(pav&&window.s3Me&&s3Me._av)return s3Me._av(pav,x.s.name,78);return '<span style="font-size:38px;line-height:78px;display:block;text-align:center">'+((x.p&&x.p.avatar)||'\uD83D\uDE42')+'</span>'})(),'a')+'</div></div>':''}catch(e){av=''}
+   return '<div class="pod p'+(i+1)+'"><div style="font-size:26px">'+['\uD83E\uDD47','\uD83E\uDD48','\uD83E\uDD49'][i]+'</div>'+av+
+    '<b style="cursor:pointer" onclick="s3Com&&s3Com.open(\''+esc(x.s.id)+'\')">'+esc(x.s.name)+'</b>'+
+    '<span>'+(x.xp||0)+' XP'+(window.s3LvTag?s3LvTag(x.xp):'')+'</span><div style="font-size:11px">\uD83D\uDD25 '+(x.best||0)+' best</div></div>'}).join('');
+  return '<div style="border:1px solid var(--bd);border-radius:16px;background:var(--surf2);padding:0 8px 8px">'+
+   '<div class="podium" style="margin:10px 0 2px">'+pod+'</div>'+
+   '<button type="button" onclick="s3Cc.go(\'board\')" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 2px;padding:11px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--surf);color:var(--tx);font:800 13.5px system-ui,sans-serif;cursor:pointer">'+
    '<span>\uD83C\uDFC6 Full leaderboard</span><span style="font-weight:600;font-size:12px;color:var(--mu)">All students \u203A</span></button></div>';
  }catch(e){return '<div style="padding:10px 2px;color:var(--mu);font-size:13px">Leaderboard could not load.</div>'}
 }
