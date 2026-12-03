@@ -7619,7 +7619,7 @@ const stuList=()=>S.CLS().students.filter(s=>s.cls===st.cls).sort((a,b)=>a.name.
 function dnice(d){const x=new Date(d+'T12:00:00');return x.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 /* ---- storage ---- */
 async function loadCls(cls){if(cloud())return S3CLOUD.attLoad(cls);const all=S.ls.get(LK,{});return all[cls]||{}}
-async function saveDay(cls,date,absent,guests){if(cloud())return S3CLOUD.attSave(cls,date,absent,guests);const all=S.ls.get(LK,{});(all[cls]=all[cls]||{})[date]={absent,n:0,guests:guests||[]};S.ls.set(LK,all)}
+async function saveDay(cls,date,absent){if(cloud())return S3CLOUD.attSave(cls,date,absent);const all=S.ls.get(LK,{});(all[cls]=all[cls]||{})[date]={absent,n:0};S.ls.set(LK,all)}
 const GK='s3_att_guests_v1';
 function gcacheSet(cls,date,ids){try{const o=S.ls.get(GK,{});(o[cls]=o[cls]||{})[date]=(ids||[]).slice();S.ls.set(GK,o)}catch(e){}}
 function gcacheGet(cls,date){try{const o=S.ls.get(GK,{})[cls]||{};return o[date]||[]}catch(e){return []}}
@@ -7644,12 +7644,12 @@ async function pick(cls,date){st.cls=cls;st.date=date;st.msg='';st.busy=true;dra
  if(cls!==st.baseCls)st.extra.clear();st.baseCls=cls;st.xrec={};
  try{st.rec=await loadCls(cls);applyDay();await ensureX()}catch(e){st.rec={};st.msg='⚠️ Could not load history. Check the internet.'}
  st.busy=false;applyDay();draw()}
-function applyDay(){const r=st.rec[st.date];st.abs=new Set(r?(r.absent||[]):[]);const _g=(r&&r.guests&&r.guests.length)?r.guests:gcacheGet(st.cls,st.date);st.extra=new Set(_g.filter(id=>allS().some(s=>s.id===id)));xAbs(st.date).forEach(i=>st.abs.add(i));st.dirty=false;st.loaded=r?'saved':''}
+function applyDay(){const r=st.rec[st.date];st.abs=new Set(r?(r.absent||[]):[]);const _g=gcacheGet(st.cls,st.date);st.extra=new Set(_g.filter(id=>allS().some(s=>s.id===id)));xAbs(st.date).forEach(i=>st.abs.add(i));st.dirty=false;st.loaded=r?'saved':''}
 function tog(id){if(st.abs.has(id))st.abs.delete(id);else st.abs.add(id);st.dirty=true;st.msg='';draw(true)}
 function allPresent(){st.abs.clear();st.dirty=true;st.msg='';draw(true)}
 async function save(){if(st.saving)return;st.saving=true;draw(true);const ids=new Set(stuList().map(s=>s.id)),ab=[...st.abs].filter(i=>ids.has(i));
  const gIds=extraList().map(s=>s.id);gcacheSet(st.cls,st.date,gIds);
- try{await saveDay(st.cls,st.date,ab,gIds);st.rec[st.date]={absent:ab,n:ids.size,guests:gIds};
+ try{await saveDay(st.cls,st.date,ab);st.rec[st.date]={absent:ab,n:ids.size};
   const ex=extraList(),cs=[...new Set(ex.map(s=>s.cls))];for(const c of cs){const r=await loadCls(c),mine=ex.filter(s=>s.cls===c),mineIds=mine.map(s=>s.id),cur=(r[st.date]||{}).absent||[],na=cur.filter(i=>!mineIds.includes(i)).concat(mine.filter(s=>st.abs.has(s.id)).map(s=>s.id));if(r[st.date]||na.length){await saveDay(c,st.date,na);r[st.date]={absent:na,n:0}}st.xrec[c]=r}st.dirty=false;st.loaded='saved';st.msg='✅ Saved '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
  catch(e){st.msg='⚠️ Not saved. Check the internet and press Save again.'}
  st.saving=false;draw(true)}
@@ -8645,8 +8645,8 @@ C.share=function(id,mode){const s=S().CLS().students.find(x=>x.id===id);if(!s||!
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb2);else fb2()};
 /* ---------- attendance (teacher) ---------- */
 const attId=(cls,date)=>String(cls).replace(/[\/\s]+/g,'_')+'_'+date;
-C.attLoad=async function(cls){const F=fb.F,q=await F.getDocs(F.query(F.collection(fb.db,'attendance'),F.where('cls','==',cls)));const o={};q.forEach(d=>{const x=d.data();if(x.date)o[x.date]={absent:x.absent||[],n:x.n||0,guests:x.guests||[]}});return o};
-C.attSave=async function(cls,date,absent,guests){const F=fb.F;await Promise.race([F.setDoc(F.doc(fb.db,'attendance',attId(cls,date)),{cls,date,absent,n:0,guests:guests||[],updated:Date.now()}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))])};
+C.attLoad=async function(cls){const F=fb.F,q=await F.getDocs(F.query(F.collection(fb.db,'attendance'),F.where('cls','==',cls)));const o={};q.forEach(d=>{const x=d.data();if(x.date)o[x.date]={absent:x.absent||[],n:x.n||0}});return o};
+C.attSave=async function(cls,date,absent){const F=fb.F;await Promise.race([F.setDoc(F.doc(fb.db,'attendance',attId(cls,date)),{cls,date,absent,n:0,updated:Date.now()}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))])};
 C.attDel=async function(cls,date){await fb.F.deleteDoc(fb.F.doc(fb.db,'attendance',attId(cls,date)))};
 C.attToday=async function(date){const F=fb.F,q=await F.getDocs(F.query(F.collection(fb.db,'attendance'),F.where('date','==',date)));const o={};q.forEach(d=>{const x=d.data();if(x.cls)o[x.cls]={absent:x.absent||[]}});return o};
 C.tp=function(id){const L=(C.mem&&C.mem['t'+id])||S().ls.get('s3_tp_'+id,null)||{};let t=0,w=0;const wk=Date.now()-7*864e5;for(const k in L){const e=L[k]||{};t+=e.n||0;if((e.t||0)>wk)w+=e.n||0}return{t,w}};
