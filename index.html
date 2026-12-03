@@ -14062,10 +14062,12 @@ var t=0;(function tick(){if(watch()){paint();return}if(++t<40)setTimeout(tick,12
 function start(){if(!studentCount()){try{switchTab('students')}catch(e){}return}try{switchTab('attend')}catch(e){}}
 window.s3Tdash={start:start,paint:paint,name:teacherName,initials:initials,last:lastSess,hero:hero,sig:sig};
 
-/* teacher opens on the dashboard after a FRESH login only (v66). A reload keeps whatever the app restores. */
-var FLAG='tdash_landed';
-function sget(){try{return sessionStorage.getItem(FLAG)}catch(e){return '1'}}
-function sset(v){try{if(v)sessionStorage.setItem(FLAG,'1');else sessionStorage.removeItem(FLAG)}catch(e){}}
+/* v101: teacher opens on the dashboard on every page load (fresh login, reload, re-open in the same tab).
+   The flag now lives for one page load instead of one browser tab, so a reload no longer falls through to the question bank.
+   Nothing else changes: same wrappers below, and a live session still wins because resume() opens the bank itself. */
+var landed=false;
+function sget(){return landed?'1':''}
+function sset(v){landed=!!v}
 function goDash(){try{if(S.isTeacher()&&typeof switchTab==='function')switchTab('dash')}catch(e){}}
 try{var os=S3.start;if(os&&!os.__tdash){var ns2=function(){var r=os.apply(this,arguments);try{if(S.isTeacher()&&!sget()){sset(1);goDash()}}catch(e){}return r};for(var k in os)try{ns2[k]=os[k]}catch(e){}ns2.__tdash=1;S3.start=ns2}}catch(e){}
 ['s3Login','s3Setup'].forEach(function(n){try{var f=window[n];if(typeof f!=='function'||f.__tdash)return;var w=function(){var r=f.apply(this,arguments);try{if(S.isTeacher()){sset(1);goDash()}}catch(e){}return r};w.__tdash=1;window[n]=w}catch(e){}});
