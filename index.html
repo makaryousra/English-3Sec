@@ -14318,7 +14318,8 @@ var P={
  user:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
  sliders:'<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>',
  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
- globe:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'
+ globe:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+trophy:'<path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 3"/><path d="M17 6h3a3 3 0 0 1-3 3"/>'
 };
 function ic(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[n]||'')+'</svg>'}
 function sw(t){try{switchTab(t)}catch(e){}}
@@ -14336,6 +14337,7 @@ var A={
  ws:function(){sw('worksheet')},
  track:function(){sw('track')},
  report:function(){sw('report')},
+ board:function(){sw('board')},
  prob:function(){try{s3Rpt.tOpen()}catch(e){}},
  settings:function(){try{s3Shell.openS()}catch(e){}},
  logout:function(){try{s3Logout()}catch(e){}},
@@ -14361,7 +14363,7 @@ var SEC=[
  ['Teaching Tools',[['attend','monitor','Classroom Mode'],['view','eye','Student View']]],
  ['Content',[['bank','book','Question Bank'],['add','plus','Add Questions']]],
  ['Exams',[['ws','printer','Print Exam Paper']]],
- ['Performance and Analytics',[['track','trend','Tracker'],['report','file','Reports'],['prob','flag','Problem Reports']]],
+ ['Performance and Analytics',[['track','trend','Tracker'],['board','trophy','Leaderboard'],['report','file','Reports'],['prob','flag','Problem Reports']]],
  ['Account',[['settings','sliders','Settings'],['logout','out','Log Out']]]
 ];
 function curTab(){try{return (typeof state!=='undefined'&&state.currentTab)||''}catch(e){return ''}}
@@ -14396,7 +14398,22 @@ function card(k,i,t,d){return '<button class="cc-card" onclick="s3Cc.go(\''+k+'\
 function pill(k,i,t){return '<button class="cc-pill" onclick="s3Cc.go(\''+k+'\')"><i>'+ic(i)+'</i>'+esc(t)+'</button>'}
 var lbCls='all',lbMode='all';
 function lbHtml(){if(!window.s3BoardHtml)return '<div class="cc-lbe">Leaderboard is not available.</div>';try{return s3BoardHtml(lbMode,lbCls,'s3Cc.lbC','s3Cc.lbM')}catch(e){return '<div class="cc-lbe">Leaderboard could not load.</div>'}}
-function lbR(){var e=$('cc-lb');if(e&&e.offsetParent!==null)e.innerHTML=lbHtml()}
+function lbR(){var e=$('cc-lb');if(e&&e.offsetParent!==null)e.innerHTML=lbTop()}
+/* v102: the dashboard shows only the top 3 by XP; the full leaderboard lives on its own page (tab 'board'). */
+function lbTop(){
+ try{
+  var rows=(S.CLS().students||[]).map(function(x){return S.statsFor(x)}).filter(function(x){return x&&x.s})
+   .sort(function(a,b){return ((b.xp||0)-(a.xp||0))||((b.acc||0)-(a.acc||0))||String(a.s.name).localeCompare(String(b.s.name))}).slice(0,3);
+  if(!rows.length)return '<div style="padding:10px 2px;color:var(--mu);font-size:13px">No students yet.</div>';
+  var med=[1,2,3].map(function(n){return '<span style="display:inline-flex;align-items:center;justify-content:center;width:21px;height:21px;border-radius:50%;background:var(--acs);color:var(--acink,var(--ac));font:800 11.5px system-ui,sans-serif;vertical-align:-4px;margin-right:6px">'+n+'</span>'});
+  return '<div style="border:1px solid var(--bd);border-radius:16px;background:var(--surf2);padding:6px 12px">'+
+   rows.map(function(x,i){return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0'+(i?' border-top:1px solid var(--bd)':'')+'">'+
+    '<span style="min-width:0"><b style="font-size:14.5px">'+med[i]+esc(x.s.name)+'</b> <span style="font-size:11.5px;color:var(--mu)">'+esc(x.s.cls||'')+'</span></span>'+
+    '<b style="white-space:nowrap;font-size:13.5px">'+(x.xp||0)+' XP</b></div>'}).join('')+
+   '<button type="button" onclick="s3Cc.go(\'board\')" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 2px;padding:11px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--surf);color:var(--tx);font:800 13.5px system-ui,sans-serif;cursor:pointer">'+
+   '<span>\uD83C\uDFC6 Full leaderboard</span><span style="font-weight:600;font-size:12px;color:var(--mu)">All students \u203A</span></button></div>';
+ }catch(e){return '<div style="padding:10px 2px;color:var(--mu);font-size:13px">Leaderboard could not load.</div>'}
+}
 /* v82: Sync board (teacher only). Steps 1 and 2 only read. Step 3 is locked and writes nothing. */
 var sy=null,syBusy=false;
 function syNum(n){return n==null?'-':String(Math.round(n))}
@@ -14445,7 +14462,7 @@ function homeHtml(){
  function sps(k,e,t){return '<button class="cc-pill" onclick="s3Cc.go(\''+k+'\')"><i style="font-style:normal;width:auto;font-size:15px;line-height:1">'+e+'</i>'+esc(t)+'</button>'}
  h+='<div class="cc-h">Student sections</div><div class="cc-pills">'+sps('ss_quiz','\ud83c\udf93','Exam Practice')+sps('ss_exam','\u270d\ufe0f','Rewrite & Translation')+sps('ss_play','\ud83c\udfae','Play & Learn')+sps('ss_srs','\ud83c\udfaf','Weak Points Review')+sps('ss_ref','\ud83d\udcda','Study Guide')+sps('ss_nb','\ud83d\udcd3','Notebook')+'</div>';
  h+='<div class="cc-h">More</div><div class="cc-pills">'+pill('report','file','Reports')+pill('prob','flag','Problem Reports')+(canView()?pill('view','eye','Student View'):'')+pill('add','plus','Add Questions')+pill('pics','image','Student Pictures')+pill('home','globe','E-Squad Home')+'</div>';
- h+='<div class="cc-h">Leaderboard</div><div id="cc-lb">'+lbHtml()+'</div>';
+ h+='<div class="cc-h">Leaderboard</div><div id="cc-lb">'+lbTop()+'</div>';
  h+='<div class="cc-h">Sync board</div><div id="cc-sync">'+syH()+'</div>';
  h+='<div class="cc-h">Class snapshot</div>';
  return h}
