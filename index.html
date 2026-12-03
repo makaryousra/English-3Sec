@@ -5938,7 +5938,7 @@ function boot(){
  const vr=$('voice-rate');if(vr){const sp=document.createElement('select');sp.id='s3-voice';sp.className='bg-transparent text-indigo-100 font-semibold focus:outline-none cursor-pointer';sp.style.maxWidth='170px';sp.onchange=e=>s3Voice(e.target.value);vr.parentElement.appendChild(sp);const st=document.createElement('span');st.id='s3-vstat';st.style.cssText='flex-basis:100%;font-size:11px;opacity:.9';vr.parentElement.appendChild(st)}
  if(window.__restoreAudUI)window.__restoreAudUI();fillVoiceSel();
  document.title='E-Squad | Mr. Makaryous · Secondary 3';
- if(window.S3CLOUD&&S3CLOUD.on){SESS=null;gate();S3CLOUD.init()}else if(SESS&&((SESS.role==='teacher'&&CLS.teacher)||(SESS.role==='student'&&CLS.students.some(s=>s.id===SESS.id)))){gate();loadBlob();refreshAll();switchTab(state.currentTab||'bank')}else{SESS=null;gate();TABS.forEach(t=>{const b=$('tab-'+t);if(b)b.className='tabbtn'})}
+ if(window.S3CLOUD&&S3CLOUD.on){if(SESS&&SESS.preview){try{if(window.s3Preview&&s3Preview.resume)s3Preview.resume()}catch(e){}}else SESS=null;gate();S3CLOUD.init()}else if(SESS&&((SESS.role==='teacher'&&CLS.teacher)||(SESS.role==='student'&&CLS.students.some(s=>s.id===SESS.id)))){gate();loadBlob();refreshAll();switchTab(state.currentTab||'bank')}else{SESS=null;gate();TABS.forEach(t=>{const b=$('tab-'+t);if(b)b.className='tabbtn'})}
 }
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',()=>setTimeout(boot,0));else setTimeout(boot,0);
 })();
@@ -6679,6 +6679,7 @@ window.S3PV=function(F){const o=Object.assign({},F);
  return o};
 let T=null;
 /* verified teacher: with online accounts it must be the signed-in teacher Firebase account; offline mode needs a teacher session */
+const PVK='s3_pv_prev';
 function ok(){try{const S=window.S3;if(!S||!S.isTeacher())return false;if(window.S3CLOUD&&S3CLOUD.on)return !!(S3CLOUD.vTeacher&&S3CLOUD.vTeacher());return true}catch(e){return false}}
 function wipe(){try{Object.keys(localStorage).filter(k=>k.indexOf('__preview')>=0).forEach(k=>localStorage.removeItem(k))}catch(e){}}
 function bar(){let b=$('s3pv-bar');if(!window.S3_PREVIEW){if(b)b.remove();document.body.style.paddingTop='';return}
@@ -6688,9 +6689,15 @@ function bar(){let b=$('s3pv-bar');if(!window.S3_PREVIEW){if(b)b.remove();docume
 window.s3Preview={
  enter(){if(window.S3_PREVIEW||!ok())return;const S=window.S3;T=S.SESS();wipe();window.S3_PREVIEW=true;{const o=$('s3-bk-ban');if(o)o.remove()}
   S.setSESS({role:'student',id:'__preview',name:'Student preview',cls:'Preview',preview:true});
-  try{localStorage.setItem('s3_session_v1',JSON.stringify(T))}catch(e){}
+  try{localStorage.setItem(PVK,JSON.stringify(T))}catch(e){}
   S.start();bar()},
- exit(){if(!window.S3_PREVIEW||!T)return;const S=window.S3;window.S3_PREVIEW=false;S.setSESS(T);wipe();S.start();bar();T=null;try{switchTab('students')}catch(e){}},
+ exit(){if(!window.S3_PREVIEW)return;const S=window.S3;window.S3_PREVIEW=false;try{localStorage.removeItem(PVK)}catch(e){}
+  if(T){S.setSESS(T);wipe();S.start();bar();T=null;try{switchTab('students')}catch(e){}}
+  else{wipe();S.setSESS(null);S.start();bar()}},
+ resume(){try{const S=window.S3;if(!S||!S.SESS||!S.SESS()||!S.SESS().preview)return false;
+  if(!window.S3_PREVIEW){try{T=JSON.parse(localStorage.getItem(PVK)||'null')}catch(e){T=null}
+   window.S3_PREVIEW=true;S.start();bar();try{if(window.S3CLOUD&&S3CLOUD.loadTeacher)S3CLOUD.loadTeacher().catch(function(){})}catch(e){}}
+  return true}catch(e){return false}},
  active:()=>!!window.S3_PREVIEW,
  canShow:()=>!window.S3_PREVIEW&&ok()
 };
@@ -8468,8 +8475,11 @@ function retryLater(){const t=()=>{sdk().then(()=>{C.offline=false;fb.Au.onAuthS
 C.init=async function(){try{await sdk()}catch(e){if(resumeOffline()){retryLater();return}fbFail='Could not load. Connect to the internet once';S().gate();return}
  fb.Au.onAuthStateChanged(fb.auth,u=>{user=u;onUser(u)})};
 async function onUser(u){const CLS=S().CLS();
+ const pvs=S().SESS();
+ if(pvs&&pvs.preview){try{if(window.s3Preview&&s3Preview.resume&&s3Preview.resume())return}catch(e){}return}
  if(!u){stopSync();busy=false;if(S().SESS())S().setSESS(null);S().gate();return}
- const cur=S().SESS();if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&(u.email||'').toLowerCase()===TEACHER))){if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}if((d.updated||0)>S().ls.get(tk(u.uid),0))pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
+ const cur=S().SESS();
+ if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&(u.email||'').toLowerCase()===TEACHER))){if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}if((d.updated||0)>S().ls.get(tk(u.uid),0))pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
  try{
   if((u.email||'').toLowerCase()===TEACHER){S().ls.set(LAST,{uid:u.uid,teacher:1});CLS.teacher={name:CFG.teacherName||'Teacher'};busy=false;S().setSESS({role:'teacher',name:CLS.teacher.name});S().start();C.loadTeacher().catch(()=>{});return}
   const snap=await fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid));
@@ -14494,6 +14504,7 @@ body.qb3-home #s3-bk-top{display:none}
 body.s3-bkh #filter-section,body.s3-bkh #stats-ribbon,body.s3-bkh #qb3-prog{display:none!important}
 body.s3-teacher #stats-ribbon{display:none!important}
 body.s3-teacher #s3-back{display:inline-flex!important}
+body.s3-teacher #s3-back.s3-hide{display:none!important}
 body.s3-bkh.qb3-fopen #filter-section{display:block!important}
 body.qb3-home #view-bank>#s3-bk-strip{display:flex!important}body.qb3-home #s3-bk-streak{display:none}
 #view-bank.qb3-focus #s3-bk-strip{display:flex!important}
@@ -14504,7 +14515,7 @@ body.qb3-home #view-bank>#s3-bk-strip{display:flex!important}body.qb3-home #s3-b
  var hist=[],cur=null,going=false;window.__s3hist=hist;
  function stu(){try{return !!(window.S3&&S3.isStudent&&S3.isStudent())}catch(e){return false}}
  function topHidden(){try{return localStorage.getItem('s3_bk_top')==='1'}catch(e){return false}}
- function sync(){try{document.body.classList.toggle('s3-stu',stu());var _t=(typeof state!=='undefined'&&state.currentTab)||cur,_h=stu()&&_t==='bank'&&topHidden()&&!document.body.classList.contains('qb3-home');document.body.classList.toggle('s3-bkh',!!_h);var _tb=document.getElementById('s3-bk-top');if(_tb){var _x=topHidden()?'\u2b07 Show top':'\u2b06 Hide top';if(_tb.textContent!==_x)_tb.textContent=_x}var b=document.getElementById('s3-back');if(b)b.classList.toggle('on',stu()&&hist.length>0&&((typeof state!=='undefined'&&state.currentTab)||cur)!=='home');var s=document.getElementById('stat-streak'),c=document.getElementById('s3-bk-streak');if(c&&s)c.textContent='\uD83D\uDD25 '+((typeof state!=='undefined'&&state.streak!=null)?state.streak:((s.textContent||'0').replace(/[^0-9]/g,'')||'0'))}catch(e){}}
+ function sync(){try{document.body.classList.toggle('s3-stu',stu());var _t=(typeof state!=='undefined'&&state.currentTab)||cur,_h=stu()&&_t==='bank'&&topHidden()&&!document.body.classList.contains('qb3-home');document.body.classList.toggle('s3-bkh',!!_h);var _tb=document.getElementById('s3-bk-top');if(_tb){var _x=topHidden()?'\u2b07 Show top':'\u2b06 Hide top';if(_tb.textContent!==_x)_tb.textContent=_x}var b=document.getElementById('s3-back');if(b)b.classList.toggle('on',stu()&&hist.length>0&&((typeof state!=='undefined'&&state.currentTab)||cur)!=='home');if(b&&tch())b.classList.toggle('s3-hide',_t==='dash');var s=document.getElementById('stat-streak'),c=document.getElementById('s3-bk-streak');if(c&&s)c.textContent='\uD83D\uDD25 '+((typeof state!=='undefined'&&state.streak!=null)?state.streak:((s.textContent||'0').replace(/[^0-9]/g,'')||'0'))}catch(e){}}
  var sw=window.switchTab;
  window.switchTab=function(t){var from=cur;var r=sw.apply(this,arguments);var now=(typeof state!=='undefined'&&state.currentTab)||t;if(!going&&from&&now&&from!==now){hist.push(from);if(hist.length>30)hist.shift()}cur=now;sync();return r};
  function tch(){try{return !!(window.S3&&S3.isTeacher&&S3.isTeacher())}catch(e){return false}}
