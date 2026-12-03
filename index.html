@@ -5768,7 +5768,8 @@ window.s3Ach=(h)=>ach.panel(h);
 const ago=t=>{if(!t)return'never';const m=(Date.now()-t)/6e4;return m<2?'just now':m<60?Math.round(m)+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
 
 /* ---------- CHIP / NAV ---------- */
-function refreshChip(){const c=$('s3-chip');if(!c)return;if(!SESS){c.innerHTML='';return}
+function refreshChip(){try{document.body.classList.toggle('s3-teacher',!!(SESS&&isTeacher()))}catch(e){}
+ const c=$('s3-chip');if(!c)return;if(!SESS){c.innerHTML='';return}
  let xp='';if(isStudent()){const p=getProg(SESS.id);const _tx=(p.xp||0)+((window.S3CLOUD&&S3CLOUD.tp)?S3CLOUD.tp(SESS.id).t:0),rk=rankOf(_tx);xp='<button class="s3pill s3rk" style="cursor:pointer" onclick="s3Ach()">'+(p.avatar||'🙂')+' '+rk.ic+' '+rk.n+' · '+_tx+'</button><span class="s3pill">🔥 '+(state.streak||0)+'</span>'}
  setTimeout(()=>ach.check(),50);if(window.s3Game)xp+='<button class="s3pill" style="cursor:pointer" onclick="s3Game.open()">🎮</button><button class="s3pill" style="cursor:pointer" onclick="s3Game.place()">🧭 Level</button>';c.innerHTML=xp+'<span class="s3pill">'+(isTeacher()?'👩‍🏫 Teacher':'🎓 '+esc(SESS.name))+'</span><button class="s3pill" onclick="s3Logout()" style="cursor:pointer">Log out</button>'}
 const TABS=['bank','quiz','read','write','exam','play','listen','notebook','srs','reference','worksheet','add','board','report','students','attend','track','dash'];
@@ -14327,7 +14328,7 @@ var SEC=[
  ['Content',[['bank','book','Question Bank'],['add','plus','Add Questions']]],
  ['Exams',[['ws','printer','Print Exam Paper']]],
  ['Performance and Analytics',[['track','trend','Tracker'],['report','file','Reports'],['prob','flag','Problem Reports']]],
- ['Account',[['dash','user','Profile'],['settings','sliders','Settings'],['logout','out','Log Out']]]
+ ['Account',[['settings','sliders','Settings'],['logout','out','Log Out']]]
 ];
 function curTab(){try{return (typeof state!=='undefined'&&state.currentTab)||''}catch(e){return ''}}
 function menuHtml(){
@@ -14491,6 +14492,7 @@ body.s3-stu #s3-bk-strip{display:flex}
 #s3-bk-top{font:700 12.5px/1 system-ui,sans-serif;padding:8px 12px;min-height:36px;border-radius:999px;background:var(--surf2);border:1px solid var(--bd);color:var(--tx);cursor:pointer;margin:0 auto}
 body.qb3-home #s3-bk-top{display:none}
 body.s3-bkh #filter-section,body.s3-bkh #stats-ribbon,body.s3-bkh #qb3-prog{display:none!important}
+body.s3-teacher #stats-ribbon{display:none!important}
 body.s3-bkh.qb3-fopen #filter-section{display:block!important}
 body.qb3-home #view-bank>#s3-bk-strip{display:flex!important}body.qb3-home #s3-bk-streak{display:none}
 #view-bank.qb3-focus #s3-bk-strip{display:flex!important}
