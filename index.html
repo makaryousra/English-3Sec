@@ -6545,6 +6545,8 @@ window.s3Picker={
  newQ(){if(!S.cur)return;const q=nextQ();if(!q)return;S.cur.qid=q.id;S.cur.k=q.k;S.cur.tier=(getItem(q.k,q.id)||{}).tier||'m';S.cur.start=Date.now();save();s3Picker.render()},
  resetRound(){if(!confirm('Start a new round for '+S.cls+'? Everyone present becomes available again (absent students stay out).'))return;S.done[S.cls]=[];S.skip[S.cls]=[];S.cur=null;rev=null;save();s3Picker.render()},
  clearPts(keys){keys.forEach(k=>{delete S.pts[k]});save()},
+ resetPoints(scope,cls){try{const o=jget(KS,null)||{};S.pts=o.pts||{};S.hist=o.hist||[];S.done=o.done||S.done||{};S.skip=o.skip||S.skip||{}}catch(e){}
+  const c=cls||S.cls;if(scope==='all'){S.pts={};S.hist=[]}else{Object.keys(S.pts).forEach(k=>{if(k.indexOf(c+'|')===0)delete S.pts[k]});S.hist=(S.hist||[]).filter(h=>h.c!==c)}save();try{s3Picker.render()}catch(e){}},
  resetPts(){if(!confirm('Clear this list for class '+S.cls+'? Points already saved to student accounts are not removed.'))return;members(S.cls).forEach(n=>delete S.pts[key(S.cls,n)]);S.hist=S.hist.filter(h=>h.c!==S.cls);save();s3Picker.render()},
  exportCSV(){const rows=[['Class','Name','Points','Turns']];classes().forEach(c=>{const m=members(c),ns=m.concat([...new Set(S.hist.filter(h=>h.c===c).map(h=>h.n))].filter(n=>!m.includes(n)));ns.forEach(n=>rows.push([c,n,S.pts[key(c,n)]||0,S.hist.filter(h=>h.c===c&&h.n===n).length]))});
   const csv='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
@@ -7611,13 +7613,16 @@ const today=()=>S.dayKey();
 const cloud=()=>!!(window.S3CLOUD&&S3CLOUD.on);
 const LK='s3_att_v1';
 const RK='s3_rnd_v1';let RN=S.ls.get(RK,null)||{picked:{}};RN.picked=RN.picked||{};let spinT=null,rcur=null,rmsg='';
-const st={extra:new Set(),xrec:{},xopen:false,mode:'att',cls:'',date:today(),abs:new Set(),dirty:false,rec:{},loaded:'',saving:false,msg:'',busy:false};
+const st={extra:new Set(),xrec:{},xopen:false,ptopen:false,mode:'att',cls:'',date:today(),abs:new Set(),dirty:false,rec:{},loaded:'',saving:false,msg:'',busy:false};
 const clsList=()=>[...new Set(S.CLS().students.map(s=>s.cls).filter(Boolean))].sort();
 const stuList=()=>S.CLS().students.filter(s=>s.cls===st.cls).sort((a,b)=>a.name.localeCompare(b.name));
 function dnice(d){const x=new Date(d+'T12:00:00');return x.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 /* ---- storage ---- */
 async function loadCls(cls){if(cloud())return S3CLOUD.attLoad(cls);const all=S.ls.get(LK,{});return all[cls]||{}}
-async function saveDay(cls,date,absent){if(cloud())return S3CLOUD.attSave(cls,date,absent);const all=S.ls.get(LK,{});(all[cls]=all[cls]||{})[date]={absent,n:0};S.ls.set(LK,all)}
+async function saveDay(cls,date,absent,guests){if(cloud())return S3CLOUD.attSave(cls,date,absent,guests);const all=S.ls.get(LK,{});(all[cls]=all[cls]||{})[date]={absent,n:0,guests:guests||[]};S.ls.set(LK,all)}
+const GK='s3_att_guests_v1';
+function gcacheSet(cls,date,ids){try{const o=S.ls.get(GK,{});(o[cls]=o[cls]||{})[date]=(ids||[]).slice();S.ls.set(GK,o)}catch(e){}}
+function gcacheGet(cls,date){try{const o=S.ls.get(GK,{})[cls]||{};return o[date]||[]}catch(e){return []}}
 async function delDay(cls,date){if(cloud())return S3CLOUD.attDel(cls,date);const all=S.ls.get(LK,{});if(all[cls])delete all[cls][date];S.ls.set(LK,all)}
 const allS=()=>S.CLS().students;
 const byId=id=>allS().find(s=>s.id===id);
@@ -7626,22 +7631,25 @@ const sessList=()=>stuList().concat(extraList());
 const tagName=s=>s.cls===st.cls?s.name:s.name+' ('+s.cls+')';
 async function ensureX(){for(const c of new Set(extraList().map(s=>s.cls))){if(!st.xrec[c]){try{st.xrec[c]=await loadCls(c)}catch(e){st.xrec[c]={}}}}}
 function xAbs(date){const o=new Set();extraList().forEach(s=>{const r=(st.xrec[s.cls]||{})[date];if(r&&(r.absent||[]).includes(s.id))o.add(s.id)});return o}
-async function addX(ids,on){ids.forEach(id=>on?st.extra.add(id):(st.extra.delete(id),st.abs.delete(id)));if(on){draw(true);await ensureX();const xa=xAbs(st.date);ids.forEach(id=>{if(xa.has(id))st.abs.add(id)})}draw(true)}
+async function addX(ids,on){ids.forEach(id=>on?st.extra.add(id):(st.extra.delete(id),st.abs.delete(id)));gcacheSet(st.cls,st.date,[...st.extra]);if(on){draw(true);await ensureX();const xa=xAbs(st.date);ids.forEach(id=>{if(xa.has(id))st.abs.add(id)})}draw(true)}
 function toggX(id){addX([id],!st.extra.has(id))}
 function toggXC(c){const ids=allS().filter(s=>s.cls===c).map(s=>s.id),all=ids.every(i=>st.extra.has(i));addX(ids,!all)}
 function clearX(){addX([...st.extra],false)}
 function xopen(){st.xopen=!st.xopen;draw(true)}
 /* ---- logic ---- */
 function counts(){const c={};Object.values(st.rec).forEach(r=>(r.absent||[]).forEach(id=>c[id]=(c[id]||0)+1));return c}
+/* class points for this class (same store the Classroom scoreboard uses); XP is a different thing and is not read here */
+function ptsOf(cls,name){try{const o=S.ls.get('s3_picker_v1',{})||{};return (o.pts||{})[cls+'|'+name]||0}catch(e){return 0}}
 async function pick(cls,date){st.cls=cls;st.date=date;st.msg='';st.busy=true;draw();
  if(cls!==st.baseCls)st.extra.clear();st.baseCls=cls;st.xrec={};
- try{st.rec=await loadCls(cls);await ensureX()}catch(e){st.rec={};st.msg='⚠️ Could not load history. Check the internet.'}
+ try{st.rec=await loadCls(cls);applyDay();await ensureX()}catch(e){st.rec={};st.msg='⚠️ Could not load history. Check the internet.'}
  st.busy=false;applyDay();draw()}
-function applyDay(){const r=st.rec[st.date];st.abs=new Set(r?(r.absent||[]):[]);xAbs(st.date).forEach(i=>st.abs.add(i));st.dirty=false;st.loaded=r?'saved':''}
+function applyDay(){const r=st.rec[st.date];st.abs=new Set(r?(r.absent||[]):[]);const _g=(r&&r.guests&&r.guests.length)?r.guests:gcacheGet(st.cls,st.date);st.extra=new Set(_g.filter(id=>allS().some(s=>s.id===id)));xAbs(st.date).forEach(i=>st.abs.add(i));st.dirty=false;st.loaded=r?'saved':''}
 function tog(id){if(st.abs.has(id))st.abs.delete(id);else st.abs.add(id);st.dirty=true;st.msg='';draw(true)}
 function allPresent(){st.abs.clear();st.dirty=true;st.msg='';draw(true)}
 async function save(){if(st.saving)return;st.saving=true;draw(true);const ids=new Set(stuList().map(s=>s.id)),ab=[...st.abs].filter(i=>ids.has(i));
- try{await saveDay(st.cls,st.date,ab);st.rec[st.date]={absent:ab,n:ids.size};
+ const gIds=extraList().map(s=>s.id);gcacheSet(st.cls,st.date,gIds);
+ try{await saveDay(st.cls,st.date,ab,gIds);st.rec[st.date]={absent:ab,n:ids.size,guests:gIds};
   const ex=extraList(),cs=[...new Set(ex.map(s=>s.cls))];for(const c of cs){const r=await loadCls(c),mine=ex.filter(s=>s.cls===c),mineIds=mine.map(s=>s.id),cur=(r[st.date]||{}).absent||[],na=cur.filter(i=>!mineIds.includes(i)).concat(mine.filter(s=>st.abs.has(s.id)).map(s=>s.id));if(r[st.date]||na.length){await saveDay(c,st.date,na);r[st.date]={absent:na,n:0}}st.xrec[c]=r}st.dirty=false;st.loaded='saved';st.msg='✅ Saved '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
  catch(e){st.msg='⚠️ Not saved. Check the internet and press Save again.'}
  st.saving=false;draw(true)}
@@ -7685,11 +7693,25 @@ function draw(keepScroll){const v=$('view-attend');if(!v)return;if(!S.isTeacher(
  if(st.busy)h+='<div class="s3sub" style="padding:20px;text-align:center">Loading… ⏳</div>';
  else{h+='<div class="bg-white rounded-2xl border p-4" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><div><b style="color:var(--ok,#16a34a)">Present '+(sessList().length-nAbs)+'</b> · <b style="color:#e11d48">Absent '+nAbs+'</b> <span class="s3sub">of '+sessList().length+'</span></div><button class="s3btn ghost" onclick="s3Att.all()">Mark all present</button></div>'+
  '<div class="s3sub" style="margin-bottom:8px">Tap a name to mark absent. Tap again to undo.</div>'+
- L.concat(extraList()).map(s=>{const a=st.abs.has(s.id),ex=s.cls!==st.cls,n=ex?0:(cnt[s.id]||0);return '<button onclick="s3Att.tog(\''+s.id+'\')" style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:13px 12px;margin-bottom:6px;border-radius:12px;font-size:15px;cursor:pointer;color:var(--tx);border:2px solid '+(a?'#e11d48':'var(--bd)')+';background:'+(a?'var(--nobg,#fee2e2)':'var(--surf2,#f1f5f9)')+'"><span style="min-width:0"><b>'+esc(s.name)+'</b>'+(ex?' <span class="s3sub" style="font-size:12px">· Class '+esc(s.cls)+'</span>':'')+(n?'<span class="s3sub" style="display:block;font-size:11px">Absent '+n+(n===1?' time':' times')+' of '+days+' days</span>':'')+'</span><span style="font-weight:800;white-space:nowrap;color:'+(a?'#e11d48':'var(--ok,#16a34a)')+'">'+(a?'✗ Absent':'✓ Present')+'</span></button>'}).join('')+'</div>'+
+ L.concat(extraList()).map(s=>{const a=st.abs.has(s.id),ex=s.cls!==st.cls,n=ex?0:(cnt[s.id]||0);return '<button onclick="s3Att.tog(\''+s.id+'\')" style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:13px 12px;margin-bottom:6px;border-radius:12px;font-size:15px;cursor:pointer;color:var(--tx);border:2px solid '+(a?'#e11d48':'var(--bd)')+';background:'+(a?'var(--nobg,#fee2e2)':'var(--surf2,#f1f5f9)')+'"><span style="min-width:0"><b>'+esc(s.name)+'</b><span title="Class points" style="font-weight:800;font-size:11.5px;background:var(--surf,#fff);border:1px solid var(--bd);border-radius:999px;padding:2px 7px;margin-left:6px;white-space:nowrap">⭐ '+ptsOf(st.cls,s.name)+'</span>'+(ex?' <span class="s3sub" style="font-size:12px">· Class '+esc(s.cls)+'</span>':'')+(n?'<span class="s3sub" style="display:block;font-size:11px">Absent '+n+(n===1?' time':' times')+' of '+days+' days</span>':'')+'</span><span style="font-weight:800;white-space:nowrap;color:'+(a?'#e11d48':'var(--ok,#16a34a)')+'">'+(a?'✗ Absent':'✓ Present')+'</span></button>'}).join('')+'</div>'+
  '<div style="position:sticky;bottom:0;z-index:5;background:var(--bg,#f1f5f9);padding:8px 0 10px">'+(SS?'<div style="display:flex;gap:8px"><button class="s3btn ghost" style="flex:1;padding:14px;font-size:15px" onclick="s3Att.save()" '+(st.saving?'disabled':'')+'>'+(st.saving?'Saving…':'💾 Save')+'</button><button class="s3btn" style="flex:1.5;padding:14px;font-size:16px" onclick="s3Att.start()" '+(st.saving?'disabled':'')+'>▶ Start session</button></div>':'<button class="s3btn" style="width:100%;padding:14px;font-size:16px" onclick="s3Att.save()" '+(st.saving?'disabled':'')+'>'+(st.saving?'Saving…':'💾 Save attendance')+'</button>')+(st.msg?'<div style="text-align:center;margin-top:6px;font-size:13px">'+st.msg+'</div>':st.dirty?'<div class="s3sub" style="text-align:center;margin-top:6px">Unsaved changes</div>':'')+'</div>'+
- '<div class="bg-white rounded-2xl border p-4" style="margin-bottom:12px"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="s3btn ghost" onclick="s3Att.wa()">💬 WhatsApp absentees</button><button class="s3btn ghost" onclick="s3Att.csv()">⬇ Excel (this class)</button><button class="s3btn ghost" onclick="s3Att.csvAll()">⬇ Excel (all classes)</button></div>'+(st.rec[st.date]?'<div style="margin-top:8px"><button class="s3btn ghost" style="font-size:12px" onclick="s3Att.del()">Delete this day\'s record</button></div>':'')+'</div>'+
+ '<div class="bg-white rounded-2xl border p-4" style="margin-bottom:12px"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="s3btn ghost" onclick="s3Att.wa()">💬 WhatsApp absentees</button><button class="s3btn ghost" onclick="s3Att.csv()">⬇ Excel (this class)</button><button class="s3btn ghost" onclick="s3Att.csvAll()">⬇ Excel (all classes)</button><button class="s3btn ghost" onclick="s3Att.ptPanel()">🧹 Reset class points</button></div>'+(st.ptopen?ptPanel():'')+(st.rec[st.date]?'<div style="margin-top:8px"><button class="s3btn ghost" style="font-size:12px" onclick="s3Att.del()">Delete this day\'s record</button></div>':'')+'</div>'+
  '<div class="bg-white rounded-2xl border p-4"><div class="s3h" style="font-size:15px">History · Class '+esc(st.cls)+' ('+days+' days)</div>'+(days?'<div style="margin-top:8px">'+Object.keys(st.rec).sort().reverse().slice(0,60).map(d=>{const n=(st.rec[d].absent||[]).length;return '<button onclick="s3Att.open(\''+d+'\')" style="display:flex;justify-content:space-between;width:100%;padding:10px 4px;border:0;border-bottom:1px solid var(--bd);background:none;color:var(--tx);font-size:14px;text-align:left;cursor:pointer"><span'+(d===st.date?' style="font-weight:800"':'')+'>'+dnice(d)+'</span><span style="color:'+(n?'#e11d48':'var(--ok,#16a34a)')+'">'+(n?n+' absent':'all present')+'</span></button>'}).join('')+'</div>':'<div class="s3sub" style="margin-top:6px">No saved days yet.</div>')+'</div>'}
  v.innerHTML=h;if(keepScroll)window.scrollTo(0,y)}
+function ptPanel(){return '<div style="margin-top:10px;border:1px solid var(--bd);border-radius:12px;padding:10px;background:var(--surf2,#f8fafc)"><div style="font-size:13px;font-weight:800;margin-bottom:4px">⭐ Reset class points</div><div class="s3sub" style="font-size:12px;line-height:1.5;margin-bottom:8px">This clears class points only, on this device. Student XP, progress, attendance records and the question bank are not touched.</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="s3btn" onclick="s3Att.resetPts(\'cls\')">Class '+esc(st.cls)+' only</button><button class="s3btn ghost" onclick="s3Att.resetPts(\'all\')">All classes</button><button class="s3btn ghost" onclick="s3Att.ptPanel()">Cancel</button></div></div>'}
+function ptPanelToggle(){st.ptopen=!st.ptopen;draw(true)}
+async function resetPts(scope){
+ let pts={};try{pts=(S.ls.get('s3_picker_v1',{})||{}).pts||{}}catch(e){}
+ const keys=Object.keys(pts),list=scope==='all'?keys:keys.filter(k=>k.indexOf(st.cls+'|')===0);
+ if(!list.length){st.ptopen=false;st.msg='No class points to reset'+(scope==='all'?'':' for class '+st.cls);draw();return}
+ const msg=(scope==='all'
+  ?'Reset ALL class points to zero?\n\nClasses with points: '+[...new Set(list.map(k=>k.split('|')[0]))].sort().join(', ')+'\nStudents with points: '+list.length
+  :'Reset class points for Class '+st.cls+' to zero?\n\nStudents with points: '+list.length)
+  +'\n\nWhat is cleared: class points only, on this device.\nNot touched: student XP, student progress, attendance records, the question bank.\n\nContinue?';
+ if(!confirm(msg))return;
+ try{if(window.s3Picker&&s3Picker.resetPoints)s3Picker.resetPoints(scope==='all'?'all':'cls',st.cls);else{const o=S.ls.get('s3_picker_v1',{})||{},p=o.pts||{};if(scope==='all'){o.pts={};o.hist=[]}else{list.forEach(k=>{delete p[k]});o.hist=(o.hist||[]).filter(h=>h.c!==st.cls);o.pts=p}S.ls.set('s3_picker_v1',o)}}catch(e){}
+ st.ptopen=false;st.msg='⭐ Class points reset to zero'+(scope==='all'?' for all classes':' for class '+st.cls);draw();
+}
 function absToday(){const t=today();return new Set(st.date===t?[...st.abs]:((st.rec[t]||{}).absent||[]).concat([...xAbs(t)]))}
 function rndHtml(){const L=sessList(),ab=absToday(),pk=(RN.picked[st.cls]||[]).filter(id=>L.some(s=>s.id===id)),avail=L.filter(s=>!ab.has(s.id)),left=avail.filter(s=>!pk.includes(s.id)).length;const cur=rcur&&L.find(s=>s.id===rcur);
  return '<div class="bg-white rounded-2xl border p-4"><div class="s3sub" style="text-align:center">Class '+esc(st.cls)+' · '+left+' of '+avail.length+' not picked yet'+(ab.size?' · '+[...ab].filter(i=>L.some(s=>s.id===i)).length+' absent skipped':'')+'</div><div id="rnd-name" style="font-size:34px;font-weight:800;text-align:center;padding:26px 8px;margin:12px 0;border-radius:16px;background:var(--acs,#e0e7ff);color:var(--acink,#3730a3);min-height:100px;display:flex;align-items:center;justify-content:center;line-height:1.3">'+(cur?esc(tagName(cur)):'?')+'</div>'+(rmsg?'<div class="s3sub" style="text-align:center;margin-bottom:8px">'+rmsg+'</div>':'')+(cur?'<button class="s3btn ghost" style="width:100%;padding:14px;font-size:16px;margin-bottom:8px" onclick="s3G2.rndAsk(\''+esc(tagName(cur)).replace(/'/g,"\\'")+'\')">❓ Ask '+esc(tagName(cur))+' a question</button>':'')+'<button class="s3btn" style="width:100%;padding:16px;font-size:17px" onclick="s3Att.pickRnd()">🎲 Pick a student</button><div style="text-align:center;margin-top:10px"><button class="s3btn ghost" onclick="s3Att.resetRnd()">↺ Start over</button></div><div class="s3sub" style="text-align:center;margin-top:10px">Nobody is picked twice until everyone has had a turn. Students marked absent today in Attendance are skipped.</div></div>'}
@@ -7813,7 +7835,7 @@ function endSession(){
  const w=document.createElement('div');w.style.cssText='max-width:640px;margin:0 auto';w.innerHTML=reportHtml(r);o.appendChild(w);document.body.appendChild(o);
 }
 function closeReport(){const o=document.getElementById('s3-sessrep');if(o)o.remove();}
-window.s3Att={sess:function(){return {cls:st.cls,start:st.sessStart||0,hm:st.histMark||0}},resume:function(o){try{if(!o||!o.cls)return false;window.__s3gated=true;window.__s3stage='session';st.mode='go';st.msg='';st.cls=o.cls;st.sessStart=o.start||Date.now();st.histMark=o.hm||0;try{localStorage.setItem('s3_lastcls',o.cls)}catch(e){}pick(o.cls,st.date);return true}catch(e){return false}},start:startSession,go:goDo,end:endSession,closeReport:closeReport,buildReport:buildReport,exUnit:exSheet,exOpen,exListen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>{const s=sessList().find(x=>tagName(x)===tn);return s?s.id:null},extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec};
+window.s3Att={sess:function(){return {cls:st.cls,start:st.sessStart||0,hm:st.histMark||0}},resume:function(o){try{if(!o||!o.cls)return false;window.__s3gated=true;window.__s3stage='session';st.mode='go';st.msg='';st.cls=o.cls;st.sessStart=o.start||Date.now();st.histMark=o.hm||0;try{localStorage.setItem('s3_lastcls',o.cls)}catch(e){}pick(o.cls,st.date);return true}catch(e){return false}},start:startSession,go:goDo,end:endSession,closeReport:closeReport,buildReport:buildReport,exUnit:exSheet,exOpen,exListen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>{const s=sessList().find(x=>tagName(x)===tn);return s?s.id:null},extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,ptPanel:ptPanelToggle,resetPts:resetPts,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec};
 })();
 
 </script>
@@ -8623,8 +8645,8 @@ C.share=function(id,mode){const s=S().CLS().students.find(x=>x.id===id);if(!s||!
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb2);else fb2()};
 /* ---------- attendance (teacher) ---------- */
 const attId=(cls,date)=>String(cls).replace(/[\/\s]+/g,'_')+'_'+date;
-C.attLoad=async function(cls){const F=fb.F,q=await F.getDocs(F.query(F.collection(fb.db,'attendance'),F.where('cls','==',cls)));const o={};q.forEach(d=>{const x=d.data();if(x.date)o[x.date]={absent:x.absent||[],n:x.n||0}});return o};
-C.attSave=async function(cls,date,absent){const F=fb.F;await Promise.race([F.setDoc(F.doc(fb.db,'attendance',attId(cls,date)),{cls,date,absent,n:0,updated:Date.now()}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))])};
+C.attLoad=async function(cls){const F=fb.F,q=await F.getDocs(F.query(F.collection(fb.db,'attendance'),F.where('cls','==',cls)));const o={};q.forEach(d=>{const x=d.data();if(x.date)o[x.date]={absent:x.absent||[],n:x.n||0,guests:x.guests||[]}});return o};
+C.attSave=async function(cls,date,absent,guests){const F=fb.F;await Promise.race([F.setDoc(F.doc(fb.db,'attendance',attId(cls,date)),{cls,date,absent,n:0,guests:guests||[],updated:Date.now()}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))])};
 C.attDel=async function(cls,date){await fb.F.deleteDoc(fb.F.doc(fb.db,'attendance',attId(cls,date)))};
 C.attToday=async function(date){const F=fb.F,q=await F.getDocs(F.query(F.collection(fb.db,'attendance'),F.where('date','==',date)));const o={};q.forEach(d=>{const x=d.data();if(x.cls)o[x.cls]={absent:x.absent||[]}});return o};
 C.tp=function(id){const L=(C.mem&&C.mem['t'+id])||S().ls.get('s3_tp_'+id,null)||{};let t=0,w=0;const wk=Date.now()-7*864e5;for(const k in L){const e=L[k]||{};t+=e.n||0;if((e.t||0)>wk)w+=e.n||0}return{t,w}};
