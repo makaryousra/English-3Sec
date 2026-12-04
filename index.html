@@ -7132,9 +7132,12 @@ function spread(list,n){const by={};shuf(list).forEach(q=>(by[q.unit]=by[q.unit]
 let timers=[],rec=null;
 function clean(){timers.forEach(clearInterval);timers=[];G=null;if(rec){try{rec.abort()}catch(e){}rec=null}try{speechSynthesis.cancel()}catch(e){}}
 function say(t){try{speakText(t)}catch(e){}}
-function ov(title,body){let o=$('s3g-ov');if(!o){o=document.createElement('div');o.id='s3g-ov';o.style.cssText='position:fixed;inset:0;z-index:99990;background:var(--bg,#f1f5f9);overflow:auto;-webkit-overflow-scrolling:touch';document.body.appendChild(o)}
- o.innerHTML='<style>#s3g-ov *{box-sizing:border-box}#s3g-ov .rounded-2xl{background:var(--surf,#fff)}</style><div style="max-width:560px;margin:0 auto;padding:14px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:18px">'+title+'</b><button class="s3btn ghost" onclick="s3Game.close()">✕ Close</button></div>'+body+'</div>';o.scrollTop=0}
-function close(){clean();const o=$('s3g-ov');if(o)o.remove()}
+/* v104: the phone/browser back button closes the Speaking overlay instead of leaving the page. */
+let ovHist=0,ovSkipPop=false;
+window.addEventListener('popstate',function(){try{if(ovSkipPop){ovSkipPop=false;return}if(document.getElementById('s3g-ov'))close(true)}catch(e){}});
+function ov(title,body){let o=$('s3g-ov');if(!o){o=document.createElement('div');o.id='s3g-ov';o.style.cssText='position:fixed;inset:0;z-index:99990;background:var(--bg,#f1f5f9);overflow:auto;-webkit-overflow-scrolling:touch';document.body.appendChild(o);if(!ovHist){try{history.pushState({s3g:1},'');ovHist=1}catch(e){}}}
+ o.innerHTML='<style>#s3g-ov *{box-sizing:border-box}#s3g-ov .rounded-2xl{background:var(--surf,#fff)}</style><div style="max-width:560px;margin:0 auto;padding:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap"><b style="font-size:18px;flex:1 1 auto;min-width:0">'+title+'</b><div style="display:flex;gap:6px;align-items:center;flex:none"><button class="s3btn ghost" onclick="s3Game.close()" aria-label="Back" style="padding:7px 11px;font-size:13px;white-space:nowrap">← Back</button><button class="s3btn ghost" onclick="s3Game.close()" aria-label="Close" style="padding:7px 11px;font-size:13px;white-space:nowrap">✕ Close</button></div></div>'+body+'</div>';o.scrollTop=0}
+function close(skipPop){clean();const o=$('s3g-ov');if(o)o.remove();if(ovHist){ovHist=0;if(!skipPop){try{ovSkipPop=true;history.back()}catch(e){ovSkipPop=false}}}}
 const card=h=>'<div class="bg-white rounded-2xl border p-5" style="margin-bottom:12px">'+h+'</div>';
 const btn=(t,f,g)=>'<button class="s3btn'+(g?' ghost':'')+'" style="margin:3px" onclick="'+f+'">'+t+'</button>';
 const optB=(o,j,fn,st)=>'<button '+(st?'disabled ':'')+'onclick="'+fn+'('+j+')" style="'+(st||'border:1px solid var(--bd);background:var(--surf2)')+';display:block;width:100%;text-align:left;padding:12px;border-radius:12px;margin-bottom:8px;cursor:pointer;color:var(--tx);font-size:15px"><b>'+'ABCD'[j]+'.</b> '+esc(o)+'</button>';
