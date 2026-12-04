@@ -7793,7 +7793,7 @@ function resetRnd(){RN.picked[st.cls]=[];S.ls.set(RK,RN);rcur=null;rmsg='';draw(
 function setMode(m){if(m==='att'&&spinT)return;st.mode=m;rmsg='';draw()}
 /* ---- session flow: class -> attendance -> Start session -> continue / unit and lessons / explain a lesson ---- */
 function asked(c){try{const o=JSON.parse(localStorage.getItem('s3_picker_v1')||'{}');return ((o.uq||{})[c]||[]).length}catch(e){return 0}}
-function goHtml(){const c=st.cls;let cpn=0;try{cpn=(JSON.parse(localStorage.getItem('s3_classprog_v1')||'{}')||{})[c]||0}catch(e){}const n=0;let sl='';try{sl=window.s3Scope?s3Scope.labelFor(c):''}catch(e){}
+function goHtml(){const c=st.cls;let cpn=0;try{cpn=(function(v){if(!v||typeof v!=='object')return 0;var fp=(window.s3BankFp?window.s3BankFp():'');return v.fp===fp?(v.n|0):0})((JSON.parse(localStorage.getItem('s3_classprog_v1')||'{}')||{})[c])}catch(e){}const n=0;let sl='';try{sl=window.s3Scope?s3Scope.labelFor(c):''}catch(e){}
  const card=(ic,t,sub,act,pri)=>'<button type="button" class="s3btn'+(pri?'':' ghost')+'" style="display:block;width:100%;text-align:left;margin-bottom:10px;padding:16px" onclick="'+act+'"><b style="font-size:17px">'+ic+' '+t+'</b><span style="display:block;font-size:12.5px;opacity:.85;margin-top:3px">'+sub+'</span></button>';
  return '<div class="bg-white rounded-2xl border p-4"><div class="s3h" style="font-size:17px">▶ Session started · Class '+esc(c)+'</div><div class="s3sub" style="margin:4px 0 12px">What do you want to do now?</div>'+
   card('▶','Continue from the last point','Question Bank (Focus) · class point '+(cpn?('#'+cpn):'not set yet'),'s3Att.go(\'cont\')',1)+
@@ -7853,7 +7853,7 @@ function buildReport(){
  H.forEach(h=>{const key=h.tag||h.n;const r=rows[key]=rows[key]||{name:key,turns:0,ok:0,no:0,to:0,pts:0};r.turns++;if(h.kind==='ok'||h.kind==='part')r.ok++;else if(h.kind==='to')r.to++;else r.no++;r.pts+=h.p||0;});
  L.filter(s=>!ab.has(s.id)).forEach(s=>{const key=tagName(s);if(!rows[key])rows[key]={name:key,turns:0,ok:0,no:0,to:0,pts:0};});
  const list=Object.values(rows).sort((a,b)=>b.pts-a.pts||b.ok-a.ok||a.name.localeCompare(b.name));
- let cpn=0;try{cpn=(JSON.parse(localStorage.getItem('s3_classprog_v1')||'{}')||{})[st.cls]||0}catch(e){}
+ let cpn=0;try{cpn=(function(v){if(!v||typeof v!=='object')return 0;var fp=(window.s3BankFp?window.s3BankFp():'');return v.fp===fp?(v.n|0):0})((JSON.parse(localStorage.getItem('s3_classprog_v1')||'{}')||{})[st.cls])}catch(e){}
  return {date:st.date,cls:st.cls,dur:st.sessStart?Math.round((Date.now()-st.sessStart)/60000):0,
   present:L.filter(s=>!ab.has(s.id)).length,absent:L.filter(s=>ab.has(s.id)).map(tagName),guests:extraList().length,
   point:cpn,q:H.length,ok:H.filter(h=>h.kind==='ok'||h.kind==='part').length,no:H.filter(h=>h.kind==='no').length,to:H.filter(h=>h.kind==='to').length,rows:list};
@@ -11710,7 +11710,7 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
     try{
       if(!window.S3CLOUD||!S3CLOUD.on||!S3CLOUD.fbx) return done(false);
       var x=S3CLOUD.fbx();
-      x.F.setDoc(x.F.doc(x.db,'classprog',String(cls)),{n:n,t:Date.now()},{merge:true})
+      x.F.setDoc(x.F.doc(x.db,'classprog',String(cls)),{n:n+'|'+bankFp(),t:Date.now()},{merge:true})
         .then(function(){done(true)}).catch(function(){done(false)});
     }catch(e){ done(false); }
   }
@@ -11724,6 +11724,15 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
   }
   function cpRead(){ try{ return JSON.parse(localStorage.getItem(K_CP)||'{}')||{}; }catch(e){ return {}; } }
   function cpWrite(o){ try{ localStorage.setItem(K_CP,JSON.stringify(o)); }catch(e){} }
+  /* v120: the class point is a position in the question list, so it is only valid for the bank it was set on.
+     The fingerprint identifies that bank; a point whose fingerprint does not match is ignored (option B, owner decision Dec 4). */
+  function bankFp(){ try{ var L=(typeof state!=='undefined'&&state.displayOrder)||[]; var h=5381; for(var i=0;i<L.length;i++){ h=((h<<5)+h+(+L[i].id||0))|0; } return L.length+'-'+(h>>>0).toString(36); }catch(e){ return '0-0'; } }
+  try{ window.s3BankFp=bankFp; }catch(e){}
+  function cpEntry(cls){ var o=cpRead()[cls];
+    if(o==null) return {n:0,stale:false,old:0};
+    if(typeof o==='number') return {n:0,stale:o>0,old:o};
+    if(typeof o==='object'){ var n=o.n|0; if(o.fp===bankFp()) return {n:n,stale:false,old:n}; return {n:0,stale:n>0,old:n}; }
+    return {n:0,stale:false,old:0}; }
   function classesOf(){
     var out=[];
     try{ var c=window.S3&&S3.CLS?S3.CLS():null; if(c&&c.students) c.students.forEach(function(s){ if(s.cls&&out.indexOf(s.cls)<0) out.push(s.cls); }); }catch(e){}
@@ -11754,18 +11763,21 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
       }else{
         h+='<span class="qb3-pn">Add students with a class first</span>';
       }
-      h+='<span class="qb3-pn">reached</span><input id="qb3-cp-num" type="number" min="1" max="'+total+'" value="'+(cps[cur]||'')+'" inputmode="numeric" aria-label="Question number">';
+      var ce=cpEntry(cur);
+      h+='<span class="qb3-pn">reached</span><input id="qb3-cp-num" type="number" min="1" max="'+total+'" value="'+(ce.n||ce.old||'')+'" inputmode="numeric" aria-label="Question number">';
       h+='<button type="button" id="qb3-cp-save">Save</button>';
       h+='<span class="qb3-pn" id="qb3-cp-note"></span>';
+      if(ce.stale) h+='<span class="qb3-pn" style="color:#b45309;white-space:normal">\u26A0\uFE0F Set for an older question bank (before new questions were added). Check the number and tap Save.</span>';
     }else{
       var cls2=''; try{ var ss=S3.SESS&&S3.SESS(); cls2=(ss&&ss.cls)||''; }catch(e){}
-      var cp=cpRead()[cls2]||0;
+      var ce2=cpEntry(cls2), cp=ce2.n;
       if(!cp&&cls2&&!window.__qb3cpTried){ window.__qb3cpTried=1;
         cloudGet(cls2,function(d){
-          if(d&&d.n){ try{ var o=cpRead(); o[cls2]=d.n; cpWrite(o); }catch(e){} try{ bar(); }catch(e){} }
+          if(d&&d.n){ try{ var o=cpRead(); o[cls2]=(typeof d.n==='string'&&d.n.indexOf('|')>0)?(function(p){return {n:+p[0]||0,fp:p[1]||''}})(d.n.split('|')):d.n; cpWrite(o); }catch(e){} try{ bar(); }catch(e){} }
         });
       }
       if(cp) h+='<span class="qb3-pl">📍 '+cls2+' reached #'+cp+'</span>';
+      else if(ce2.stale) h+='<span class="qb3-pn" style="color:#b45309;white-space:normal">\u26A0\uFE0F Class point will be set again by your teacher (question bank updated).</span>';
       h+='<span class="qb3-pn">You answered <b>'+answered+'</b> of <b>'+total.toLocaleString('en-US')+'</b></span>';
       h+='<span class="qb3-pg"><i style="width:'+(total?Math.max(1,Math.round(answered/total*100)):0)+'%"></i></span>';
       var nx2=nextUnanswered(cp)||nx;
@@ -11778,7 +11790,7 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
       var c=$('qb3-cp-cls'), n=$('qb3-cp-num');
       var cc=c?c.value:(classesOf()[0]||''); var num=parseInt(n&&n.value,10);
       if(!cc||!num||num<1){ var nt=$('qb3-cp-note'); if(nt) nt.textContent='Pick a class and a number'; return; }
-      var o=cpRead(); o[cc]=num; cpWrite(o);
+      var o=cpRead(); o[cc]={n:num,fp:bankFp()}; cpWrite(o);
       var nt2=$('qb3-cp-note'); if(nt2) nt2.textContent='Saved on this device';
       cloudSet(cc,num,function(ok){
         var n2=$('qb3-cp-note');
@@ -11789,7 +11801,7 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
     var co=$('qb3-cont');
     if(co) co.addEventListener('click',function(){
       var cc2=''; try{ var ss2=S3.SESS&&S3.SESS(); cc2=(ss2&&ss2.cls)||''; }catch(e){}
-      var n=nextUnanswered(cpRead()[cc2]||0); if(!n) return;
+      var n=nextUnanswered((cpEntry(cc2).n)||0); if(!n) return;
       var el=document.getElementById('q-card-'+n.q.id);
       if(el){ var y=el.getBoundingClientRect().top+window.scrollY-92; window.scrollTo({top:y,behavior:'smooth'}); }
       if(typeof applyFilters==='function'){ /* keep list as is */ }
@@ -12064,7 +12076,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
   function getMode(){ try{ var m=localStorage.getItem(K); if(m==='list'||m==='focus') return m; }catch(e){} return isTeacher()?'list':'focus'; }
   function setMode(m){ try{ localStorage.setItem(K,m); }catch(e){} apply(); }
   function questions(){ try{ return (typeof getFilteredQuestions==='function')?getFilteredQuestions(true):(state.displayOrder||[]); }catch(e){ return (state&&state.allQuestions)||[]; } }
-  function cpOf(){ try{ var s=S3.SESS&&S3.SESS(); var cls=(s&&s.cls)||''; if(window.__s3stage==='session'&&S3.isTeacher&&S3.isTeacher()&&window.s3Att&&s3Att.curCls) cls=s3Att.curCls()||cls; var o=JSON.parse(localStorage.getItem('s3_classprog_v1')||'{}'); return o[cls]||0; }catch(e){ return 0; } }
+  function cpOf(){ try{ var s=S3.SESS&&S3.SESS(); var cls=(s&&s.cls)||''; if(window.__s3stage==='session'&&S3.isTeacher&&S3.isTeacher()&&window.s3Att&&s3Att.curCls) cls=s3Att.curCls()||cls; return cpEntry(cls).n; }catch(e){ return 0; } }
   function firstUnanswered(L,floor){
     var f=(floor&&floor>1)?floor-1:0;
     for(var i=f;i<L.length;i++){ if(!state||!state.userAnswers||state.userAnswers[L[i].id]===undefined) return i; }
@@ -13007,15 +13019,15 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     try{
       if(!window.S3CLOUD||!S3CLOUD.on||!S3CLOUD.fbx) return done(false);
       var x=S3CLOUD.fbx(); if(!x) return done(false);
-      x.F.setDoc(x.F.doc(x.db,'classprog',String(cls)),{n:n,t:Date.now()},{merge:true}).then(function(){done(true);}).catch(function(){done(false);});
+      x.F.setDoc(x.F.doc(x.db,'classprog',String(cls)),{n:n+'|'+(window.s3BankFp?window.s3BankFp():''),t:Date.now()},{merge:true}).then(function(){done(true);}).catch(function(){done(false);});
     }catch(e){ done(false); }
   }
   function autoPoint(id){
     if(!isT()) return;
     var cls=classNow(); if(!cls) return;
     var n=numOf(id); if(!n) return;
-    var o=jget(K_CP,{})||{}; if((o[cls]||0)>=n) return;
-    o[cls]=n; jset(K_CP,o);
+    var fp=(window.s3BankFp?window.s3BankFp():''); var o=jget(K_CP,{})||{}; var cur=o[cls],curN=(typeof cur==='number')?cur:((cur&&cur.n)|0),curOk=!!(cur&&typeof cur==='object'&&cur.fp===fp); if(curOk&&curN>=n) return;
+    o[cls]={n:n,fp:fp}; jset(K_CP,o);
     var inp=document.getElementById('qb3-cp-num'), sel=document.getElementById('qb3-cp-cls');
     if(inp&&(!sel||sel.value===cls)) inp.value=n;
     cloudSet(cls,n,function(ok){ toast(ok?('📍 Class '+cls+' point saved: #'+n):('📍 Class '+cls+' point saved on this device only: #'+n)); });
