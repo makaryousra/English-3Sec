@@ -6696,7 +6696,7 @@ window.s3Nb={
 };
 /* ---------- scalable bank: bank/index.json + lazy chunks ---------- */
 window.s3Bank={loaded:{},status:'inline',
- done(){try{document.dispatchEvent(new CustomEvent('s3-bank-loaded',{detail:{total:(typeof BASE_QUESTIONS!=='undefined'?BASE_QUESTIONS.length:0)}}))}catch(e){}},
+ done(){s3Bank.complete=true;try{document.dispatchEvent(new CustomEvent('s3-bank-loaded',{detail:{total:(typeof BASE_QUESTIONS!=='undefined'?BASE_QUESTIONS.length:0)}}))}catch(e){}},
  async fetchJSON(u){const r=await fetch(u,{cache:'no-cache'});if(!r.ok)throw new Error(u+' '+r.status);return r.json()},
  add(rows){const have=new Set(BASE_QUESTIONS.map(q=>q.id).concat(state.customQuestions.map(q=>q.id)));let n=0;rows.forEach(q=>{if(q&&q.id!=null&&!have.has(q.id)&&Array.isArray(q.options)&&q.options.length>1&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.options.length){have.add(q.id);BASE_QUESTIONS.push(q);window.s3Shuf&&s3Shuf.fresh(q);n++}});
   if(n){rebuildQuestionPool();updateStats&&updateStats();if(state.currentTab==='bank')applyFilters()}return n},
@@ -11728,10 +11728,15 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
      The fingerprint identifies that bank; a point whose fingerprint does not match is ignored (option B, owner decision Dec 4). */
   function bankFp(){ try{ var L=(typeof state!=='undefined'&&state.displayOrder)||[]; var h=5381; for(var i=0;i<L.length;i++){ h=((h<<5)+h+(+L[i].id||0))|0; } return L.length+'-'+(h>>>0).toString(36); }catch(e){ return '0-0'; } }
   try{ window.s3BankFp=bankFp; }catch(e){}
+  try{ window.s3CpEntry=cpEntry; }catch(e){}
+  var cpT0=Date.now();
   function cpEntry(cls){ var o=cpRead()[cls];
     if(o==null) return {n:0,stale:false,old:0};
     if(typeof o==='number') return {n:0,stale:o>0,old:o};
-    if(typeof o==='object'){ var n=o.n|0; if(o.fp===bankFp()) return {n:n,stale:false,old:n}; return {n:0,stale:n>0,old:n}; }
+    if(typeof o==='object'){ var n=o.n|0; var fp=bankFp(); if(o.fp===fp) return {n:n,stale:false,old:n};
+      var curN=parseInt(fp,10)||0, oldN=parseInt(o.fp,10)||0;
+      if(oldN&&curN&&curN<oldN&&!(window.s3Bank&&s3Bank.complete)&&Date.now()-cpT0<20000) return {n:0,stale:false,old:0,loading:true}; /* bank chunks still loading: no warning yet (bounded by s3Bank.complete + 20s cap, per ChatGPT/Gemini review) */
+      return {n:0,stale:n>0,old:n}; }
     return {n:0,stale:false,old:0}; }
   function classesOf(){
     var out=[];
@@ -11802,9 +11807,9 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
     if(co) co.addEventListener('click',function(){
       var cc2=''; try{ var ss2=S3.SESS&&S3.SESS(); cc2=(ss2&&ss2.cls)||''; }catch(e){}
       var n=nextUnanswered((cpEntry(cc2).n)||0); if(!n) return;
-      var el=document.getElementById('q-card-'+n.q.id);
+      var el=document.querySelector('#questions-container #q-card-'+n.q.id);
       if(el){ var y=el.getBoundingClientRect().top+window.scrollY-92; window.scrollTo({top:y,behavior:'smooth'}); }
-      if(typeof applyFilters==='function'){ /* keep list as is */ }
+      else { /* v121b: only fall back to Focus when no filter is hiding the card (Gemini review) */ var foff=true; try{ ['filter-unit','filter-lesson','filter-category','filter-level','filter-status'].forEach(function(fi){ var fe=document.getElementById(fi); if(fe&&fe.value&&fe.value!=='all') foff=false; }); var fs2=document.getElementById('filter-search'); if(fs2&&fs2.value.trim()) foff=false; }catch(e){} if(foff){ var fb=document.querySelector('.qb3-vt button[data-v="focus"]'); if(fb) fb.click(); /* focus seeds at the class point */ } }
     });
   }
 
@@ -11821,7 +11826,7 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
   function unitStats(){
     var m={};
     try{
-      (state.allQuestions||[]).forEach(function(q){ var u=String(q.unit); var o=m[u]||(m[u]={t:0,a:0}); o.t++; if(state.userAnswers[q.id]!==undefined) o.a++; });
+      (state.displayOrder||state.allQuestions||[]).forEach(function(q){ var u=String(q.unit); var o=m[u]||(m[u]={t:0,a:0}); o.t++; if(state.userAnswers[q.id]!==undefined) o.a++; });
     }catch(e){}
     return m;
   }
@@ -11859,7 +11864,7 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
     function count(){
       var cs=chosen(), ls=lesSel(), c=0;
       try{
-        (state.allQuestions||[]).forEach(function(q){
+        (state.displayOrder||state.allQuestions||[]).forEach(function(q){
           if(cs.length && cs.indexOf(String(q.unit))<0) return;
           if(ls.length && ls.indexOf(lesOf(q))<0) return;
           c++;
@@ -12076,7 +12081,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
   function getMode(){ try{ var m=localStorage.getItem(K); if(m==='list'||m==='focus') return m; }catch(e){} return isTeacher()?'list':'focus'; }
   function setMode(m){ try{ localStorage.setItem(K,m); }catch(e){} apply(); }
   function questions(){ try{ return (typeof getFilteredQuestions==='function')?getFilteredQuestions(true):(state.displayOrder||[]); }catch(e){ return (state&&state.allQuestions)||[]; } }
-  function cpOf(){ try{ var s=S3.SESS&&S3.SESS(); var cls=(s&&s.cls)||''; if(window.__s3stage==='session'&&S3.isTeacher&&S3.isTeacher()&&window.s3Att&&s3Att.curCls) cls=s3Att.curCls()||cls; return cpEntry(cls).n; }catch(e){ return 0; } }
+  function cpOf(){ try{ var s=S3.SESS&&S3.SESS(); var cls=(s&&s.cls)||''; if(window.__s3stage==='session'&&S3.isTeacher&&S3.isTeacher()&&window.s3Att&&s3Att.curCls) cls=s3Att.curCls()||cls; var ce=(window.s3CpEntry?window.s3CpEntry(cls):null); return (ce&&ce.n)||0; }catch(e){ return 0; } }
   function firstUnanswered(L,floor){
     var f=(floor&&floor>1)?floor-1:0;
     for(var i=f;i<L.length;i++){ if(!state||!state.userAnswers||state.userAnswers[L[i].id]===undefined) return i; }
@@ -12776,7 +12781,7 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   function pos(){
     var r={n:0,t:0,a:0,ok:0,unit:'',units:0};
     try{
-      var L=state.allQuestions||[], ua=state.userAnswers||{}, us={};
+      var L=state.displayOrder||state.allQuestions||[], ua=state.userAnswers||{}, us={};
       r.t=L.length;
       for(var i=0;i<L.length;i++){
         var q=L[i]; us[q.unit]=1;
@@ -12812,6 +12817,7 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     if(!el){ el=document.createElement('div'); el.id='qb3-start'; v.insertBefore(el,v.firstChild); }
     var p=pos();
     el.innerHTML=html(p); lastT=p.t;
+    armSync();
     $('qb3-st-units').onclick=function(){ var b=$('qb3-units-btn'); if(b) b.click(); };
     $('qb3-st-cont').onclick=function(){
       try{ if(typeof unitMsSet==='function') unitMsSet('all'); }catch(e){}
@@ -12826,12 +12832,12 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   function show(){ if(left) return; try{ if(localStorage.getItem('qb3_view_v1')==='focus') return; }catch(e){} if(!isDefault()){ left=true; return; } if(build()) document.body.classList.add('qb3-home'); }
   function hideHome(){ document.body.classList.remove('qb3-home'); }
   /* v56 count-sync: when the question bank finishes loading, refresh the start screen once so its totals match the final pool */
-  document.addEventListener('s3-bank-loaded',function(){
-    if(left) return;
-    if(!document.body.classList.contains('qb3-home')) return;
-    var p=pos(); if(p.t===lastT) return;
-    build();
-  });
+  var syncIv=0;
+  function armSync(){ if(syncIv) return; var n=0; syncIv=setInterval(function(){
+    if(left||!document.body.classList.contains('qb3-home')||++n>30){ clearInterval(syncIv); syncIv=0; return; }
+    var p=pos(); if(p.t!==lastT) build();
+  },500); }
+  document.addEventListener('s3-bank-loaded',function(){ armSync(); });
   /* student start/login: always land on this start screen (teacher unchanged) */
   function resetForHome(){
     left=false;
@@ -13012,7 +13018,7 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   function numOf(id){
     var a=document.getElementById('q-card-'+id), n=0;
     if(a){ var sp=a.querySelector('span'); var m=sp&&/#\s*(\d+)/.exec(sp.textContent||''); if(m) n=+m[1]; }
-    if(!n){ try{ var L=state.allQuestions||[]; for(var i=0;i<L.length;i++){ if(String(L[i].id)===String(id)){ n=i+1; break; } } }catch(e){} }
+    if(!n){ try{ var L=state.displayOrder||state.allQuestions||[]; for(var i=0;i<L.length;i++){ if(String(L[i].id)===String(id)){ n=i+1; break; } } }catch(e){} }
     return n;
   }
   function cloudSet(cls,n,done){
@@ -13704,7 +13710,7 @@ function collect(){
  }catch(e){}
  try{ d.goal=Math.max(0,parseInt((S3.CLS()||{}).goal,10)||200); }catch(e){ d.goal=200; }
  try{
-  var L=state.allQuestions||[],ua=state.userAnswers||{};
+  var L=state.displayOrder||state.allQuestions||[],ua=state.userAnswers||{};
   d.total=L.length;
   for(var i=0;i<L.length;i++){var q=L[i];
    if(ua[q.id]!==undefined){d.answered++;if(ua[q.id]===q.answer)d.ok++}
@@ -13983,6 +13989,16 @@ function patchDrawer(){
 document.addEventListener('s3-bank-loaded',function(){
  try{ if(typeof state!=='undefined'&&state.currentTab==='home')renderHome(); }catch(e){}
 });
+(function(){ var hn=0,hSame=0,hLast=-1,hIv=setInterval(function(){
+   try{
+     if(typeof state==='undefined')return;
+     var L=state.displayOrder?state.displayOrder.length:0;
+     if(L===hLast){ if(++hSame>=2){clearInterval(hIv);} return; }
+     hSame=0; hLast=L;
+     if(state.currentTab==='home')renderHome();
+   }catch(e){}
+   if(++hn>30)clearInterval(hIv);
+ },500); })();
 
 injectCss();
 view();
