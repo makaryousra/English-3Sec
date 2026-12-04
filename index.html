@@ -11772,7 +11772,6 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
       h+='<span class="qb3-pn">reached</span><input id="qb3-cp-num" type="number" min="1" max="'+total+'" value="'+(ce.n||ce.old||'')+'" inputmode="numeric" aria-label="Question number">';
       h+='<button type="button" id="qb3-cp-save">Save</button>';
       h+='<span class="qb3-pn" id="qb3-cp-note"></span>';
-      if(ce.stale) h+='<span class="qb3-pn" style="color:#b45309;white-space:normal">\u26A0\uFE0F Set for an older question bank (before new questions were added). Check the number and tap Save.</span>';
     }else{
       var cls2=''; try{ var ss=S3.SESS&&S3.SESS(); cls2=(ss&&ss.cls)||''; }catch(e){}
       var ce2=cpEntry(cls2), cp=ce2.n;
@@ -11782,7 +11781,6 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
         });
       }
       if(cp) h+='<span class="qb3-pl">📍 '+cls2+' reached #'+cp+'</span>';
-      else if(ce2.stale) h+='<span class="qb3-pn" style="color:#b45309;white-space:normal">\u26A0\uFE0F Class point will be set again by your teacher (question bank updated).</span>';
       h+='<span class="qb3-pn">You answered <b>'+answered+'</b> of <b>'+total.toLocaleString('en-US')+'</b></span>';
       h+='<span class="qb3-pg"><i style="width:'+(total?Math.max(1,Math.round(answered/total*100)):0)+'%"></i></span>';
       var nx2=nextUnanswered(cp)||nx;
