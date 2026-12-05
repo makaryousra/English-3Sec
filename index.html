@@ -217,7 +217,7 @@ function el(){if(!A){A=new Audio();try{A.preservesPitch=true}catch(e){}}return A
 function unlock(){document.removeEventListener('touchend',unlock,true);document.removeEventListener('click',unlock,true);try{var a=el();a.src=SIL;var p=a.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}
 document.addEventListener('touchend',unlock,true);document.addEventListener('click',unlock,true);
 function load(f,force){sweepCache();if(idx[f]&&!force)return Promise.resolve(idx[f]);if(pend[f]&&!force)return pend[f];
- var url='audio_index_'+f+'.json?v=128';
+ var url='audio_index_'+f+'.json?v=130';
  var LK='s3aix_'+f,last=0;try{last=+localStorage.getItem(LK)||0}catch(x){}var fresh=!force&&Date.now()-last<43200000;
  var mkn=function(){return fetch(url,{cache:force?'reload':'no-cache'}).then(function(r){if(!r.ok)throw 0;try{var c=r.clone();if(window.caches)caches.open('s3-aidx').then(function(ch){return ch.put(url,c)}).catch(function(){})}catch(e){}return r.json()}).then(function(j){idx[f]=j;try{localStorage.setItem(LK,String(Date.now()))}catch(x){}return j})};
  var p=(!force&&window.caches?caches.open('s3-aidx').then(function(ch){return ch.match(url)}).then(function(m){if(!m)return mkn();return m.json().then(function(j){if(!idx[f])idx[f]=j;if(!fresh)mkn().catch(function(){});return idx[f]})}).catch(function(){return mkn()}):mkn()).catch(function(){return idx[f]||null});
@@ -226,11 +226,11 @@ var CU={us:0,uk:0},cidx={},cpend={},cback={},vcache=0;
 /* v128: own-property key lookup, so a text hashing to constructor/toString can never match a prototype member. */
 function own(ix,k){return !!(ix&&ix.m&&Object.prototype.hasOwnProperty.call(ix.m,k))}
 /* v128: drop cache entries from older ?v= releases once per page load. */
-function sweepCache(){if(vcache||!window.caches)return;vcache=1;caches.open('s3-aidx').then(function(ch){return ch.keys().then(function(ks){ks.forEach(function(r){if(/\/audio_index_[^/]*\.json/.test(r.url)&&r.url.indexOf('?v=128')<0)ch.delete(r).catch(function(){})})})}).catch(function(){})}
+function sweepCache(){if(vcache||!window.caches)return;vcache=1;caches.open('s3-aidx').then(function(ch){return ch.keys().then(function(ks){ks.forEach(function(r){if(/\/audio_index_[^/]*\.json/.test(r.url)&&r.url.indexOf('?v=130')<0)ch.delete(r).catch(function(){})})})}).catch(function(){})}
 function useUnit(n){n=parseInt(n,10)||0;if(n>0){CU.us=n;CU.uk=n}}
 /* v127: per-unit index chunks, so the first sound of a question needs about 30 KB instead of the whole index. Missing key or failed fetch falls back to the full index. */
 function loadChunk(f,n){var kk=f+'_u'+n;if(cidx[kk])return Promise.resolve(cidx[kk]);if(cpend[kk])return cpend[kk];if(cback[kk]&&Date.now()<cback[kk])return Promise.resolve(null);sweepCache();
- var url='audio_index_'+f+'_u'+n+'.json?v=128';var LK='s3aixc_'+kk,last=0;try{last=+localStorage.getItem(LK)||0}catch(x){}var fresh=Date.now()-last<43200000;
+ var url='audio_index_'+f+'_u'+n+'.json?v=130';var LK='s3aixc_'+kk,last=0;try{last=+localStorage.getItem(LK)||0}catch(x){}var fresh=Date.now()-last<43200000;
  var mkn=function(){return fetch(url,{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;try{var c=r.clone();if(window.caches)caches.open('s3-aidx').then(function(ch){return ch.put(url,c)}).catch(function(){})}catch(e){}return r.json()}).then(function(j){cidx[kk]=j;try{localStorage.setItem(LK,String(Date.now()))}catch(x){}return j})};
  var pr=(window.caches?caches.open('s3-aidx').then(function(ch){return ch.match(url)}).then(function(m){if(!m)return mkn();return m.json().then(function(j){if(!cidx[kk])cidx[kk]=j;if(!fresh)mkn().catch(function(){});return cidx[kk]})}).catch(function(){return mkn()}):mkn()).catch(function(){return cidx[kk]||null});
  cpend[kk]=pr;pr.then(function(j){if(!j&&cpend[kk]===pr)delete cpend[kk];if(!j)cback[kk]=Date.now()+60000;else delete cback[kk]});return pr}
@@ -239,12 +239,15 @@ var bad={},rangeBad=0,blocks={},bkeys=[],BLOCK=160000;
 function mk(k,ab){var u=URL.createObjectURL(new Blob([ab],{type:'audio/mpeg'}));
  if(cache.size>400){var o=cache.keys().next().value;try{URL.revokeObjectURL(cache.get(o))}catch(x){}cache.delete(o)}cache.set(k,u);return u}
 var ORG=['','https://raw.githubusercontent.com/makaryousra/English-3Sec/main/','https://fastly.jsdelivr.net/gh/makaryousra/English-3Sec@main/'],okO=-1,badO={},pre={};
+/* v129: a bad audio origin is retried after 60 s instead of staying dead for the whole session. */
+function badOn(o){return !!badO[o]&&Date.now()-badO[o]<60000}
 try{var _o=parseInt(localStorage.getItem('s3ro'));if(_o>=0&&_o<ORG.length)okO=_o}catch(x){}
 function oneR(o,pk,s,n,ms){var ac=window.AbortController?new AbortController():null,t=ac?setTimeout(function(){try{ac.abort()}catch(x){}},ms):0;
- return fetch(ORG[o]+pk,{headers:{Range:'bytes='+s+'-'+(s+n-1)},signal:ac?ac.signal:undefined}).then(function(r){clearTimeout(t);
-  if(r.status===206)return r.arrayBuffer().then(function(b){return b.byteLength===n?b:(badO[o]=1,null)});
-  if(r.status===200){badO[o]=1;S3A.why2='range200';try{r.body&&r.body.cancel()}catch(x){}return null}
-  S3A.why2='status'+r.status;return null}).catch(function(){clearTimeout(t);S3A.why2='fetch-timeout';return undefined})}
+ return fetch(ORG[o]+pk,{headers:{Range:'bytes='+s+'-'+(s+n-1)},signal:ac?ac.signal:undefined}).then(function(r){
+  if(r.status===206)return r.arrayBuffer().then(function(b){clearTimeout(t);if(b.byteLength===n)return b;badO[o]=Date.now();if(okO===o)okO=-1;return null});
+  clearTimeout(t);
+  if(r.status===200){badO[o]=Date.now();if(okO===o)okO=-1;S3A.why2='range200';try{r.body&&r.body.cancel()}catch(x){}return null}
+  S3A.why2='status'+r.status;if(okO===o)okO=-1;return null}).catch(function(){clearTimeout(t);S3A.why2='fetch-timeout';if(okO===o)okO=-1;return undefined})}
 function streamTo(pk,s,n,quiet){var end=s+n,p=pre[pk];
  if(p&&p.len>=end){return Promise.resolve(new Blob(p.ch).slice(s,end).arrayBuffer())}
  if(quiet)return Promise.resolve(null);
@@ -256,9 +259,9 @@ function streamTo(pk,s,n,quiet){var end=s+n,p=pre[pk];
    try{window.s3Pill('\u23f3 Loading audio\u2026 first time only ('+Math.min(99,Math.round(100*Math.min(len,end)/end))+'%)')}catch(e){}
    if(len>=end){try{rd.cancel()}catch(e){}return}return pump()})})()}).then(function(){clearInterval(iv);try{window.s3Pill()}catch(e){}if(len<end){delete pre[pk];return null}return new Blob(ch).slice(s,end).arrayBuffer()}).catch(function(){clearInterval(iv);try{window.s3Pill()}catch(e){}delete pre[pk];S3A.why2='fetch-timeout';return null})}
 function rng(pk,s,n,quiet){
- var order=[];if(okO>=0&&!badO[okO])order.push(okO);for(var i=0;i<ORG.length;i++)if(!badO[i]&&order.indexOf(i)<0)order.push(i);
- var ms=quiet?40000:8000;/* v89: try the next audio origin after 8s instead of 25s */
- return (function nxt(k){if(k>=order.length){if(quiet)return Promise.resolve(null);if(s+n>1500000){S3A.why2='bigpack';return Promise.resolve(null)}return streamTo(pk,s,n,quiet)}
+ var order=[];if(okO>=0&&!badOn(okO))order.push(okO);for(var i=0;i<ORG.length;i++)if(!badOn(i)&&order.indexOf(i)<0)order.push(i);
+ var ms=quiet?8000:3000;/* v129: 3 s per origin, so a dead origin cannot cost 8 s three times */
+ return (function nxt(k){if(k>=order.length){if(quiet)return Promise.resolve(null);if(s+n>262144){S3A.why2='bigpack';return Promise.resolve(null)}return streamTo(pk,s,n,quiet)}
   var o=order[k];return oneR(o,pk,s,n,ms).then(function(b){if(b){if(okO!==o){okO=o;try{localStorage.setItem('s3ro',String(o))}catch(x){}}return b}
    if(b===undefined&&k===0&&order.length>1&&!quiet&&o===okO&&S3A.why2==='fetch-timeout'){return nxt(k+1)}return nxt(k+1)})})(0)}
 var CC='s3-clips',cbusy=0,warmed={},wTot=0;
@@ -268,7 +271,7 @@ function pput(k,ab){try{if(window.caches)caches.open(CC).then(function(c){return
 function sorted(ix,pi){ix._sp=ix._sp||{};if(!ix._sp[pi]){var a=[];for(var h in ix.m){var e=ix.m[h];if(e[0]===pi)a.push(e)}a.sort(function(x,y){return x[1]-y[1]});ix._sp[pi]=a}return ix._sp[pi]}
 function putBlock(f,ix,pi,s,ab){var a=sorted(ix,pi),n=ab.byteLength;for(var i=0;i<a.length;i++){var e=a[i];if(e[1]>=s&&e[1]+e[2]<=s+n)pput(f+e.join(','),ab.slice(e[1]-s,e[1]-s+e[2]))}}
 function goodNet(){try{var c=navigator.connection;if(!c||c.saveData)return false;if(c.type!=='wifi'&&c.type!=='ethernet')return false}catch(x){return false}return true}
-function warm(f,ix,pk,pi,from){if(cbusy||wTot>=12e6||document.hidden||!goodNet()||ORG&&okO<0&&badO[0])return;
+function warm(f,ix,pk,pi,from){if(cbusy||wTot>=12e6||document.hidden||!goodNet()||ORG&&okO<0&&badOn(0))return;
  var go=function(lvl){if(lvl!==null&&lvl<0.3)return;cbusy=1;var s=from,left=Math.min(6e6,12e6-wTot);
   (function step(){if(left<=0||document.hidden){cbusy=0;return}
    var a=sorted(ix,pi),nx=null;for(var i=0;i<a.length;i++){if(a[i][1]>=s){nx=a[i];break}}if(!nx){cbusy=0;return}
@@ -5726,7 +5729,7 @@ function speak(raw,cb,pitch,langOv,_try,_nolw){
   S3A.play(fam,text,Math.max(.5,Math.min(1.5,state.voiceRate||1)),()=>id===spkId,cb).then(ok=>{clearTimeout(lt0);clearTimeout(lt1);if(id!==spkId){return}
    if(ok){s3Pill();let lt=-1,n=0;const w=setInterval(()=>{if(id!==spkId){clearInterval(w);return}const q=S3A.probe();if(!q||q.e){clearInterval(w);return}if(q.p||q.t===lt){if(++n>=3){clearInterval(w);S3A.stop();s3Pill('⚠ Audio stopped',retry)}}else{n=0;lt=q.t}},2000);return}
    if(S3A.why==='net'&&S3A.why2==='bigpack'){s3Pill();run();return}
-   if(S3A.why==='net'){if(!_try){s3Pill();setTimeout(()=>{if(id===spkId)speak(raw,cb,pitch,langOv,1)},800);return}s3Pill('⚠ Audio did not load ('+(S3A.why2||'?')+')',retry,()=>run());return}
+   if(S3A.why==='net'){if(!_try){s3Pill();setTimeout(()=>{if(id===spkId)speak(raw,cb,pitch,langOv,1)},800);return}s3Pill('⚠ Audio did not load ('+(S3A.why2||'?')+') - phone voice');setTimeout(()=>{if(id===spkId)run()},600);return}
    s3Pill();if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(run,80)}else run()});return}
  if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(run,80)}else run()}
 window.speakText=speak;
