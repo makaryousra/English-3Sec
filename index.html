@@ -7899,6 +7899,13 @@ function endSession(){
  if(window.__s3stage!=='session')return;
  if(!confirm('End the session for Class '+st.cls+'?\nAttendance, scores and the class point are saved. The session report opens next.'))return;
  const r=buildReport();
+ try{ /* v123: auto-save the class point on end session = the teacher's furthest question this session (kept live by autoPoint). Forward-only; skipped while the bank is still loading. No new Firestore fields: same classprog/<cls> doc, same n|fp format. */
+  var cpO=JSON.parse(localStorage.getItem('s3_classprog_v1')||'{}')||{}; var cpE=cpO[st.cls];
+  var cpN=(cpE&&typeof cpE==='object')?(cpE.n|0):0; var cpFp=(window.s3BankFp?window.s3BankFp():'');
+  if(cpN>0&&cpE.fp===cpFp&&window.s3Bank&&s3Bank.complete&&window.S3CLOUD&&S3CLOUD.on&&S3CLOUD.fbx){
+   var cpx=S3CLOUD.fbx(); if(cpx) cpx.F.setDoc(cpx.F.doc(cpx.db,'classprog',String(st.cls)),{n:cpN+'|'+cpFp,t:Date.now()},{merge:true}).catch(function(){});
+  }
+ }catch(e){}
  try{const all=S.ls.get('s3_sesslog_v1',[]);all.unshift(r);if(all.length>20)all.length=20;S.ls.set('s3_sesslog_v1',all)}catch(e){}
  window.__s3stage='setup';st.mode='att';st.msg='';draw();
  const o=document.createElement('div');o.id='s3-sessrep';o.style.cssText='position:fixed;inset:0;z-index:100040;background:var(--bg,#f1f5f9);color:var(--tx,#0f172a);overflow:auto;padding:14px;box-sizing:border-box';
@@ -11755,24 +11762,13 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
     var v=$('view-bank'); if(!v) return;
     var b=$('qb3-prog');
     if(!b){ b=document.createElement('div'); b.id='qb3-prog'; v.insertBefore(b,v.firstElementChild); }
+    b.style.display='';
     var total=(state&&state.displayOrder)?state.displayOrder.length:0;
     var answered=state&&state.userAnswers?Object.keys(state.userAnswers).length:0;
     var isT=false; try{ isT=!!(window.S3&&S3.isTeacher&&S3.isTeacher()); }catch(e){}
     var nx=nextUnanswered();
     var h='';
-    if(isT){
-      var cps=cpRead(), cls=classesOf(), cur=cls[0]||''; try{ if(window.__s3stage==='session'&&window.s3Att&&cls.indexOf(s3Att.curCls())>-1) cur=s3Att.curCls(); }catch(e){}
-      h+='<span class="qb3-pl">📍 Class point</span>';
-      if(cls.length){
-        h+='<select id="qb3-cp-cls" aria-label="Class">'+cls.map(function(c){return '<option value="'+c+'"'+(c===cur?' selected':'')+'>'+c+'</option>';}).join('')+'</select>';
-      }else{
-        h+='<span class="qb3-pn">Add students with a class first</span>';
-      }
-      var ce=cpEntry(cur);
-      h+='<span class="qb3-pn">reached</span><input id="qb3-cp-num" type="number" min="1" max="'+total+'" value="'+(ce.n||ce.old||'')+'" inputmode="numeric" aria-label="Question number">';
-      h+='<button type="button" id="qb3-cp-save">Save</button>';
-      h+='<span class="qb3-pn" id="qb3-cp-note"></span>';
-    }else{
+    if(isT){ b.style.display='none'; return; /* v123: manual class-point bar removed (owner decision Dec 4); the point auto-saves on end session */ }else{
       var cls2=''; try{ var ss=S3.SESS&&S3.SESS(); cls2=(ss&&ss.cls)||''; }catch(e){}
       var ce2=cpEntry(cls2), cp=ce2.n;
       if(!cp&&cls2&&!window.__qb3cpTried){ window.__qb3cpTried=1;
