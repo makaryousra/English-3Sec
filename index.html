@@ -14862,7 +14862,7 @@ var ICON={
 /* The 5 slots are presentation only: every one calls switchTab with a real tab id. */
 var SLOTS={
  student:[['home','Home'],['bank','Practice'],['srs','Mastery'],['reference','Guide'],['__more','More']],
- teacher:[['dash','Dashboard'],['students','Students'],['attend','Attendance'],['track','Track'],['__more','More']]
+ teacher:[['dash','Dashboard'],['students','Students'],['attend','Classroom'],['track','Track'],['__more','More']]
 };
 var GROUP={bank:['bank','quiz','exam','read','write','listen','notebook','play']};
 
@@ -14933,6 +14933,156 @@ function watch(){
 (function boot(){
  if(!(window.__S3NAV&&document.querySelector('header')))return setTimeout(boot,150);
  wrap();sync();watch();
+})();
+})();
+</script>
+<script id="s3-batch2">
+/* ===== BATCH 2 (v132): teacher screens on the batch-1 tokens =====
+   Additive. No view-* id, print class, storage key, question or delete behaviour is changed.
+   Everything here decorates the markup the existing render functions already produce. */
+(function(){
+'use strict';
+function $(i){return document.getElementById(i)}
+function q(s,r){try{return (r||document).querySelector(s)}catch(e){return null}}
+function qa(s,r){try{return [].slice.call((r||document).querySelectorAll(s))}catch(e){return []}}
+
+var CSS=[
+/* ---- shared: thin-data and empty states ---- */
+'#view-dash .s3thin,#view-track .s3thin,#view-report .s3thin{border:1px dashed var(--bd);border-radius:var(--r-md);padding:10px 12px;color:var(--mu);font-size:12px;font-weight:600;background:var(--surf2)}',
+/* ---- dashboard: advanced block ---- */
+'details.s3adv{margin:6px 0 2px;border:1px solid var(--bd);border-radius:var(--r-lg);background:var(--surf2);padding:0 12px}',
+'details.s3adv>summary{cursor:pointer;list-style:none;min-height:var(--tap);display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}',
+'details.s3adv>summary::-webkit-details-marker{display:none}',
+'details.s3adv>summary:after{content:"▾";margin-left:auto;font-size:12px}',
+'details.s3adv[open]>summary:after{content:"▴"}',
+'details.s3adv .s3adv-body{padding:4px 0 12px}',
+/* ---- students: mobile cards + pin ---- */
+'#view-students td.s3pin{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;cursor:pointer}',
+'#view-students td.s3pin:after{content:"⧉";font-size:10px;opacity:.45;margin-left:6px}',
+'@media (max-width:759px){',
+'#view-students table.s3tbl{display:block}',
+'#view-students table.s3tbl tr{display:block;border:1px solid var(--bd);border-radius:var(--r-lg);background:var(--surf);padding:10px 12px;margin-bottom:10px;box-shadow:var(--sh-1)}',
+'#view-students table.s3tbl tr:first-child{display:none}',
+'#view-students table.s3tbl td{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;padding:3px 0;font-size:13px}',
+'#view-students table.s3tbl td:before{content:attr(data-label);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);font-weight:800}',
+'#view-students table.s3tbl td.s3act{justify-content:flex-start;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);flex-wrap:wrap}',
+'#view-students table.s3tbl td.s3act:before{content:none}',
+'}',
+/* ---- classroom: session chips + sticky actions ---- */
+'#view-attend button[onclick*="s3Att.tog"]{min-height:56px!important;border-radius:var(--r-md)!important}',
+'@media (max-width:759px){#view-attend button[onclick*="s3Att.tog"]{min-height:56px!important}}',
+/* ---- tracker + report: level chips ---- */
+'.s3lv{display:inline-flex;align-items:center;border-radius:var(--r-pill);padding:4px 10px;font-size:11px;font-weight:800}',
+'.s3lv.ok{background:var(--okbg);color:var(--okink)}.s3lv.wn{background:var(--wnbg);color:var(--wnink)}.s3lv.no{background:var(--nobg);color:var(--noink)}',
+'.s3lv.na{background:transparent;border:1px dashed var(--bd);color:var(--mu)}',
+/* ---- reports: segmented control ---- */
+'.s3seg{display:flex;gap:4px;background:var(--surf2);border:1px solid var(--bd);border-radius:var(--r-pill);padding:4px;margin:0 0 12px}',
+'.s3seg button{flex:1;min-height:40px;border:0;background:transparent;border-radius:var(--r-pill);font:800 12px/1 var(--f-en);color:var(--mu);cursor:pointer;transition:background-color var(--t-mid),color var(--t-mid)}',
+'.s3seg button.on{background:var(--surf);color:var(--ac);box-shadow:var(--sh-1)}',
+'#view-add input:not([type=checkbox]):not([type=radio]),#view-add select,#view-add button{min-height:var(--tap)}',
+'#view-add textarea{min-height:88px}',
+'.s3seg button{min-height:var(--tap)}',
+'@keyframes s3stag{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}',
+'.s3stag>div:nth-child(-n+4),.s3stag>button:nth-child(-n+4){animation:s3stag var(--t-mid) var(--ease) both}',
+'.s3stag>div:nth-child(1),.s3stag>button:nth-child(1){animation-delay:0ms}',
+'.s3stag>div:nth-child(2),.s3stag>button:nth-child(2){animation-delay:40ms}',
+'.s3stag>div:nth-child(3),.s3stag>button:nth-child(3){animation-delay:80ms}',
+'.s3stag>div:nth-child(4),.s3stag>button:nth-child(4){animation-delay:120ms}',
+'@media (prefers-reduced-motion:reduce){.s3stag>div,.s3stag>button{animation:none!important}}',
+'@media print{.s3seg,details.s3adv{display:none!important}}'
+].join('\n');
+
+function injectCss(){
+ if($('s3-batch2-css'))return;
+ var st=document.createElement('style');st.id='s3-batch2-css';st.textContent=CSS;
+ document.head.appendChild(st);
+}
+
+/* ---------- dashboard: SYNC BOARD lives under Advanced, closed ---------- */
+function dashAdvanced(){
+ var host=$('cc-home');if(!host)return;
+ var sync=$('cc-sync');if(!sync)return;
+ if(sync.closest('details.s3adv'))return;
+ var head=sync.previousElementSibling;
+ var det=document.createElement('details');det.className='s3adv';
+ var sum=document.createElement('summary');sum.textContent='Advanced';
+ var body=document.createElement('div');body.className='s3adv-body';
+ var start=(head&&head.classList&&head.classList.contains('cc-h'))?head:sync;
+ det.appendChild(sum);det.appendChild(body);
+ host.insertBefore(det,start);
+ if(head&&head!==start)body.appendChild(head);
+ body.appendChild(sync);
+}
+
+/* ---------- students: labels for the mobile cards, copy the PIN ---------- */
+function studentsDecorate(){
+ var v=$('view-students');if(!v)return;
+ var tbl=q('table.s3tbl',v);if(!tbl)return;
+ var heads=qa('th',tbl).map(function(th){return (th.textContent||'').trim()});
+ qa('tr',tbl).forEach(function(tr,i){
+  if(i===0)return;
+  qa('td',tr).forEach(function(td,j){
+   if(!td.getAttribute('data-label')&&heads[j])td.setAttribute('data-label',heads[j]);
+   if(heads[j]&&/^pin$/i.test(heads[j])){
+    td.classList.add('s3pin');
+    if(!td.dataset.copy){td.dataset.copy='1';td.title='Tap to copy';
+     td.onclick=function(){var t=(td.textContent||'').trim();
+      try{navigator.clipboard.writeText(t)}catch(e){}
+      try{S3.toast('PIN copied')}catch(e){}};}
+   }
+   if(!heads[j]||j===qa('th',tbl).length-1)td.classList.add('s3act');
+  });
+ });
+}
+
+/* ---------- reports: Class | Student segmented control ---------- */
+var repMode='student';
+function reportsDecorate(){
+ var v=$('view-report');if(!v)return;
+ if(q('.s3seg',v)){paintSeg();return}
+ var seg=document.createElement('div');seg.className='s3seg';
+ seg.innerHTML='<button type="button" data-m="class">Class</button><button type="button" data-m="student">Student</button>';
+ qa('button',seg).forEach(function(b){
+  b.onclick=function(){var m=b.getAttribute('data-m');if(m===repMode)return;repMode=m;
+   if(m==='class'){try{window.s3Overview&&s3Overview()}catch(e){}}
+   else{try{window.switchTab("report")}catch(e){}}
+   paintSeg();};
+ });
+ v.insertBefore(seg,v.firstChild);
+ paintSeg();
+}
+function paintSeg(){
+ var v=$('view-report');if(!v)return;
+ qa('.s3seg button',v).forEach(function(b){b.classList.toggle('on',b.getAttribute('data-m')===repMode)});
+}
+
+/* ---------- run a decorator after every render of a teacher view ---------- */
+var HOOKS={dash:dashAdvanced,students:studentsDecorate,report:reportsDecorate};
+function decorate(id){
+ var f=HOOKS[id];if(!f)return;
+ try{f()}catch(e){}
+}
+function watch(){
+ var main=q('main');if(!main)return setTimeout(watch,300);
+ if(main.__s3b2)return;main.__s3b2=1;
+ new MutationObserver(function(muts){
+  for(var i=0;i<muts.length;i++){
+   var t=muts[i].target;
+   var sec=t&&t.closest?t.closest('section[id^=view-]'):null;
+   if(sec&&HOOKS[sec.id.slice(5)]){decorate(sec.id.slice(5));continue}
+   if(t&&t.id&&t.id.indexOf('view-')===0&&HOOKS[t.id.slice(5)])decorate(t.id.slice(5));
+  }
+ }).observe(main,{childList:true,subtree:true});
+}
+injectCss();
+(function boot(){
+ if(!document.querySelector('main'))return setTimeout(boot,200);
+ watch();
+ ['dash','students','report'].forEach(function(id){if($('view-'+id))decorate(id)});
+ /* one-shot stagger on the first four blocks of a teacher screen; class is removed when done */
+ var _sw=window.switchTab;
+ if(_sw&&!_sw.__s3stag){var w=function(t){var r=_sw.apply(this,arguments);try{stagger(t)}catch(e){}return r};w.__s3stag=1;window.switchTab=w}
+ function stagger(t){var v=$('view-'+t);if(!v)return;if(!/^(dash|students|attend|track|report|add)$/.test(t))return;v.classList.remove('s3stag');void v.offsetWidth;v.classList.add('s3stag');setTimeout(function(){v.classList.remove('s3stag')},600)}
 })();
 })();
 </script>
