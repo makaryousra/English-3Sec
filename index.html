@@ -14989,7 +14989,7 @@ var CSS=[
 '.s3stag>div:nth-child(3),.s3stag>button:nth-child(3){animation-delay:80ms}',
 '.s3stag>div:nth-child(4),.s3stag>button:nth-child(4){animation-delay:120ms}',
 '@media (prefers-reduced-motion:reduce){.s3stag>div,.s3stag>button{animation:none!important}}',
-'@media print{.s3seg,details.s3adv{display:none!important}}'
+'@media print{.s3seg,details.s3adv:not(.s3snap){display:none!important}}'
 ].join('\n');
 
 function injectCss(){
@@ -15010,7 +15010,7 @@ function dashAdvanced(){
  var start=(head&&head.classList&&head.classList.contains('cc-h'))?head:sync;
  det.appendChild(sum);det.appendChild(body);
  host.insertBefore(det,start);
- if(head&&head!==start)body.appendChild(head);
+ if(head)body.appendChild(head);
  body.appendChild(sync);
 }
 
@@ -15036,10 +15036,11 @@ function studentsDecorate(){
 }
 
 /* ---------- reports: Class | Student segmented control ---------- */
-var repMode='student';
+var repMode='class';
 function reportsDecorate(){
  var v=$('view-report');if(!v)return;
- if(q('.s3seg',v)){paintSeg();return}
+ var ex=q('.s3seg',v);
+ if(ex){if(v.firstElementChild!==ex)v.insertBefore(ex,v.firstElementChild);paintSeg();return}
  var seg=document.createElement('div');seg.className='s3seg';
  seg.innerHTML='<button type="button" data-m="class">Class</button><button type="button" data-m="student">Student</button>';
  qa('button',seg).forEach(function(b){
@@ -15054,10 +15055,13 @@ function reportsDecorate(){
 function paintSeg(){
  var v=$('view-report');if(!v)return;
  qa('.s3seg button',v).forEach(function(b){b.classList.toggle('on',b.getAttribute('data-m')===repMode)});
+ /* the weak-topics box is class-level: it belongs to Class, not to one student's card */
+ var wk=$('s3e-wk');
+ if(wk)wk.style.display=(repMode==='class')?'':'none';
 }
 
 /* ---------- run a decorator after every render of a teacher view ---------- */
-var HOOKS={dash:dashAdvanced,students:studentsDecorate,report:reportsDecorate};
+var HOOKS={dash:dashAdvanced,students:studentsDecorate,report:reportsDecorate};window.__s3Hooks=HOOKS;window.__s3Decorate=decorate;
 function decorate(id){
  var f=HOOKS[id];if(!f)return;
  try{f()}catch(e){}
@@ -15084,6 +15088,169 @@ injectCss();
  if(_sw&&!_sw.__s3stag){var w=function(t){var r=_sw.apply(this,arguments);try{stagger(t)}catch(e){}return r};w.__s3stag=1;window.switchTab=w}
  function stagger(t){var v=$('view-'+t);if(!v)return;if(!/^(dash|students|attend|track|report|add)$/.test(t))return;v.classList.remove('s3stag');void v.offsetWidth;v.classList.add('s3stag');setTimeout(function(){v.classList.remove('s3stag')},600)}
 })();
+})();
+</script>
+<script id="s3-batch3">
+/* ===== S3 BATCH 3: Tracker sub-tabs, Student Profile, Add Questions ===== */
+(function(){
+var S=window.S3;if(!S)return;
+var $=function(id){return document.getElementById(id)};
+var qa=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+var q=function(s,r){return (r||document).querySelector(s)};
+
+var CSS=[
+/* ---- tracker: the three sub-tabs become one segmented control ---- */
+'#view-track .s3seg{display:flex;gap:3px;width:100%;margin-top:10px;padding:3px;border:1px solid var(--bd);border-radius:999px;background:var(--surf2)}',
+'#view-track .s3seg button{flex:1 1 0;min-width:0;min-height:44px;padding:0 6px;border:0;border-radius:999px;background:transparent;color:var(--mu);font:800 13px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+'#view-track>div,#view-track>div>div{min-width:0}',
+'#view-track [style*="overflow-x"]{min-width:0;max-width:100%}',
+'#view-track .s3seg button:not(.ghost){background:var(--surf);color:var(--ac);box-shadow:var(--sh-1)}',
+'#view-track .s3seg button.ghost:hover{color:var(--tx)}',
+/* ---- tracker: student profile ---- */
+'#trk-sheet{padding:16px!important}',
+'#trk-sheet>.s3h{font-size:21px;letter-spacing:-.01em;line-height:1.2}',
+'#trk-sheet .kpi{display:flex;flex-direction:column;justify-content:center;min-height:64px;padding:10px 8px;border:1px solid var(--bd);border-radius:var(--r-md);background:var(--surf2);text-align:center}',
+'#trk-sheet .kpi b{font:800 18px/1.1 inherit;color:var(--tx)}',
+'#trk-sheet .kpi span{margin-top:3px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)}',
+'#trk-sheet .s3lbl{margin-top:16px}',
+'#trk-ctl{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}',
+'#trk-ctl .s3btn{width:100%;margin:0}',
+'@media(max-width:420px){#trk-ctl .s3btn{font-size:13px;padding:0 8px}}',
+/* ---- add questions: numbered groups, bigger fields ---- */
+'#view-add .s3grp{display:flex;align-items:center;gap:8px;margin:20px 0 10px;font:800 11px/1 inherit;font-family:inherit;letter-spacing:.07em;text-transform:uppercase;color:var(--ac)}',
+'#view-add .s3grp:first-child{margin-top:2px}',
+'#view-add .s3grp b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--ac);color:#fff;font:800 11px/1 inherit;letter-spacing:0}',
+'#view-add .s3grp:after{content:"";flex:1 1 auto;height:1px;background:var(--bd)}',
+'@media print{#view-add .s3grp,#view-track .s3seg{display:none!important}}',
+'#view-add select,#view-add input:not([type=checkbox]):not([type=radio]),#view-add textarea{font-size:16px}',
+'@media(min-width:360px){#view-add #cq-unit,#view-add #cq-lesson{grid-column:auto}#view-add .cq-3up{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}#view-add .cq-3up>div:last-child{grid-column:1/-1}}'
+].join('\n');
+
+function injectCss(){
+ if($('s3-batch3-css'))return;
+ var st=document.createElement('style');st.id='s3-batch3-css';st.textContent=CSS;
+ document.head.appendChild(st);
+}
+
+/* ---------- tracker: Students | Classes | Activity as a segmented control ---------- */
+function trackDecorate(){
+ var v=$('view-track');if(!v)return;
+ var h2=q('h2',v);
+ if(h2&&h2.parentNode){
+  var box=h2.nextElementSibling;
+  if(box&&box.tagName==='DIV'&&!box.classList.contains('s3seg')&&qa('button',box).length===3){
+   box.classList.add('s3seg','s3seg3');
+  }
+ }
+ var sheet=$('trk-sheet');
+ if(sheet&&!sheet.classList.contains('s3prof'))sheet.classList.add('s3prof');
+}
+
+/* ---------- add questions: numbered groups + a 2-up unit/lesson row ---------- */
+function addDecorate(){
+ var f=$('custom-question-form');if(!f)return;
+ var three=q('.grid.grid-cols-1.sm\\:grid-cols-3',f)||qa('.grid',f).filter(function(g){return qa(':scope>div',g).length===3&&q('#cq-unit',g)})[0];
+ if(three&&!three.classList.contains('cq-3up'))three.classList.add('cq-3up');
+ var marks=[
+  ['Where it goes',three],
+  ['The question',$('cq-question')],
+  ['The answer',$('cq-answer')],
+  ['Idiom and explanation',$('cq-is-idiom')]
+ ];
+ marks.forEach(function(m,i){
+  var node=m[1];if(!node)return;
+  var top=node;while(top&&top.parentNode!==f)top=top.parentNode;
+  if(!top||top.parentNode!==f)return;
+  if(top.previousElementSibling&&top.previousElementSibling.classList&&top.previousElementSibling.classList.contains('s3grp'))return;
+  var g=document.createElement('div');g.className='s3grp';
+  g.innerHTML='<b>'+(i+1)+'</b>'+m[0];
+  f.insertBefore(g,top);
+ });
+}
+
+injectCss();
+(function boot(n){
+ var H=window.__s3Hooks;
+ if(!H){if((n||0)<40)setTimeout(function(){boot((n||0)+1)},150);return}
+ H.track=trackDecorate;H.add=addDecorate;
+ ['track','add'].forEach(function(id){if($('view-'+id)){try{window.__s3Decorate(id)}catch(e){}}});
+})(0);
+})();
+</script>
+<script id="s3-batch4">
+/* ===== S3 BATCH 4: CLASS SNAPSHOT collapsed by default (master's choice 2) ===== */
+(function(){
+var S=window.S3;if(!S)return;
+var $=function(id){return document.getElementById(id)};
+var qa=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+var q=function(s,r){return (r||document).querySelector(s)};
+var KEY='s3_snap_open';
+
+var CSS=[
+'details.s3snap{margin:10px 0 4px;padding:0 14px;border:1px solid var(--bd);border-radius:var(--r-lg);background:var(--surf)}',
+'details.s3snap>summary{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:60px;padding:8px 0;cursor:pointer;list-style:none}',
+'details.s3snap>summary::-webkit-details-marker{display:none}',
+'details.s3snap .s3snap-t{font:800 12.5px/1.1 inherit;font-family:inherit;letter-spacing:.06em;text-transform:uppercase;color:var(--tx)}',
+'details.s3snap .s3snap-h{font-size:12px;font-weight:600;color:var(--mu);line-height:1.35;text-transform:none;letter-spacing:0}',
+'details.s3snap>summary:after{content:"▾";position:absolute;right:14px;font-size:13px;color:var(--mu)}',
+'details.s3snap>summary{position:relative;padding-right:26px}',
+'details.s3snap[open]>summary:after{content:"▴"}',
+'details.s3snap[open]>summary{border-bottom:1px solid var(--bd);margin-bottom:10px}',
+'details.s3snap .s3adv-body{padding:0 0 12px}',
+'@media print{details.s3snap{display:block!important;border:0;padding:0}details.s3snap>summary{display:none!important}details.s3snap>.s3adv-body{display:block!important}}'
+].join('\n');
+
+function injectCss(){
+ if($('s3-batch4-css'))return;
+ var st=document.createElement('style');st.id='s3-batch4-css';st.textContent=CSS;
+ document.head.appendChild(st);
+}
+
+function dashSnapshot(){
+ var host=$('view-dash');if(!host)return;
+ var cc=$('cc-home');if(!cc)return;
+ var det=$('s3-snap');
+ /* the header the app prints above the class cards; the summary carries the same words */
+ var hdr=null;qa('#cc-home>.cc-h').forEach(function(h){if(!hdr&&/^CLASS SNAPSHOT/i.test((h.textContent||'').trim()))hdr=h});
+ /* the class cards container: a sibling of the command center, not inside any details */
+ var conts=qa('#view-dash>div').filter(function(d){
+  if(d===cc||d.id==='tdash-hero'||d.closest('details'))return false;
+  return !!q('.dcard',d);
+ });
+ if(!det){
+  if(!conts.length)return;
+  det=document.createElement('details');det.className='s3adv s3snap';det.id='s3-snap';
+  var sum=document.createElement('summary');
+  sum.innerHTML='<span class="s3snap-t">Class snapshot</span><span class="s3snap-h">Numbers, attendance and who has not practised · tap to open</span>';
+  var body=document.createElement('div');body.className='s3adv-body';
+  det.appendChild(sum);det.appendChild(body);
+  host.insertBefore(det,cc.nextElementSibling);
+  try{if(localStorage.getItem(KEY)==='1')det.open=true}catch(e){}
+  det.addEventListener('toggle',function(){try{localStorage.setItem(KEY,det.open?'1':'0')}catch(e){}});
+ }
+ var body=q('.s3adv-body',det);
+ if(body)conts.forEach(function(c){if(c.parentNode!==body)body.appendChild(c)});
+ if(hdr&&hdr.style.display!=='none')hdr.style.display='none';
+}
+
+/* printing: the section prints open, then goes back to whatever the teacher had */
+var wasOpen=null;
+window.addEventListener('beforeprint',function(){
+ var det=$('s3-snap');if(!det)return;
+ wasOpen=det.open;det.open=true;
+});
+window.addEventListener('afterprint',function(){
+ var det=$('s3-snap');if(!det||wasOpen===null)return;
+ det.open=wasOpen;wasOpen=null;
+});
+
+injectCss();
+(function boot(n){
+ var H=window.__s3Hooks;
+ if(!H){if((n||0)<40)setTimeout(function(){boot((n||0)+1)},150);return}
+ if(H.dash&&!H.dash.__s3snap){var prev=H.dash;var w=function(){prev();try{dashSnapshot()}catch(e){}};w.__s3snap=1;H.dash=w}
+ try{dashSnapshot()}catch(e){}
+})(0);
 })();
 </script>
 </body>
