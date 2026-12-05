@@ -12133,7 +12133,7 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
 .qb3-fnav .qb3-fnext{background:var(--ac);border-color:var(--ac);color:#fff}
 .qb3-fnav .qb3-fnext:hover:not(:disabled){background:var(--ac2);color:#fff}
 .qb3-vt{display:inline-flex;gap:3px;padding:4px;border-radius:999px;background:var(--surf2);border:1px solid var(--bd)}
-.qb3-vt button{appearance:none;border:0;background:transparent;color:var(--mu);font:600 12.5px/1 'Inter',system-ui,sans-serif;padding:8px 14px;border-radius:999px;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.qb3-vt button{appearance:none;border:0;background:transparent;color:var(--mu);font:600 12.5px/1 'Inter',system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:999px;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
 .qb3-vt button.on{background:var(--surf);color:var(--acink);box-shadow:0 1px 2px rgba(15,23,42,.12)}
 html[data-theme=dark] .qb3-vt button.on{color:#fff}
 @media (max-width:639px){.qb3-fnav button{flex:1;padding:12px 8px;font-size:13px}}
@@ -12974,6 +12974,8 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   }
   function show(){ if(left) return; try{ if(localStorage.getItem('qb3_view_v1')==='focus') return; }catch(e){} if(!isDefault()){ left=true; return; } if(build()) document.body.classList.add('qb3-home'); }
   function hideHome(){ document.body.classList.remove('qb3-home'); }
+  /* v136: the Start segment must be able to build the screen even when show() refused to (a stored Focus view) */
+  window.s3Home={build:build,show:show,has:function(){var e=$('qb3-start');return !!(e&&e.innerHTML)} };
   /* v56 count-sync: when the question bank finishes loading, refresh the start screen once so its totals match the final pool */
   var syncIv=0,lastRdy=null;
   function armSync(){ if(syncIv) return; var n=0; syncIv=setInterval(function(){
@@ -15420,6 +15422,8 @@ document.addEventListener('click',function(e){
  var b=e.target&&e.target.closest?e.target.closest('.qb3-vt button[data-v="start"]'):null;
  if(!b)return;
  e.preventDefault();e.stopPropagation();
+ /* v136 fix: a student whose last view was Focus has no start screen built yet, so build it before showing it */
+ try{ if(window.s3Home&&!window.s3Home.has()){ window.s3Home.build(); } }catch(err){}
  document.body.classList.add('qb3-home');
  try{ window.scrollTo(0,0); }catch(err){}
  paint();
