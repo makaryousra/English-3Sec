@@ -5831,14 +5831,18 @@ function refreshChip(){try{document.body.classList.toggle('s3-teacher',!!(SESS&&
  const c=$('s3-chip');if(!c)return;if(!SESS){c.innerHTML='';return}
  let xp='';if(isStudent()){const p=getProg(SESS.id);const _tx=(p.xp||0)+((window.S3CLOUD&&S3CLOUD.tp)?S3CLOUD.tp(SESS.id).t:0),rk=rankOf(_tx);xp='<button class="s3pill s3rk" style="cursor:pointer" onclick="s3Ach()">'+(p.avatar||'🙂')+' '+rk.ic+' '+rk.n+' · '+_tx+'</button><span class="s3pill">🔥 '+(state.streak||0)+'</span>'}
  setTimeout(()=>ach.check(),50);if(window.s3Game)xp+='<button class="s3pill" style="cursor:pointer" onclick="s3Game.open()">🎮</button><button class="s3pill" style="cursor:pointer" onclick="s3Game.place()">🧭 Level</button>';c.innerHTML=xp+'<span class="s3pill">'+(isTeacher()?'👩‍🏫 Teacher':'🎓 '+esc(SESS.name))+'</span><button class="s3pill" onclick="s3Logout()" style="cursor:pointer">Log out</button>'}
-const TABS=['bank','quiz','read','write','exam','play','listen','notebook','srs','reference','worksheet','add','board','report','students','attend','track','dash'];
-const LABEL={bank:'📝 Question Bank',quiz:'🎓 Exam practice',read:'📖 Reading',write:'✍️ Writing',exam:'✍️ Rewrite & Translation',play:'🎮 Play',listen:'🎧 Listening',notebook:'📓 Notebook',srs:'🎯 My weak points',reference:'📚 Study Guide',worksheet:'🖨️ Print exam paper',add:'➕ Add Questions',board:'🏆 Leaderboard',report:'📊 Reports',students:'👥 Students',attend:'🏫 Classroom mode',track:'📈 Tracker',dash:'📊 Dashboard'};
-function allowed(t){if(!SESS)return false;if(t==='add'||t==='students'||t==='attend'||t==='track'||t==='dash')return isTeacher();return true}
+/* v131 (batch 1): the single source of tabs. Home is student-only; every nav surface
+   (top strip, drawer, mobile bar) renders from this one list. */
+const TABS=['home','bank','quiz','read','write','exam','play','listen','notebook','srs','reference','worksheet','add','board','report','students','attend','track','dash'];
+const LABEL={home:'🏠 Home',bank:'📝 Question Bank',quiz:'🎓 Exam practice',read:'📖 Reading',write:'✍️ Writing',exam:'✍️ Rewrite & Translation',play:'🎮 Play',listen:'🎧 Listening',notebook:'📓 Notebook',srs:'🎯 My weak points',reference:'📚 Study Guide',worksheet:'🖨️ Print exam paper',add:'➕ Add Questions',board:'🏆 Leaderboard',report:'📊 Reports',students:'👥 Students',attend:'🏫 Classroom mode',track:'📈 Tracker',dash:'📊 Dashboard'};
+function allowed(t){if(!SESS)return false;if(t==='home')return isStudent();if(t==='add'||t==='students'||t==='attend'||t==='track'||t==='dash')return isTeacher();return true}
 window.switchTab=function(tab){if(!allowed(tab))tab='bank';state.currentTab=tab;
  TABS.forEach(t=>{const b=$('tab-'+t);if(b){b.className='tabbtn'+(t===tab?' active':'');b.style.display=allowed(t)?'':'none'}const v=$('view-'+t);if(v)v.classList.toggle('hidden',t!==tab)});
  $('filter-section').classList.toggle('hidden',tab!=='bank');
  if(tab==='quiz'&&window.s3Exam)s3Exam.render();if(tab==='read')s3RW.renderRead();if(tab==='write')s3RW.renderWrite();if(tab==='exam')renderExamDrills();if(tab==='srs')renderSRSDashboard();if(tab==='worksheet')WS.render();if(tab==='add')renderCustomQuestionsList();if(window.s3Engage)s3Engage.render(tab);
  if(tab==='play'&&window.s3Play)s3Play.render();if(tab==='listen'&&window.s3Listen)s3Listen.render();if(tab==='bank'&&window.s3Picker)s3Picker.mount();if(tab==='notebook'&&window.s3Nb)s3Nb.render();if(tab==='reference'){renderReferenceSheets();renderFlashcard()}if(tab==='board')renderBoard();if(tab==='report')renderReport();if(tab==='students')renderStudents();if(tab==='attend'&&window.s3Att)s3Att.render();if(tab==='track'&&window.s3Track)s3Track.render();if(tab==='dash'&&window.s3Dash)s3Dash.render();window.scrollTo({top:0})};
+/* v131: one registry, read by every nav surface. Nothing else keeps its own tab list. */
+window.__S3NAV={list:TABS,label:LABEL,allowed:function(t){try{return allowed(t)}catch(e){return false}},role:function(){try{return isTeacher()?'teacher':(isStudent()?'student':'')}catch(e){return ''}}};
 
 /* ---------- GATE (login) ---------- */
 let gateMode='student';
@@ -5866,7 +5870,7 @@ window.s3Login=function(){
  else{const s=CLS.students.find(x=>x.id===$('g-sn').value);if(!s||hash($('g-sp').value)!==s.pin)return err('Wrong PIN. Ask your teacher if you forgot it.');SESS={role:'student',id:s.id,name:s.name};const p=getProg(s.id);p.last=Date.now();ls.set(progKey(s.id),p)}
  ls.set(K_SESS,SESS);start()};
 window.s3Logout=function(){if(window.S3CLOUD&&S3CLOUD.on)S3CLOUD.beforeLogout();SESS=null;ls.set(K_SESS,null);resetState();if(window.s3Wall)s3Wall.clear();gate()};
-function start(){gate();loadBlob();refreshAll();switchTab('bank');fillVoiceSel();greet();if(window.s3Wall)s3Wall.apply()}
+function start(){gate();loadBlob();refreshAll();switchTab(SESS&&SESS.role==='teacher'?'dash':'bank');fillVoiceSel();greet();if(window.s3Wall)s3Wall.apply()}
 function greet(){try{let n='';if(SESS.role==='teacher')n=(localStorage.getItem('s3_tname')||'').trim();else n=String(SESS.name||'').trim().split(/\s+/)[0];n=n||(SESS.role==='teacher'?'Teacher':'');const t='Welcome back'+(n?', '+n:'')+'!';let g=document.getElementById('s3-greet');if(!g){g=document.createElement('div');g.id='s3-greet';g.setAttribute('role','status');g.style.cssText='position:fixed;left:50%;top:14px;transform:translate(-50%,-12px);max-width:86vw;padding:10px 20px;border-radius:999px;background:#4f46e5;color:#fff;font:700 16px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:99999;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';document.body.appendChild(g)}g.textContent='\uD83D\uDC4B '+t;requestAnimationFrame(()=>{g.style.opacity='1';g.style.transform='translate(-50%,0)'});clearTimeout(window.__s3g);window.__s3g=setTimeout(()=>{g.style.opacity='0';g.style.transform='translate(-50%,-12px)'},2600)}catch(e){}}
 
 /* ---------- TEACHER: STUDENTS ---------- */
@@ -5997,7 +6001,7 @@ function boot(){
  const vr=$('voice-rate');if(vr){const sp=document.createElement('select');sp.id='s3-voice';sp.className='bg-transparent text-indigo-100 font-semibold focus:outline-none cursor-pointer';sp.style.maxWidth='170px';sp.onchange=e=>s3Voice(e.target.value);vr.parentElement.appendChild(sp);const st=document.createElement('span');st.id='s3-vstat';st.style.cssText='flex-basis:100%;font-size:11px;opacity:.9';vr.parentElement.appendChild(st)}
  if(window.__restoreAudUI)window.__restoreAudUI();fillVoiceSel();
  document.title='E-Squad | Mr. Makaryous · Secondary 3';
- if(window.S3CLOUD&&S3CLOUD.on){if(SESS&&SESS.preview){try{if(window.s3Preview&&s3Preview.resume)s3Preview.resume()}catch(e){}}else SESS=null;gate();S3CLOUD.init()}else if(SESS&&((SESS.role==='teacher'&&CLS.teacher)||(SESS.role==='student'&&CLS.students.some(s=>s.id===SESS.id)))){gate();loadBlob();refreshAll();switchTab(state.currentTab||'bank')}else{SESS=null;gate();TABS.forEach(t=>{const b=$('tab-'+t);if(b)b.className='tabbtn'})}
+ if(window.S3CLOUD&&S3CLOUD.on){if(SESS&&SESS.preview){try{if(window.s3Preview&&s3Preview.resume)s3Preview.resume()}catch(e){}}else SESS=null;gate();S3CLOUD.init()}else if(SESS&&((SESS.role==='teacher'&&CLS.teacher)||(SESS.role==='student'&&CLS.students.some(s=>s.id===SESS.id)))){gate();loadBlob();refreshAll();switchTab((SESS&&SESS.role==='teacher')?'dash':(state.currentTab||'bank'))}else{SESS=null;gate();TABS.forEach(t=>{const b=$('tab-'+t);if(b)b.className='tabbtn'})}
 }
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',()=>setTimeout(boot,0));else setTimeout(boot,0);
 })();
@@ -13834,27 +13838,27 @@ function renderHome(){
  /* B0. Core Skills (cards to the existing Speaking / Listening / Reading / Writing sections) */
  var skIc=function(e){return '<span style="font-size:24px;line-height:1">'+e+'</span>'};
  var skills='<div class="s3h-sec"><h2>Core Skills</h2></div><div class="s3h-actgrid">'
-  +actBtn('s3h-sk-spk','#DB2777','#F472B6',skIc('🎤'),'Speaking','Listen, repeat and talk')
-  +actBtn('s3h-sk-lis','#0891B2','#22D3EE',skIc('🎧'),'Listening','Texts, audio and games')
-  +actBtn('s3h-sk-rea','#2563EB','#60A5FA',skIc('📖'),'Reading','Passages and questions')
-  +actBtn('s3h-sk-wri','#7C3AED','#C084FC',skIc('✍️'),'Writing','Tasks, model answers, coach')
+  +actBtn('s3h-sk-spk','var(--ac)','var(--ac2)',skIc('🎤'),'Speaking','Listen, repeat and talk')
+  +actBtn('s3h-sk-lis','var(--cy)','var(--ac)',skIc('🎧'),'Listening','Texts, audio and games')
+  +actBtn('s3h-sk-rea','var(--ac)','var(--cy)',skIc('📖'),'Reading','Passages and questions')
+  +actBtn('s3h-sk-wri','var(--acd)','var(--ac)',skIc('✍️'),'Writing','Tasks, model answers, coach')
   +'</div>';
 
  /* B. Choose Your Activity */
  var acts='<div class="s3h-sec"><h2>Choose Your Activity</h2></div><div class="s3h-actgrid">'
-  +actBtn('s3h-q-bank','#2563EB','#22D3EE',IC.bank,'Question Bank','Browse and answer all '+fmt(d.total||2665)+' questions')
-  +actBtn('s3h-q-quiz','#7C3AED','#C084FC',IC.exam,'Exam Practice','Test yourself like the real exam')
-  +actBtn('s3h-q-play','#059669','#34D399',IC.play,'Play &amp; Learn','Games, daily cards and challenges')
-  +actBtn('s3h-q-srs','#D97706','#FBBF24',IC.review,'Daily Review','Repeat your weak points until they stick')
+  +actBtn('s3h-q-bank','var(--ac)','var(--ac2)',IC.bank,'Question Bank','Browse and answer all '+fmt(d.total||2665)+' questions')
+  +actBtn('s3h-q-quiz','var(--acd)','var(--ac)',IC.exam,'Exam Practice','Test yourself like the real exam')
+  +actBtn('s3h-q-play','var(--ok)','var(--cy)',IC.play,'Play &amp; Learn','Games, daily cards and challenges')
+  +actBtn('s3h-q-srs','var(--wn)','var(--ac)',IC.review,'Daily Review','Repeat your weak points until they stick')
   +'</div>';
 
  /* C. Learning Progress */
  var prog='<div class="s3h-sec"><h2>Learning Progress</h2></div>'
   +'<div class="s3h-statgrid">'
-  +statCard('#2563EB','#22D3EE',IC.target,d.acc+'%','Accuracy')
-  +statCard('#059669','#34D399',IC.check,fmt(d.answered),'Completed')
-  +statCard('#7C3AED','#C084FC',IC.bolt,fmt(d.mastered),'Mastered')
-  +statCard('#D97706','#FBBF24',IC.book,fmt(d.bookmarks),'Saved')
+  +statCard('var(--ac)','var(--cy)',IC.target,d.acc+'%','Accuracy')
+  +statCard('var(--ok)','var(--cy)',IC.check,fmt(d.answered),'Completed')
+  +statCard('var(--acd)','var(--ac)',IC.bolt,fmt(d.mastered),'Mastered')
+  +statCard('var(--wn)','var(--ac)',IC.book,fmt(d.bookmarks),'Saved')
   +'</div>'
   +'<div class="s3h-card" style="margin-top:10px;padding:12px 16px"><div class="s3h-row">'
   +'<div style="flex:1;min-width:150px"><div class="s3h-bar"><i style="width:'+pct+'%"></i></div></div>'
@@ -13902,14 +13906,15 @@ function renderHome(){
  }else{
   cards='<div class="s3h-card"><h3>Today\'s Cards</h3><div class="s3h-muted">Cards are not available right now.</div></div>';
  }
- var contSec='<div class="s3h-split">'+cont+cards+'</div>';
 
  v.innerHTML='<div class="s3h-wrap">'
   +'<div class="s3h-welcome">'+hero+'</div>'
-  +'<div class="s3h-acts">'+skills+acts+'</div>'
-  +'<div class="s3h-prog">'+prog+'</div>'
+  +'<div class="s3h-cont">'+cont+'</div>'
+  +'<div class="s3h-skills">'+skills+'</div>'
+  +'<div class="s3h-acts">'+acts+'</div>'
   +'<div class="s3h-chal">'+chal+'</div>'
-  +'<div class="s3h-cont">'+contSec+'</div>'
+  +'<div class="s3h-prog">'+prog+'</div>'
+  +'<div class="s3h-cards">'+cards+'</div>'
   +'</div>';
 
  var bc=$('s3h-cont'); if(bc)bc.onclick=goContinue;
@@ -13969,7 +13974,7 @@ function leaveHome(){
    var _sw=window.switchTab;
    if(_sw.__s3home)return;
    var w=function(tab){
-    if(tab==='home'){ if(!stu())return _sw.call(this,'bank'); enterHome(); return; }
+    if(tab==='home'){ if(!stu())return _sw.call(this,'dash'); enterHome(); return; }
     leaveHome();
     return _sw.apply(this,arguments);
    };
@@ -14746,5 +14751,190 @@ body.qb3-home #view-bank>#s3-bk-strip{display:flex!important}body.qb3-home #s3-b
 <script id="s3-v83-js">(function(){function hook(){var d=document.getElementById('s3-drawer');if(!d){return setTimeout(hook,300)}
  new MutationObserver(function(){if(!d.classList.contains('open'))return;setTimeout(function(){try{var ct=(typeof state!=='undefined'&&state.currentTab)||'';if(ct)d.querySelectorAll('button.it').forEach(function(b){var o=b.getAttribute('onclick')||'';if(o.indexOf("s3Shell.go('"+ct+"')")>-1)b.classList.add('on')});var a=d.querySelector('button.it.on,button.ccit.on');if(a)a.scrollIntoView({block:'center'})}catch(e){}},30)}).observe(d,{attributes:true,attributeFilter:['class']})}
  hook()})();</script>
+<script id="s3-batch1">
+/* ===== BATCH 1 (v131): design tokens v2 + one nav source + Home reskin =====
+   Additive only. No view-* id, print class or storage key is touched.
+   Tokens never rename an existing variable, so the 11 theme presets keep working.
+   Nav: the top strip, the drawer and the new mobile bar all read window.__S3NAV
+   (defined in the core script) and every button goes through switchTab, so the
+   allowed(tab) gate can never be bypassed. */
+(function(){
+'use strict';
+function $(i){return document.getElementById(i)}
+function sess(){try{return !!(window.S3&&S3.SESS&&S3.SESS())}catch(e){return false}}
+function role(){try{return (window.__S3NAV&&__S3NAV.role)?__S3NAV.role():''}catch(e){return ''}}
+
+var CSS=[
+/* ---------- 1. brand core ---------- */
+':root{--brand-navy:#0B1F52;--brand-electric:#1D4ED8;--brand-cyan:#06B6D4;--brand-white:#FFFFFF}',
+/* ---------- 2. default theme, brand-tuned (same variable names, later block wins) ---------- */
+'html{--bg:#F4F6FB;--surf:#FFFFFF;--surf2:#F1F4F9;--bd:#E3E8F0;--tx:#0F172A;--mu:#64748B;',
+'--ac:#1D4ED8;--ac2:#0B1F52;--acmid:#3B82F6;--acs:#EAF1FF;--acb:#C3D7FB;--acink:#12308F;--acd:#0B1F52;--acfg:#FFFFFF;--glow:rgba(29,78,216,.18);',
+'--cy:#06B6D4;--cybg:#E6FBFF;--cyink:#0E7490;',
+'--ok:#059669;--okbg:#D1FAE5;--okink:#064E3B;--no:#E11D48;--nobg:#FFE4E6;--noink:#881337;--wn:#D97706;--wnbg:#FEF3C7;--wnink:#78350F}',
+/* ---------- 3. dark theme aligned to the same brand ---------- */
+'html[data-theme=dark]{--ac:#22D3EE;--ac2:#3B82F6;--acmid:#06B6D4;--acs:#0F2440;--acb:#1E4A73;--acink:#A5E8F7;--acd:#081226;--glow:rgba(34,211,238,.20)}',
+/* ---------- 4. shape, elevation, type, spacing, motion, touch ---------- */
+':root{--r-sm:10px;--r-md:12px;--r-lg:16px;--r-xl:20px;--r-2xl:24px;--r-pill:999px;',
+'--sh-1:0 1px 2px rgba(15,23,42,.06);--sh-2:0 1px 2px rgba(15,23,42,.06),0 14px 34px -18px rgba(15,23,42,.22);--sh-3:0 24px 60px -30px rgba(11,31,82,.45);--sh-ac:0 8px 18px -8px var(--ac);',
+'--f-en:Inter,system-ui,sans-serif;--f-ar:Cairo,sans-serif;--fs-11:11px;--fs-12:12px;--fs-13:13px;--fs-14:14px;--fs-16:16px;--fs-18:18px;--fs-22:22px;--fs-28:28px;--lh-tight:1.25;--lh-body:1.55;--fw-body:600;--fw-strong:800;',
+'--s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:20px;--s-6:24px;--s-8:32px;',
+'--t-fast:120ms;--t-mid:180ms;--t-slow:350ms;--ease:cubic-bezier(.2,.7,.2,1);--tap:44px}',
+/* ---------- 5. components (same class names as the current markup) ---------- */
+'.s3btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);min-height:var(--tap);padding:0 var(--s-5);border:0;border-radius:var(--r-md);cursor:pointer;font-weight:var(--fw-strong);font-size:var(--fs-13);line-height:1;color:var(--acfg,#fff);background:linear-gradient(135deg,var(--ac),var(--ac2));box-shadow:var(--sh-ac);transition:transform var(--t-fast) var(--ease),box-shadow var(--t-mid) var(--ease),filter var(--t-mid)}',
+'.s3btn:hover{transform:translateY(-1px)}.s3btn:active{transform:scale(.97)}',
+'.s3btn:disabled,.s3btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}',
+'.s3btn.ghost{background:var(--surf2);color:var(--tx);border:1px solid var(--bd);box-shadow:none}',
+'.s3btn.ghost:hover{background:var(--surf);border-color:var(--acb)}',
+'.s3btn.danger{background:linear-gradient(135deg,var(--no),#BE123C);box-shadow:0 8px 18px -8px var(--no)}',
+'.s3btn.sm{min-height:36px;padding:0 var(--s-4);font-size:var(--fs-12)}',
+'.s3btn.lg{min-height:52px;padding:0 var(--s-6);font-size:var(--fs-14)}',
+'.s3card{background:var(--surf);border:1px solid var(--bd);border-radius:var(--r-xl);padding:var(--s-4);box-shadow:var(--sh-2)}',
+'@media (hover:hover){.s3card:hover{transform:translateY(-2px)}}',
+'.s3in{width:100%;min-height:var(--tap);padding:0 var(--s-3);border:1px solid var(--bd);border-radius:var(--r-md);background:var(--surf2);color:var(--tx);font-size:var(--fs-14);font-weight:var(--fw-body);line-height:var(--lh-body)}',
+'.s3in::placeholder{color:var(--mu)}','textarea.s3in{padding:9px var(--s-3);min-height:auto}','select.s3in{padding:0 var(--s-3)}',
+':where(button,a,[role=button],input,select,textarea,summary):focus-visible{outline:none;box-shadow:0 0 0 3px var(--glow),0 0 0 1px var(--ac)}',
+'.s3pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);background:var(--surf2);color:var(--tx);border-radius:var(--r-pill);padding:5px 11px;font-weight:var(--fw-strong);font-size:var(--fs-12);line-height:1}',
+'.s3pill.ac{background:var(--acs);border-color:var(--acb);color:var(--acink)}',
+'.s3pill.ok{background:var(--okbg);border-color:transparent;color:var(--okink)}',
+'.s3pill.no{background:var(--nobg);border-color:transparent;color:var(--noink)}',
+'.s3pill.wn{background:var(--wnbg);border-color:transparent;color:var(--wnink)}',
+'.s3pill.cy{background:var(--cybg);border-color:transparent;color:var(--cyink)}',
+'.kpi{border:1px solid var(--bd);background:var(--surf);border-radius:var(--r-lg);padding:var(--s-3);text-align:center}',
+'.kpi b{display:block;font-size:var(--fs-22);color:var(--ac);line-height:var(--lh-tight)}',
+'.kpi span{font-size:var(--fs-11);color:var(--mu);font-weight:var(--fw-strong);text-transform:uppercase;letter-spacing:.05em}',
+'.s3bar{height:10px;background:var(--surf2);border:1px solid var(--bd);border-radius:var(--r-pill);overflow:hidden}',
+'.s3bar i{display:block;height:100%;border-radius:var(--r-pill);background:linear-gradient(90deg,var(--ac),var(--cy));transition:width var(--t-slow) var(--ease)}',
+'.s3tbl{width:100%;border-collapse:collapse;font-size:var(--fs-13)}',
+'.s3tbl th{text-align:left;font-size:var(--fs-11);text-transform:uppercase;letter-spacing:.05em;color:var(--mu);padding:var(--s-2);border-bottom:1px solid var(--bd)}',
+'.s3tbl td{padding:9px var(--s-2);border-bottom:1px solid var(--bd);color:var(--tx)}',
+/* ---------- 6. Home reskin (blocks stay the same, order follows the mobile spec) ---------- */
+'#view-home{--s3h-r:var(--r-xl);--s3h-gap:var(--s-4)}',
+'#view-home .s3h-wrap{grid-template-areas:"welcome" "cont" "skills" "chal" "prog" "acts" "cards"}',
+'@media(min-width:760px){#view-home .s3h-wrap{grid-template-columns:1fr 1fr;grid-template-areas:"welcome welcome" "skills skills" "acts acts" "prog prog" "chal chal" "cont cont" "cards cards"}}',
+'#view-home .s3h-welcome{grid-area:welcome}#view-home .s3h-cont{grid-area:cont}#view-home .s3h-skills{grid-area:skills}',
+'#view-home .s3h-acts{grid-area:acts}#view-home .s3h-chal{grid-area:chal}#view-home .s3h-prog{grid-area:prog}#view-home .s3h-cards{grid-area:cards}',
+'#view-home .s3h-hero{--s3h-hero-bg:linear-gradient(135deg,var(--acd) 0%,var(--ac) 100%);border-radius:var(--r-2xl);box-shadow:var(--sh-3)}',
+'#view-home .s3h-card{border-radius:var(--r-xl);box-shadow:var(--sh-2);border-color:var(--bd)}',
+'#view-home .s3h-act{border-radius:var(--r-xl);box-shadow:var(--sh-1);min-height:var(--tap)}',
+'#view-home .s3h-stat{border-radius:var(--r-lg);box-shadow:var(--sh-1)}',
+'#view-home .s3h-sec>h2:before{background:linear-gradient(90deg,var(--ac),var(--cy))}',
+'#view-home .s3h-bar{height:10px;border-radius:var(--r-pill)}',
+'#view-home .s3h-btn{min-height:var(--tap);border-radius:var(--r-md);box-shadow:var(--sh-ac)}',
+'#view-home .s3h-btn.ghost{box-shadow:none}',
+'#view-home .s3h-chip{border-radius:var(--r-pill)}',
+/* ---------- 7. nav: one source, one bar ---------- */
+'#s3bar-nav{display:none}',
+'@media (max-width:759px){',
+'#s3bar-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surf);border-top:1px solid var(--bd);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px -18px rgba(11,31,82,.5)}',
+'#s3bar-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:var(--tap);border:0;background:transparent;cursor:pointer;font-weight:var(--fw-strong);font-size:10.5px;line-height:1.2;color:var(--mu);padding:0 2px;border-radius:var(--r-md);transition:color var(--t-mid),background-color var(--t-mid)}',
+'#s3bar-nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+'#s3bar-nav button.active{color:var(--ac)}',
+'#s3bar-nav button.active svg{stroke:var(--ac)}',
+'#s3bar-nav button:active{background:var(--surf2)}',
+'body{padding-bottom:calc(var(--tap) + 18px)}',
+'#s3-drawer button.it,#s3-drawer button.ccit{min-height:var(--tap)}',
+'.s3ib{width:var(--tap);height:var(--tap)}',
+'#view-attend [style*="position:sticky"]{bottom:calc(var(--tap) + 22px)!important;z-index:41}',
+'#s3-chip .s3pill{min-height:var(--tap)}',
+'#s3-rpt-fab{bottom:calc(var(--tap) + 22px);min-height:var(--tap)}',
+'}',
+'@media (max-width:759px) and (prefers-reduced-motion:reduce){#s3bar-nav button{transition:none}}',
+/* ---------- 8. motion: transform + opacity only, one shot ---------- */
+'@keyframes s3in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
+'section[id^=view-]:not(.hidden){animation:s3in var(--t-mid) var(--ease) both}',
+'@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}',
+/* ---------- 9. print is untouched ---------- */
+'@media print{#s3bar-nav{display:none!important}section[id^=view-]{animation:none!important}body{padding-bottom:0!important}}'
+].join('\n');
+
+var ICON={
+ home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+ bank:'<svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3z"/><path d="M4 5v11"/><path d="M8 9h8M8 13h6"/></svg>',
+ srs:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>',
+ reference:'<svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2z"/><path d="M12 6.5v13"/></svg>',
+ dash:'<svg viewBox="0 0 24 24"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 8h6V4h-6z"/></svg>',
+ students:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M17.5 20c0-2.3-.8-4-2-5"/></svg>',
+ attend:'<svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/></svg>',
+ track:'<svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/><path d="M4 20h16"/></svg>',
+ more:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
+};
+/* The 5 slots are presentation only: every one calls switchTab with a real tab id. */
+var SLOTS={
+ student:[['home','Home'],['bank','Practice'],['srs','Mastery'],['reference','Guide'],['__more','More']],
+ teacher:[['dash','Dashboard'],['students','Students'],['attend','Attendance'],['track','Track'],['__more','More']]
+};
+var GROUP={bank:['bank','quiz','exam','read','write','listen','notebook','play']};
+
+function injectCss(){
+ if($('s3-batch1-css'))return;
+ var st=document.createElement('style');st.id='s3-batch1-css';st.textContent=CSS;
+ document.head.appendChild(st);
+}
+
+var bar=null,lastRole='',cur='';
+function curTab(){try{var v=document.querySelector('section[id^=view-]:not(.hidden)');if(v)return v.id.slice(5)}catch(e){}return cur}
+function build(r){
+ if(!bar){bar=document.createElement('nav');bar.id='s3bar-nav';bar.setAttribute('aria-label','Main navigation');document.body.appendChild(bar)}
+ var list=SLOTS[r]||SLOTS.student;
+ bar.innerHTML=list.map(function(s){
+  var id=s[0],lab=s[1];
+  return '<button type="button" data-tab="'+id+'" aria-label="'+lab+'">'+ICON[id==='__more'?'more':id]+'<span>'+lab+'</span></button>';
+ }).join('');
+ [].forEach.call(bar.querySelectorAll('button'),function(b){
+  b.onclick=function(){
+   var t=b.getAttribute('data-tab');
+   if(t==='__more'){try{if(window.s3Shell&&s3Shell.openS){var h0=document.querySelector('header button.s3ib');if(h0){h0.click();return}}}catch(e){}
+    var h=document.querySelector('header button.s3ib');if(h)h.click();return}
+   try{window.switchTab(t)}catch(e){}
+  };
+ });
+}
+function paint(){
+ if(!bar)return;
+ var act=curTab();
+ [].forEach.call(bar.querySelectorAll('button'),function(b){
+  var t=b.getAttribute('data-tab'),on=(t===act)||(!!GROUP[t]&&GROUP[t].indexOf(act)>-1);
+  b.classList.toggle('active',on);
+ });
+}
+function sync(){
+ if(!sess()){if(bar)bar.style.display='none';return}
+ var r=role();
+ if(!bar||r!==lastRole){build(r||'student');lastRole=r}
+ bar.style.display='';
+ paint();
+}
+/* outermost wrapper: every switchTab call (drawer, strip, bar, code) lands here */
+function wrap(){
+ var sw=window.switchTab;
+ if(!sw||sw.__s3bar)return;
+ var w=function(t){
+  var r=sw.apply(this,arguments);
+  try{cur=(t==='__more')?cur:t;sync()}catch(e){}
+  return r;
+ };
+ w.__s3bar=1;
+ window.switchTab=w;
+}
+
+injectCss();
+/* any path that changes which view is visible updates the bar, not only switchTab */
+var raf=0;
+function watch(){
+ var m=document.querySelector('main');
+ if(!m)return setTimeout(watch,300);
+ if(m.__s3barWatch)return; m.__s3barWatch=1;
+ new MutationObserver(function(){
+  if(raf)return;
+  raf=requestAnimationFrame(function(){raf=0;try{sync()}catch(e){}});
+ }).observe(m,{subtree:true,attributes:true,attributeFilter:['class']});
+}
+(function boot(){
+ if(!(window.__S3NAV&&document.querySelector('header')))return setTimeout(boot,150);
+ wrap();sync();watch();
+})();
+})();
+</script>
 </body>
 </html>
