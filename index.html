@@ -4051,6 +4051,28 @@ window.S3REMAP={V:V,blob:remapBlob};
       container.innerHTML = list.map((q, idx) => buildQuestionCardHTML(q, idx + 1, false, false)).join('');
     }
 
+    /* v124: build the completed sentence for the read-aloud button.
+       A multi-part option ("fulfilling / satisfying") is split across the blanks in order instead of being
+       pasted whole into every blank. Rendering only: the stored question, answer key and translation are untouched.
+       Fallbacks: one-part option fills every real blank (a short 3-4 dot ellipsis inside a quotation is left alone);
+       when the part count does not match the blank count, the parts fill what fits and the rest stay as they were. */
+    window.s3FillBlanks = function(stem, opt){
+      try{
+        var s = String(stem == null ? '' : stem), o = String(opt == null ? '' : opt);
+        var tidy = function(x){ return String(x).replace(/\s+([.,!?;:])/g, '$1').replace(/\s{2,}/g, ' '); };
+        var RX = /\.{3,}|_{2,}/g, runs = s.match(RX) || [], n = runs.length;
+        var real = function(m){ return m.charAt(0) === '_' || m.length >= 5; };
+        if(!n) return s;
+        if(n === 1) return tidy(s.replace(RX, o));
+        var parts = o.split(/\s*[\/|]\s*/).filter(function(x){ return x.replace(/\s+/g, '') !== ''; });
+        if(parts.length === n){ var i = 0; return tidy(s.replace(RX, function(){ return parts[i++]; })); }
+        var nReal = runs.filter(real).length;
+        if(parts.length === 1){ return tidy(nReal ? s.replace(RX, function(m){ return real(m) ? o : m; }) : s.replace(RX, o)); }
+        var j = 0;
+        return tidy(s.replace(RX, function(m){ return (j < parts.length && real(m)) ? parts[j++] : m; }));
+      }catch(e){ return String(stem == null ? '' : stem); }
+    };
+
     function buildQuestionCardHTML(q, displayNumber, isQuizMode, isSRSMode = false) {
       const userChoice = isSRSMode ? undefined : state.userAnswers[q.id];
       const isAnswered = userChoice !== undefined;
@@ -4058,7 +4080,7 @@ window.S3REMAP={V:V,blob:remapBlob};
       const srsInfo = state.srsMap[q.id];
       const letters = ['A', 'B', 'C', 'D'];
 
-      const completedSentence = q.question.replace(/\.{3,}|_{2,}/g, q.options[q.answer]);
+      const completedSentence = window.s3FillBlanks(q.question, q.options[q.answer]);
       const safeCompleted = completedSentence.replace(/'/g, "\\'").replace(/"/g, '&quot;');
       const safeRawQuestion = q.question.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
@@ -5695,7 +5717,7 @@ window.speakText=speak;
 (function(){var DWELL=1000,AHEAD=10,CAP=400,done={},cnt=0,queue=[],run=0,curId=null,since=0,fired=null,byId=null,nb=0;
  function sv(){try{var c=navigator.connection;return !!(c&&c.saveData)}catch(e){return false}}
  function qOf(id){var n=state.allQuestions.length+(window.S3_PASSQ||[]).length;if(!byId||nb!==n){byId={};nb=n;state.allQuestions.concat(window.S3_PASSQ||[]).forEach(function(q){byId[q.id]=q})}return byId[id]}
- function texts(q){var o=q.options||[],r=[],bl=/\.{3,}|_{2,}/g;try{r.push(prep(q.question));if(o[q.answer]!=null)r.push(prep(q.question.replace(bl,o[q.answer])));o.forEach(function(x){r.push(prep(x))})}catch(e){}return r}
+ function texts(q){var o=q.options||[],r=[],bl=/\.{3,}|_{2,}/g;try{r.push(prep(q.question));if(o[q.answer]!=null)r.push(prep(window.s3FillBlanks?window.s3FillBlanks(q.question,o[q.answer]):q.question.replace(bl,o[q.answer])));o.forEach(function(x){r.push(prep(x))})}catch(e){}return r}
  function one(t){var f=S3A.fam(state.voiceAccent||'en-US'),k=f+'|'+t;if(!f||!t||/[\u0600-\u06FF]/.test(t)||done[k]||cnt>=CAP)return Promise.resolve();done[k]=1;cnt++;
   var fail=function(){delete done[k];cnt--};
   if(/^[A-Za-z'\-]{2,30}$/.test(t)){var u='lw/'+f+'_'+S3A.key(t.toLowerCase())+'.mp3',B=window.__lwB=window.__lwB||{};if(B[u])return Promise.resolve();
@@ -14660,7 +14682,7 @@ body.qb3-home #view-bank>#s3-bk-strip{display:flex!important}body.qb3-home #s3-b
  function mk(){var rb=document.getElementById('stats-ribbon');if(!rb)return;if(!document.getElementById('s3-back')){var b=document.createElement('button');b.id='s3-back';b.type='button';b.setAttribute('aria-label','Back to the previous page');b.innerHTML='\u2190 Back';b.onclick=function(){if(tch()){going=true;try{window.switchTab('dash')}finally{going=false}sync();return}going=true;try{window.switchTab('home')}finally{going=false}sync()};var vb=document.getElementById('voice-box');if(vb&&vb.parentNode)vb.parentNode.appendChild(b);else rb.appendChild(b)}
   var bk=document.getElementById('s3-back'),chip=document.getElementById('s3-chip');
   if(bk){if(tch()&&chip&&chip.parentNode){if(bk.parentNode!==chip.parentNode){bk.className='';bk.title='Back to the dashboard';bk.setAttribute('aria-label','Back to the dashboard');chip.parentNode.insertBefore(bk,chip)}}else{var vbx=document.getElementById('voice-box');if(vbx&&vbx.parentNode&&bk.parentNode!==vbx.parentNode){bk.className='';bk.title='Back to the previous page';bk.setAttribute('aria-label','Back to the previous page');vbx.parentNode.appendChild(bk)}}}
-  var vb2=document.getElementById('view-bank');if(vb2&&!document.getElementById('s3-bk-strip')){var d=document.createElement('div');d.id='s3-bk-strip';d.innerHTML='<button id="s3-bk-back" type="button" aria-label="Back">\u2190 Back</button><span id="s3-bk-streak" aria-label="Streak"></span>';d.firstChild.onclick=function(){var g=document.getElementById('s3-back');if(g&&g.classList.contains('on')){g.click()}else{try{window.switchTab('home')}catch(e){}}};vb2.insertBefore(d,vb2.firstChild)}else if(vb2){var d2=document.getElementById('s3-bk-strip');if(d2&&vb2.firstChild!==d2)vb2.insertBefore(d2,vb2.firstChild)}
+  var vb2=document.getElementById('view-bank');if(vb2&&!document.getElementById('s3-bk-strip')){var d=document.createElement('div');d.id='s3-bk-strip';d.innerHTML='<button id="s3-bk-back" type="button" aria-label="Back">\u2190 Back</button><span id="s3-bk-streak" aria-label="Streak"></span>';d.firstChild.onclick=function(){var g=document.getElementById('s3-back');if(g&&g.classList.contains('on')){g.click();return}try{window.switchTab(tch()?'dash':'home')}catch(e){}};vb2.insertBefore(d,vb2.firstChild)}else if(vb2){var d2=document.getElementById('s3-bk-strip');if(d2&&vb2.firstChild!==d2)vb2.insertBefore(d2,vb2.firstChild)}
   sync()}
  setInterval(mk,700);
  document.addEventListener('DOMContentLoaded',mk);
