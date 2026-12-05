@@ -7933,7 +7933,17 @@ function endSession(){
  const o=document.createElement('div');o.id='s3-sessrep';o.style.cssText='position:fixed;inset:0;z-index:100040;background:var(--bg,#f1f5f9);color:var(--tx,#0f172a);overflow:auto;padding:14px;box-sizing:border-box';
  const w=document.createElement('div');w.style.cssText='max-width:640px;margin:0 auto';w.innerHTML=reportHtml(r);o.appendChild(w);document.body.appendChild(o);
 }
-function closeReport(){const o=document.getElementById('s3-sessrep');if(o)o.remove();}
+function closeReport(){const o=document.getElementById('s3-sessrep');if(o)o.remove();
+ /* v126: teacher mode - Done closes the session report and goes straight back to the dashboard.
+    The class point is already written to this device on every answer (autoPoint) and pushed to
+    classprog in endSession, so the confirmation is a short toast, never a screen in his way.
+    Student behaviour is unchanged: the overlay is simply removed. */
+ try{if(window.S3&&S3.isTeacher&&S3.isTeacher()){
+  var cp=0;try{var e=(st&&st.cls)?((JSON.parse(localStorage.getItem('s3_classprog_v1')||'{}')||{})[st.cls]):null;var n0=(typeof e==='number')?e:((e&&typeof e==='object')?e.n:0);cp=(typeof n0==='number'&&isFinite(n0)&&n0>0)?Math.floor(n0):0}catch(_e){}
+  var nav=false;try{if(typeof switchTab==='function'){switchTab('dash');nav=true}}catch(_s){}
+  try{showToast((cp?('\u2705 Session closed \u00b7 class point saved: #'+cp):'\u2705 Session closed')+(nav?'':' \u00b7 open Dashboard to continue'))}catch(_t){}
+ }}catch(e){}
+}
 window.s3Att={sess:function(){return {cls:st.cls,start:st.sessStart||0,hm:st.histMark||0}},resume:function(o){try{if(!o||!o.cls)return false;window.__s3gated=true;window.__s3stage='session';st.mode='go';st.msg='';st.cls=o.cls;st.sessStart=o.start||Date.now();st.histMark=o.hm||0;try{localStorage.setItem('s3_lastcls',o.cls)}catch(e){}pick(o.cls,st.date);return true}catch(e){return false}},start:startSession,go:goDo,end:endSession,closeReport:closeReport,buildReport:buildReport,exUnit:exSheet,exOpen,exListen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>{const s=sessList().find(x=>tagName(x)===tn);return s?s.id:null},extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,ptPanel:ptPanelToggle,resetPts:resetPts,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec};
 })();
 
