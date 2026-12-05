@@ -689,6 +689,8 @@ window.S3REMAP={V:V,blob:remapBlob};
     <!-- VIEW 1: QUESTION BANK LIST                                            -->
     <!-- ===================================================================== -->
     <section id="view-bank" class="space-y-4">
+      <!-- v134: static loading shell. Renders while the bank is still parsing, removed as soon as the real start screen exists. -->
+      <div id="qb3-early"><div class="qb3-hero qb3-sk"><div class="qb3-ring"><div class="qb3-ringin"><b>&#8212;</b><span>done</span></div></div><div class="qb3-hm"><div class="qb3-hk">Your progress</div><div class="qb3-hn"><b>&#8212;</b> / <b>&#8212;</b></div><div class="qb3-chips"><span>accuracy &#8212;</span><span>streak &#8212;</span></div></div></div><div class="qb3-loadline" role="status">Loading the question bank&#8230;</div></div>
       <div id="questions-container" class="space-y-4"></div>
     </section>
 
@@ -6228,7 +6230,7 @@ const $=id=>document.getElementById(id);
 /* 1) paginated question bank (20 cards at a time, auto-loads on scroll) */
 const PAGE=20;let curList=[],shown=PAGE,key='',io=null;
 const fkey=()=>['filter-unit','filter-lesson','filter-category','filter-level','filter-status','filter-search'].map(i=>$(i).value).join('|')+'|'+state.allQuestions.length;
-function sentinel(n,total){return n<total?'<div id="q-more" class="text-center py-4"><button class="s3btn ghost" onclick="s3More()">Show more ('+(total-n)+' left)</button></div>':''}
+function sentinel(n,total){return n<total?'<div id="q-more" class="text-center py-4"><button class="s3btn ghost" onclick="s3More()">Show more ('+(total-n)+' left)</button></div>':'<div class="qb3-end">That\u2019s all '+total+'</div>'}
 function watch(){if(io)io.disconnect();const m=$('q-more');if(!m||!('IntersectionObserver' in window))return;io=new IntersectionObserver(es=>{if(es[0].isIntersecting)s3More()},{rootMargin:'600px'});io.observe(m)}
 window.renderQuestionList=function(list){const c=$('questions-container'),k=fkey();if(k!==key){key=k;shown=PAGE}curList=list;
  if(!list.length){c.innerHTML='<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center"><div class="text-3xl mb-2">🔍</div><h3 class="text-base font-bold">No matching questions found</h3><p class="text-sm text-slate-500 mt-1">Try adjusting your filters.</p><button onclick="resetFilters()" class="mt-4 s3btn">Reset Filters</button></div>';return}
@@ -9247,9 +9249,22 @@ window.s3Rpt={open,close,pick,send,btn,tOpen,tClose,mark,setTab:t=>{tab=t;tDraw(
 #guide-root{font-family:inherit;color:var(--tx)}
 #guide-root .g-head h2{font-size:20px;font-weight:800;margin:0}
 #guide-root .g-head p{color:var(--mu);font-size:13px;margin:4px 0 0}
-#g-units{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#g-units{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px}
+@media(min-width:720px){#g-units{grid-template-columns:repeat(3,1fr)}}
 #g-units button{padding:8px 12px;border-radius:999px;border:1.5px solid var(--bd);background:var(--surf);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer}
 #g-units button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+#g-units .g-uc{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 12px 11px;border-radius:16px;border:1.5px solid var(--bd);background:var(--surf);text-align:left;height:124px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+#g-units .g-uc:active{transform:scale(.985)}
+#g-units .g-ucn{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--acink)}
+#g-units .g-uct{font-size:12.5px;font-weight:800;color:var(--tx);line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#g-units .g-ucm{font-size:11.5px;color:var(--mu);font-weight:600;margin-top:auto}
+.g-search{display:flex;align-items:center;gap:10px;margin:12px 0 0}
+.g-search input{flex:1 1 auto;min-width:0;min-height:44px;padding:0 14px;border-radius:14px;border:1.5px solid var(--bd);background:var(--surf);color:var(--tx);font:600 14px/1.2 inherit}
+.g-search input:focus{outline:none;border-color:var(--acb);box-shadow:0 0 0 3px var(--acs)}
+.g-search .g-cnt{font-size:12px;font-weight:700;color:var(--mu);white-space:nowrap}
+.g-back{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.g-back .g-btn{min-height:40px}
+.g-ubadge{font-size:12px;font-weight:800;color:var(--mu)}
 .g-card{background:var(--surf);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .g-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--acink);background:var(--acs);border:1px solid var(--acb);border-radius:999px;padding:3px 10px;margin-bottom:8px}
 .g-card h3{font-size:18px;font-weight:800;margin:0 0 4px}
@@ -9339,9 +9354,57 @@ function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').repl
 function enc(s){return encodeURIComponent(s);}
 function unit(n){return D.units.filter(function(u){return u.n===n})[0];}
 
+/* batch3: the Study Guide opens on a 12-unit index; a unit is one page with a back button */
+var gView = 'index', gQ = '';
 window.guideSel = function(n){
-  curU = n;
+  curU = n; gView = 'unit'; gQ = '';
   renderGuide();
+  try{ window.scrollTo({top:0}); }catch(e){}
+};
+window.guideHome = function(){
+  gView = 'index'; gQ = '';
+  renderGuide();
+  try{ window.scrollTo({top:0}); }catch(e){}
+};
+function gHay(u){
+  var t = 'unit '+u.n+' u'+u.n+' '+u.grammar.title+' ';
+  u.reading.forEach(function(r){ t += r.title+' lesson '+r.lesson+' '; });
+  t += u.writing.title+' writing lesson '+u.writing.lesson;
+  return t.toLowerCase();
+}
+function gIndexHtml(){
+  var h = '<div class="g-head"><h2>\ud83d\udcda Study Guide</h2><p>12 units. Open a unit for grammar slides, reading lessons 1 &amp; 4, and writing lesson 5.</p></div>'
+    + '<div class="g-search"><input id="g-idx-q" type="search" placeholder="Search units, grammar or reading titles" oninput="gIdxQ(this.value)"><span class="g-cnt" id="g-idx-n">'+D.units.length+' of '+D.units.length+'</span></div>'
+    + '<div id="g-units">';
+  D.units.forEach(function(u){
+    h += '<button type="button" class="g-uc" data-k="'+enc(gHay(u))+'" onclick="guideSel('+u.n+')">'
+      + '<span class="g-ucn">Unit '+u.n+'</span>'
+      + '<span class="g-uct">'+esc(u.grammar.title)+'</span>'
+      + '<span class="g-ucm">'+u.grammar.slides.length+' slides \u00b7 '+u.reading.length+' reading</span></button>';
+  });
+  h += '</div><div class="g-card" id="g-idx-empty" style="display:none;text-align:center">No unit matches that search. <button class="g-btn sec" onclick="gClearIdx()">Clear search</button></div>';
+  return h;
+}
+window.gIdxQ = function(v){
+  var q = (v||'').trim().toLowerCase(), n = 0, all = 0;
+  [].forEach.call(document.querySelectorAll('#g-units .g-uc'), function(c){
+    all++; var m = !q || decodeURIComponent(c.getAttribute('data-k')||'').indexOf(q) > -1;
+    c.style.display = m ? '' : 'none'; if(m) n++;
+  });
+  var cnt = document.getElementById('g-idx-n'); if(cnt) cnt.textContent = n+' of '+all;
+  var emp = document.getElementById('g-idx-empty'); if(emp) emp.style.display = n ? 'none' : 'block';
+};
+window.gClearIdx = function(){
+  var i = document.getElementById('g-idx-q'); if(i){ i.value=''; }
+  window.gIdxQ('');
+};
+window.gUnitQ = function(v){
+  var q = (v||'').trim().toLowerCase(), n = 0, all = 0;
+  [].forEach.call(document.querySelectorAll('#g-body > .g-card'), function(c){
+    all++; var m = !q || (c.textContent||'').toLowerCase().indexOf(q) > -1;
+    c.style.display = m ? '' : 'none'; if(m) n++;
+  });
+  var cnt = document.getElementById('g-uq-n'); if(cnt) cnt.textContent = q ? (n+' of '+all) : '';
 };
 
 function vocabBlock(r){
@@ -9504,12 +9567,12 @@ function fcCard(){
 function renderGuide(){
   var root = document.getElementById('guide-root'); if(!root) return;
   try{ window.gReadStop(); }catch(e){}
-  var pills = '<div class="g-head"><h2>📚 Study Guide</h2><p>Pick your unit: grammar slides, reading lessons 1 &amp; 4, and writing lesson 5.</p></div><div id="g-units">';
-  D.units.forEach(function(u){
-    pills += '<button class="'+(u.n===curU?'on':'')+'" onclick="guideSel('+u.n+')">U'+u.n+'</button>';
-  });
-  pills += '</div><div id="g-body"></div>';
-  root.innerHTML = pills;
+  if(gView !== 'unit'){ root.innerHTML = gIndexHtml(); return; }
+  root.innerHTML = '<div class="g-back"><button class="g-btn sec" onclick="guideHome()">\u2039 All units</button>'
+    + '<span class="g-ubadge">Unit '+curU+' of '+D.units.length+'</span></div>'
+    + '<div class="g-head"><h2>Unit '+curU+'</h2><p>Grammar slides, reading lessons 1 &amp; 4, and writing lesson 5.</p></div>'
+    + '<div class="g-search"><input id="g-unit-q" type="search" placeholder="Search inside Unit '+curU+'" oninput="gUnitQ(this.value)"><span class="g-cnt" id="g-uq-n"></span></div>'
+    + '<div id="g-body"></div>';
   var u = unit(curU);
   var g = u.grammar;
   var h = '<div class="g-card" style="border-width:2px;border-color:var(--acb)"><span class="g-tag">Grammar</span>'+
@@ -9626,6 +9689,8 @@ window.gAns = function(btn, picked, correct){
 
 /* --- take over the old reference tab --- */
 window.renderReferenceSheets = function(){ renderGuide(); };
+/* batch3: opening the Guide tab always starts at the unit index */
+(function(){ try{ var sw=window.switchTab; if(sw&&!sw.__gidx){ var w=function(t){ var r=sw.apply(this,arguments); try{ if(t==='reference'){ gView='index'; gQ=''; renderGuide(); } }catch(e){} return r; }; w.__gidx=1; window.switchTab=w; } }catch(e){} })();
 window.renderFlashcard = function(){};
 if (document.readyState === 'loading'){
   document.addEventListener('DOMContentLoaded', function(){ renderGuide(); });
@@ -12850,14 +12915,40 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     chev:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'
   };
   function fmt(n){ try{ return Number(n).toLocaleString('en-US'); }catch(e){ return String(n); } }
+  /* nothing on this screen may show a number before the pool is final: a zero is information, waiting is not */
+  var qb3Start=Date.now();
+  /* the pool arrives in packs (base questions, then passage questions). Hold the total, never let it jump back,
+     and adopt a new one only after it has stopped moving, so the ring and the /total never flicker mid-load. */
+  var heldTotal=0,candTotal=0,candAt=0;
+  function settle(t){
+    if(!t) return heldTotal;
+    if(!heldTotal){ heldTotal=t; return heldTotal }
+    if(t===heldTotal){ candTotal=0; return heldTotal }
+    if(t<heldTotal) return heldTotal;
+    if(candTotal!==t){ candTotal=t; candAt=Date.now(); return heldTotal }
+    if(Date.now()-candAt>=1200){ heldTotal=t; candTotal=0; return heldTotal }
+    return heldTotal;
+  }
+  function poolReady(){ try{ if(window.S3_PASSQ) return true; }catch(e){} return (Date.now()-qb3Start)>6000; }
+  function skelHtml(){
+    return '<div class="qb3-hero qb3-sk"><div class="qb3-ring"><div class="qb3-ringin"><b>\u2014</b><span>done</span></div></div>'
+        +'<div class="qb3-hm"><div class="qb3-hk">Your progress</div><div class="qb3-hn"><b>\u2014</b> / <b>\u2014</b></div>'
+        +'<div class="qb3-chips"><span>accuracy \u2014</span><span>streak \u2014</span></div></div></div>'
+        +'<div class="qb3-loadline" role="status">Loading the question bank\u2026</div>'
+        +'<div class="qb3-cards">'
+        +'<button type="button" id="qb3-st-cont" class="qb3-sc pri" disabled><span class="qb3-sci"></span><span class="qb3-sct"><b>Continue where I stopped</b><span>Loading your questions\u2026</span></span></button>'
+        +'<button type="button" id="qb3-st-units" class="qb3-sc" disabled><span class="qb3-sci"></span><span class="qb3-sct"><b>Browse by unit</b><span>Loading\u2026</span></span></button>'
+        +'</div>';
+  }
   function html(p){
-    var pct=p.t?Math.round(p.a*100/p.t):0, acc=p.a?Math.round(p.ok*100/p.a):0, st=0;
+    if(!poolReady()) return skelHtml();
+    var T=settle(p.t), pct=T?Math.round(p.a*100/T):0, acc=p.a?Math.round(p.ok*100/p.a):0, st=0;
     try{ st=state.streak||0; }catch(e){}
     var nextT=p.n?('Question #'+fmt(p.n)+(p.unit?' \u00b7 Unit '+p.unit:'')):'Start from question #1';
     var cont='<button type="button" class="qb3-sc pri" id="qb3-st-cont"><span class="qb3-sci">'+IC.play+'</span><span class="qb3-sct"><b>Continue where I stopped</b><span>'+nextT+'</span></span><span class="qb3-scc">'+IC.chev+'</span></button>';
-    var units='<button type="button" class="qb3-sc" id="qb3-st-units"><span class="qb3-sci">'+IC.grid+'</span><span class="qb3-sct"><b>Browse by unit</b><span>'+p.units+' units \u00b7 '+fmt(p.t)+' questions</span></span><span class="qb3-scc">'+IC.chev+'</span></button>';
+    var units='<button type="button" class="qb3-sc" id="qb3-st-units"><span class="qb3-sci">'+IC.grid+'</span><span class="qb3-sct"><b>Browse by unit</b><span>'+p.units+' units \u00b7 '+fmt(T)+' questions</span></span><span class="qb3-scc">'+IC.chev+'</span></button>';
     return '<div class="qb3-hero"><div class="qb3-ring" style="--p:'+pct+'"><div class="qb3-ringin"><b>'+pct+'%</b><span>done</span></div></div>'
-        +'<div class="qb3-hm"><div class="qb3-hk">Your progress</div><div class="qb3-hn"><b>'+fmt(p.a)+'</b> / '+fmt(p.t)+'</div>'
+        +'<div class="qb3-hm"><div class="qb3-hk">Your progress</div><div class="qb3-hn"><b>'+fmt(p.a)+'</b> / '+fmt(T)+'</div>'
         +'<div class="qb3-chips"><span>\ud83c\udfaf '+acc+'% accuracy</span><span>\ud83d\udd25 '+st+' streak</span></div></div></div>'
         +'<div class="qb3-cards">'+cont+units+'</div>';
   }
@@ -12868,10 +12959,10 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     var el=$('qb3-start');
     if(!el){ el=document.createElement('div'); el.id='qb3-start'; v.insertBefore(el,v.firstChild); }
     var p=pos();
-    el.innerHTML=html(p); lastT=p.t;
+    el.innerHTML=html(p); lastT=p.t; lastRdy=poolReady();
     armSync();
-    $('qb3-st-units').onclick=function(){ var b=$('qb3-units-btn'); if(b) b.click(); };
-    $('qb3-st-cont').onclick=function(){
+    if($('qb3-st-units'))$('qb3-st-units').onclick=function(){ var b=$('qb3-units-btn'); if(b) b.click(); };
+    if($('qb3-st-cont'))$('qb3-st-cont').onclick=function(){
       try{ if(typeof unitMsSet==='function') unitMsSet('all'); }catch(e){}
       try{ var l=$('filter-lesson'); if(l) l.value='all'; }catch(e){}
       leave();
@@ -12884,10 +12975,10 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   function show(){ if(left) return; try{ if(localStorage.getItem('qb3_view_v1')==='focus') return; }catch(e){} if(!isDefault()){ left=true; return; } if(build()) document.body.classList.add('qb3-home'); }
   function hideHome(){ document.body.classList.remove('qb3-home'); }
   /* v56 count-sync: when the question bank finishes loading, refresh the start screen once so its totals match the final pool */
-  var syncIv=0;
+  var syncIv=0,lastRdy=null;
   function armSync(){ if(syncIv) return; var n=0; syncIv=setInterval(function(){
     if(left||!document.body.classList.contains('qb3-home')||++n>30){ clearInterval(syncIv); syncIv=0; return; }
-    var p=pos(); if(p.t!==lastT) build();
+    var p=pos(); if(p.t!==lastT||poolReady()!==lastRdy||(candTotal&&Date.now()-candAt>=1200)) build();
   },500); }
   document.addEventListener('s3-bank-loaded',function(){ armSync(); });
   /* student start/login: always land on this start screen (teacher unchanged) */
@@ -15250,6 +15341,223 @@ injectCss();
  if(!H){if((n||0)<40)setTimeout(function(){boot((n||0)+1)},150);return}
  if(H.dash&&!H.dash.__s3snap){var prev=H.dash;var w=function(){prev();try{dashSnapshot()}catch(e){}};w.__s3snap=1;H.dash=w}
  try{dashSnapshot()}catch(e){}
+})(0);
+})();
+</script>
+<script id="s3-batch5">
+/* ===== S3 BATCH 5: bank loading state + end of list (no numbers before the pool is final) ===== */
+(function(){
+var CSS=[
+'.qb3-sk .qb3-ring{border-color:var(--bd)!important;background:var(--surf2)}',
+'.qb3-sk .qb3-hn b{color:var(--mu)}',
+'.qb3-sk .qb3-sc[disabled]{opacity:.7;cursor:default}',
+'.qb3-loadline{margin:10px 2px 2px;font-size:12.5px;font-weight:700;letter-spacing:.01em;color:var(--mu)}',
+'.qb3-end{padding:16px 0 8px;text-align:center;font-size:12.5px;font-weight:700;color:var(--mu)}'
+].join('\n');
+if(!document.getElementById('s3-batch5-css')){var st=document.createElement('style');st.id='s3-batch5-css';st.textContent=CSS+'.qb3-early-only{display:block}\n#view-bank:has(#qb3-start) #qb3-early,#view-bank:has(#questions-container article) #qb3-early{display:none}';document.head.appendChild(st)}
+/* the static shell goes away the moment the real screen is there */
+(function(){var n=0;var iv=setInterval(function(){var e=document.getElementById('qb3-early');if(!e){clearInterval(iv);return}
+ if(document.getElementById('qb3-start')||document.querySelector('#questions-container article')||++n>200){e.remove();clearInterval(iv)}},150)})();
+})();
+</script>
+<script id="s3-batch6">
+/* ===== S3 BATCH 6: a Start segment beside the existing Focus | List toggle ===== */
+(function(){
+var $=function(i){return document.getElementById(i)};
+var CSS=[
+'.qb3-vt button[data-v="start"]{font-weight:700}',
+'.qb3-vt-start{display:flex;margin:0 0 12px}',
+'.qb3-vt-start button{flex:1 1 0;min-height:44px;padding:0 10px;font-size:13px}',
+'.qb3-vt button[data-v="start"].on{background:var(--surf);color:var(--ac);box-shadow:0 1px 2px rgba(15,23,42,.12)}'
+].join('\n');
+if(!$('s3-batch6-css')){var st=document.createElement('style');st.id='s3-batch6-css';st.textContent=CSS;document.head.appendChild(st)}
+
+function isStart(){ return document.body.classList.contains('qb3-home') }
+function paint(){
+ var home=isStart();
+ [].forEach.call(document.querySelectorAll('.qb3-vt'),function(seg){
+  var b=seg.querySelector('button[data-v="start"]');
+  if(b&&b.classList.contains('on')!==home) b.classList.toggle('on',home);
+  if(home) [].forEach.call(seg.querySelectorAll('button:not([data-v="start"])'),function(o){ if(o.classList.contains('on')) o.classList.remove('on') });
+ });
+}
+var mo=null;
+/* in Start mode the app hides the whole top bar, so the toggle needs a copy inside the start screen itself */
+function injectStart(){
+ var st=$('qb3-start'); if(!st) return;
+ if(st.querySelector('.qb3-vt-start')) return;
+ var seg=document.createElement('div'); seg.className='qb3-vt qb3-vt-start';
+ seg.innerHTML='<button type="button" data-v="start" class="on">Start</button><button type="button" data-v="focus">Focus</button><button type="button" data-v="list">List</button>';
+ [].forEach.call(seg.querySelectorAll('button'),function(b){
+  b.onclick=function(ev){
+   ev.preventDefault();ev.stopPropagation();
+   var v=b.getAttribute('data-v'); if(v==='start'){paint();return}
+   var real=null;
+   [].forEach.call(document.querySelectorAll('.qb3-vt:not(.qb3-vt-start) button[data-v="'+v+'"]'),function(x){if(!real)real=x});
+   document.body.classList.remove('qb3-home');
+   if(real)real.click();
+   paint();
+  };
+ });
+ st.insertBefore(seg,st.firstChild);
+ paint();
+}
+function inject(){
+ injectStart();
+ if(!mo)mo=new MutationObserver(function(){ if(isStart()) paint(); });
+ [].forEach.call(document.querySelectorAll('.qb3-vt'),function(seg){
+  if(!seg.querySelector('button[data-v="start"]')){
+   var b=document.createElement('button');
+   b.type='button';b.setAttribute('data-v','start');b.textContent='Start';
+   seg.insertBefore(b,seg.firstChild);
+  }
+  if(!seg.__s3b6){seg.__s3b6=1;mo.observe(seg,{attributes:true,attributeFilter:['class'],subtree:true})}
+ });
+ paint();
+}
+/* Start is a screen, not a stored view mode: it never writes qb3_view_v1, so Focus and List keep their own state */
+document.addEventListener('click',function(e){
+ var b=e.target&&e.target.closest?e.target.closest('.qb3-vt button[data-v="start"]'):null;
+ if(!b)return;
+ e.preventDefault();e.stopPropagation();
+ document.body.classList.add('qb3-home');
+ try{ window.scrollTo(0,0); }catch(err){}
+ paint();
+},true);
+/* leaving the start screen any other way (Continue, Browse, a tab change) must clear the Start light */
+document.addEventListener('click',function(e){
+ if(!isStart())return;
+ var t=e.target;
+ if(t&&t.closest&&(t.closest('#qb3-st-cont')||t.closest('#qb3-st-units')||t.closest('.qb3-vt button:not([data-v="start"])')))setTimeout(paint,0);
+},true);
+(function boot(n){
+ var main=document.querySelector('main');
+ if(!main){ if((n||0)<50)setTimeout(function(){boot((n||0)+1)},150); return }
+ inject();
+ if(!main.__s3b6){main.__s3b6=1;new MutationObserver(function(){inject()}).observe(main,{childList:true,subtree:true})}
+})(0);
+})();
+</script>
+<script id="s3-batch7">
+/* ===== S3 BATCH 7: a sticky "N of M" count while the List is scrolled ===== */
+(function(){
+var $=function(i){return document.getElementById(i)};
+var CSS=[
+'#qb3-cnt{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9000;display:none;align-items:center;gap:5px;padding:3px 4px 3px 12px;border-radius:999px;background:var(--surf);border:1.5px solid var(--bd);box-shadow:0 4px 14px rgba(15,23,42,.12);font:700 12px/1 system-ui,sans-serif;color:var(--tx);max-width:92vw;opacity:.97}',
+'#qb3-cnt.on{display:inline-flex}',
+'#qb3-cnt #qb3-cnt-t{white-space:nowrap}',
+'#qb3-cnt #qb3-cnt-t b{font-weight:800}',
+'#qb3-cnt button{appearance:none;border:0;background:var(--acs);color:var(--acink);font:700 11.5px/1 system-ui,sans-serif;padding:6px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}',
+'html[data-theme=dark] #qb3-cnt{box-shadow:0 6px 20px rgba(0,0,0,.5)}'
+].join('\n');
+if(!$('s3-batch7-css')){var st=document.createElement('style');st.id='s3-batch7-css';st.textContent=CSS;document.head.appendChild(st)}
+var el=null, raf=0;
+function mk(){
+  if(el&&document.body.contains(el)) return el;
+  el=document.createElement('div'); el.id='qb3-cnt'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite');
+  el.innerHTML='<span id="qb3-cnt-t">0 of 0</span><button type="button" id="qb3-cnt-f">Filters</button>';
+  document.body.appendChild(el);
+  el.querySelector('#qb3-cnt-f').onclick=function(e){
+    e.preventDefault(); e.stopPropagation();
+    var f=$('filter-section');
+    if(f){ try{ f.scrollIntoView({behavior:'smooth',block:'start'}); }catch(err){ f.scrollIntoView(); } }
+  };
+  return el;
+}
+function listMode(){
+  if(!document.body.classList.contains('s3-stu')) return false;
+  try{ if(((typeof state!=='undefined'&&state.currentTab)||'')!=='bank') return false; }catch(e){ return false }
+  if(document.body.classList.contains('qb3-home')) return false;
+  if(document.body.classList.contains('qb3-fm')) return false;
+  var c=$('questions-container'); if(!c||!c.querySelector('article')) return false;
+  return true;
+}
+function paint(){
+  raf=0;
+  var b=mk();
+  if(!listMode()){ b.classList.remove('on'); return }
+  var f=$('filter-section');
+  if(!f||f.getBoundingClientRect().bottom>8){ b.classList.remove('on'); return }
+  /* sit just under the app's sticky header instead of covering it */
+  var hd=document.querySelector('header'), top=8;
+  if(hd){ var hb2=hd.getBoundingClientRect().bottom; if(hb2>0&&hb2<220) top=Math.round(hb2)+6; }
+  if(b.style.top!==top+'px') b.style.top=top+'px';
+  var txt=(($('filter-summary')||{}).textContent||'').replace(/\s+/g,' ').trim();
+  var m=txt.match(/([\d,]+)\s+of\s+([\d,]+)/);
+  var t=$('qb3-cnt-t');
+  if(m){ var n1=Number(String(m[1]).replace(/,/g,''))||0, n2=Number(String(m[2]).replace(/,/g,''))||0, h='<b>'+n1.toLocaleString('en-US')+'</b> of '+n2.toLocaleString('en-US'); if(t.innerHTML!==h) t.innerHTML=h; }
+  else if(txt&&t.textContent!==txt) t.textContent=txt;
+  b.classList.add('on');
+}
+function kick(){ if(!raf) raf=requestAnimationFrame(paint) }
+window.addEventListener('scroll',kick,{passive:true});
+window.addEventListener('resize',kick);
+document.addEventListener('click',function(){ setTimeout(kick,80) },true);
+setInterval(kick,700);
+(function(){ var s=$('filter-summary'); if(s&&window.MutationObserver) new MutationObserver(kick).observe(s,{childList:true,characterData:true,subtree:true});
+ var c=$('questions-container'); if(c&&window.MutationObserver) new MutationObserver(kick).observe(c,{childList:true}); })();
+kick();
+})();
+</script>
+<script id="s3-batch8">
+/* ===== S3 BATCH 8: one clear action at the top of Mastery ===== */
+(function(){
+var $=function(i){return document.getElementById(i)};
+var CSS=[
+'#srs-cta-wrap{margin-top:14px;display:flex}',
+'#srs-cta{appearance:none;border:0;width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:14px;background:#fff;color:#312e81;font:800 15px/1.1 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}',
+'#srs-cta:active{transform:scale(.99)}',
+'#srs-cta.idle{background:rgba(255,255,255,.16);color:#fff;box-shadow:none;border:1.5px solid rgba(255,255,255,.35)}',
+'#srs-cta b{font-weight:800}'
+].join('\n');
+if(!$('s3-batch8-css')){var st=document.createElement('style');st.id='s3-batch8-css';st.textContent=CSS;document.head.appendChild(st)}
+function counts(){
+  var now=Date.now(), due=0, cool=0, all=0;
+  try{
+    var m=(typeof state!=='undefined'&&state.srsMap)||{}, force=!!(typeof state!=='undefined'&&state.srsForceAll);
+    Object.keys(m).forEach(function(k){ var e=m[k]; if(!e||e.level>=2) return; all++;
+      if(force||!e.nextReviewAt||e.nextReviewAt<=now) due++; else cool++; });
+  }catch(e){}
+  return {due:due,cool:cool,all:all};
+}
+function build(){
+  var banner=$('srs-stat-due')&&$('srs-stat-due').closest('.bg-gradient-to-r');
+  if(!banner||$('srs-cta-wrap')) return;
+  var w=document.createElement('div'); w.id='srs-cta-wrap';
+  var b=document.createElement('button'); b.type='button'; b.id='srs-cta';
+  b.innerHTML='<span id="srs-cta-t"></span>';
+  w.appendChild(b); banner.appendChild(w);
+  b.onclick=function(){
+    var c=counts();
+    if(c.due>0){
+      var d=$('srs-drill-container');
+      if(d){ try{ d.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){ d.scrollIntoView(); }
+        var q=d.querySelector('button, [role="button"]'); if(q){ try{ q.focus({preventScroll:true}); }catch(e){} } }
+      return;
+    }
+    if(c.cool>0){ try{ forceReviewAllQueued(); }catch(e){} var d2=$('srs-drill-container'); if(d2){ try{ d2.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){} } return; }
+    try{ switchTab('bank'); }catch(e){}
+  };
+  paint();
+}
+function paint(){
+  var t=$('srs-cta-t'), b=$('srs-cta'); if(!t||!b) return;
+  var c=counts(), txt, idle=false;
+  if(c.due>0){ txt='\u25b6 Review <b>'+c.due+'</b> due now'; }
+  else if(c.cool>0){ txt='\u23f3 <b>'+c.cool+'</b> in cooldown \u00b7 review now'; idle=true; }
+  else { txt='Nothing due \u00b7 practise in the bank'; idle=true; }
+  if(t.innerHTML!==txt) t.innerHTML=txt;
+  b.classList.toggle('idle',idle);
+}
+function kick(){ build(); paint(); }
+window.addEventListener('load',function(){ setTimeout(kick,600) });
+document.addEventListener('click',function(){ setTimeout(kick,120) },true);
+setInterval(function(){ if(!document.getElementById('view-srs')||document.getElementById('view-srs').classList.contains('hidden')) return; kick(); },2000);
+(function boot(n){
+  if(!$('srs-stat-due')){ if((n||0)<60) setTimeout(function(){ boot((n||0)+1) },250); return }
+  build();
+  var d=$('srs-drill-container'); if(d&&window.MutationObserver) new MutationObserver(function(){ paint() }).observe(d,{childList:true,subtree:true});
+  var sd=$('srs-stat-due'); if(sd&&window.MutationObserver) new MutationObserver(function(){ paint() }).observe(sd,{childList:true,characterData:true,subtree:true});
 })(0);
 })();
 </script>
