@@ -9707,7 +9707,7 @@ function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a
 const cloud=()=>window.S3CLOUD&&S3CLOUD.on&&S3CLOUD.fbx&&S3CLOUD.fbx();
 const me=()=>S.SESS();
 const MOUNT={};
-function place(host){const here=Object.keys(MOUNT).map(k=>MOUNT[k]).filter(n=>n.dataset.host===host.id).sort((a,b)=>a.dataset.o-b.dataset.o);const tops=here.filter(n=>+n.dataset.o<90),ends=here.filter(n=>+n.dataset.o>=90);let i=0;tops.forEach(n=>{if(host.children[i]!==n)host.insertBefore(n,host.children[i]||null);i++});if(ends.length){const ch=[...host.children],tail=ch.slice(-ends.length);if(tail.length!==ends.length||ends.some((n,j)=>tail[j]!==n))ends.forEach(n=>host.appendChild(n))}}
+function place(host){const here=Object.keys(MOUNT).map(k=>MOUNT[k]).filter(n=>n.dataset.host===host.id).sort((a,b)=>a.dataset.o-b.dataset.o);const tops=here.filter(n=>+n.dataset.o<90),ends=here.filter(n=>+n.dataset.o>=90);let i=Array.prototype.filter.call(host.children,function(c){return c.dataset&&c.dataset.s3pin==="1"}).length;tops.forEach(n=>{if(host.children[i]!==n)host.insertBefore(n,host.children[i]||null);i++});if(ends.length){const ch=[...host.children],tail=ch.slice(-ends.length);if(tail.length!==ends.length||ends.some((n,j)=>tail[j]!==n))ends.forEach(n=>host.appendChild(n))}}
 function box(view,id,order){const host=$('view-'+view);if(!host)return null;let n=MOUNT[id];if(!n){n=document.createElement('div');n.id='s3e-'+id;n.style.cssText='margin-bottom:14px';n.dataset.o=order||0;n.dataset.host=host.id;MOUNT[id]=n;new MutationObserver(()=>place(host)).observe(host,{childList:true})}place(host);return n}
 const loading=v=>{v.innerHTML='<div class="s3sub" style="padding:20px">Loading... ⏳</div>'};
 const card=(h,st)=>'<div class="bg-white rounded-2xl border p-5" style="'+(st||'')+'">'+h+'</div>';
@@ -15132,9 +15132,10 @@ function studentsDecorate(){
 var repMode='class';
 function reportsDecorate(){
  var v=$('view-report');if(!v)return;
- var ex=q('.s3seg',v);
- if(ex){if(v.firstElementChild!==ex)v.insertBefore(ex,v.firstElementChild);paintSeg();return}
- var seg=document.createElement('div');seg.className='s3seg';
+ /* Idempotent: once the switch is in the view, only refresh its state. Re-inserting it on
+    every pass fought the card ordering in place() and looped forever (v138). */
+ if(q('.s3seg',v)){paintSeg();return}
+ var seg=document.createElement('div');seg.className='s3seg';seg.setAttribute('data-s3pin','1');seg.setAttribute('data-s3dec','1');
  seg.innerHTML='<button type="button" data-m="class">Class</button><button type="button" data-m="student">Student</button>';
  qa('button',seg).forEach(function(b){
   b.onclick=function(){var m=b.getAttribute('data-m');if(m===repMode)return;repMode=m;
@@ -15155,9 +15156,12 @@ function paintSeg(){
 
 /* ---------- run a decorator after every render of a teacher view ---------- */
 var HOOKS={dash:dashAdvanced,students:studentsDecorate,report:reportsDecorate};window.__s3Hooks=HOOKS;window.__s3Decorate=decorate;
+var __decBusy=0;
 function decorate(id){
  var f=HOOKS[id];if(!f)return;
- try{f()}catch(e){}
+ if(__decBusy)return;                 /* a decorator must never re-enter itself */
+ __decBusy=1;
+ try{f()}catch(e){}finally{__decBusy=0}
 }
 function watch(){
  var main=q('main');if(!main)return setTimeout(watch,300);
@@ -15165,6 +15169,7 @@ function watch(){
  new MutationObserver(function(muts){
   for(var i=0;i<muts.length;i++){
    var t=muts[i].target;
+   if(t&&t.closest&&t.closest('[data-s3dec]'))continue;   /* our own decoration markup: never a reason for another pass */
    var sec=t&&t.closest?t.closest('section[id^=view-]'):null;
    if(sec&&HOOKS[sec.id.slice(5)]){decorate(sec.id.slice(5));continue}
    if(t&&t.id&&t.id.indexOf('view-')===0&&HOOKS[t.id.slice(5)])decorate(t.id.slice(5));
