@@ -7095,16 +7095,26 @@ const D={read:null,write:null,err:{}};let cur=null,filt={unit:'all',type:'all',l
 const UT={1:"Inside the World of Care",2:"The Power of Machines",3:"Protect Nature, Protect Future",4:"Marine Life",5:"From Muscles to Mindset",6:"Let's Hang Out!",7:"At the Airport",8:"A Journey Through Time",9:"The Universe's Mysteries",10:"People's Hospitality & Kindness",11:"Literature",12:"University Life & Career Choices"};
 const uid=()=>{const s=S.SESS();return s?(s.id||'teacher'):'guest'};
 const key=()=>'s3rw_'+uid();
+/* batch 4: a quiet line so the student can see how many coach tries they have used today.
+   The Apps Script does not send a remaining count, so this counts the calls made from this device. */
+function coachUse(){try{return S.ls.get('s3coach_'+uid()+'_'+S.dayKey(),0)||0}catch(e){return 0}}
+function coachBump(){try{const k='s3coach_'+uid()+'_'+S.dayKey(),v=coachUse()+1;S.ls.set(k,v);return v}catch(e){return 0}}
+function coachLine(){const v=coachUse();return '<div class="s3sub" id="s3-coach-tries" style="margin-top:2px">Coach tries today: '+v+'</div>'}
 const store=()=>S.ls.get(key(),{read:{},write:{},draft:{}});
 const save=o=>S.ls.set(key(),o);
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function load(kind){if(D[kind])return Promise.resolve(D[kind]);
- return fetch(kind==='read'?'reading.json':'writing.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{D[kind]=j.items;delete D.err[kind];return D[kind]}).catch(()=>{D.err[kind]=1;return null})}
+ /* batch 4: one automatic retry, then the student gets a Try again button */
+ const url=kind==='read'?'reading.json':'writing.json';
+ const once=()=>fetch(url).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{if(!j||!j.items)throw 0;D[kind]=j.items;delete D.err[kind];return D[kind]});
+ return once().catch(()=>new Promise(r=>setTimeout(r,800)).then(once)).catch(()=>{D.err[kind]=1;return null})}
 function say(t){try{speakText(t)}catch(e){}}
 const sp=(kind,id,i)=>'<button class="s3btn ghost" style="padding:3px 9px;flex:none" onclick="s3RW.say(\''+kind+'\',\''+id+'\','+i+')">🔊</button>';
 function head(t,sub){return '<div class="bg-white rounded-2xl border p-4" style="margin-bottom:14px"><div class="s3h" style="font-size:16px">'+t+'</div><div class="s3sub">'+sub+'</div></div>'}
 function unitSel(){return '<select class="s3in" style="max-width:260px" onchange="s3RW.setUnit(this.value)"><option value="all">All units</option>'+Object.keys(UT).map(n=>'<option value="'+n+'"'+(String(filt.unit)===n?' selected':'')+'>Unit '+n+': '+esc(UT[n])+'</option>').join('')+'</select>'}
-function notLoaded(kind){return '<div class="bg-white rounded-2xl border p-5">'+(D.err[kind]?'Could not load the '+(kind==='read'?'reading passages':'writing tasks')+'. Make sure '+(kind==='read'?'reading.json':'writing.json')+' is uploaded next to index.html, and open the site from its web address.':'Loading…')+'</div>'}
+function notLoaded(kind){const nm=kind==='read'?'reading passages':'writing tasks';
+ if(!D.err[kind]){const sk='<div class="bg-white rounded-2xl border p-4" style="margin-bottom:10px"><div style="height:18px;width:55%;border-radius:8px;background:var(--surf2);margin-bottom:10px"></div><div style="height:12px;width:88%;border-radius:8px;background:var(--surf2);margin-bottom:8px"></div><div style="height:12px;width:42%;border-radius:8px;background:var(--surf2)"></div></div>';return sk+sk+sk}
+ return '<div class="bg-white rounded-2xl border p-5" style="text-align:center"><div style="font-size:30px">📡</div><div class="s3h" style="font-size:16px;margin-top:4px">Couldn\'t load the '+nm+'.</div><div class="s3sub" style="margin:6px 0 14px">Check your connection, then try again. Nothing you have done is lost.</div><button class="s3btn" onclick="s3RW.retry(\''+kind+'\')">Try again</button> <button class="s3btn ghost" onclick="switchTab(\'home\')">Back to Home</button></div>'}
 
 /* ---------- Reading ---------- */
 function renderRead(){const v=$('view-read');cur='read';if(!D.read){v.innerHTML=head('📖 Reading','Read a passage, then answer the questions.')+notLoaded('read');load('read').then(()=>{if(cur==='read')renderRead()});return}
@@ -7156,14 +7166,14 @@ function backWrite(){open=null;renderWrite()}
 /* ===== WRITING COACH (Gemini, optional; the normal model-answer flow is unchanged) ===== */
 const WC={url:'https://script.google.com/macros/s/AKfycbybb3qX3KLFUr_uaxt0jhYy-WZErn2E4DWeNCoyqdgGOort6SUVFz7-j3IpjnXcCs75/exec',busy:false,
  key(){return 's3wc_'+uid()},
- async ask(t,text){if(!WC.url||!navigator.onLine||!window.S3CLOUD||!S3CLOUD.idToken)return{ok:false,error:'off'};
+ async ask(t,text){if(!WC.url)return{ok:false,error:'off'};if(!navigator.onLine)return{ok:false,error:'offline'};if(!window.S3CLOUD||!S3CLOUD.idToken)return{ok:false,error:'auth'};coachBump();
   try{const idToken=await S3CLOUD.idToken();if(!idToken)return{ok:false,error:'auth'};const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),40000);
    const r=await fetch(WC.url,{method:'POST',body:JSON.stringify({idToken,mode:'writing',kind:t.type,prompt:t.prompt,points:t.points||[],range:t.range||'',text}),signal:ctl.signal});clearTimeout(tm);const j=await r.json();
    if(!j||!j.ok)return{ok:false,error:(j&&j.error)||'bad'};const x=j.result||{};if(typeof x.grammar!=='number'||typeof x.content!=='number')return{ok:false,error:'old'};return{ok:true,r:x}}catch(e){return{ok:false,error:'net'}}},
- why(e){return e==='student_limit'?'You used all your coach tries for today. Come back tomorrow.':e==='auth'?'Please log in again to use the coach.':e==='old'?'The coach is not ready yet. Ask your teacher.':'The coach is not available now. You can still compare with the model answer.'},
+ why(e){return e==='student_limit'?'You used all your coach tries for today. Come back tomorrow, or compare your answer with the model answer.':e==='auth'?'Log in again to use the coach.':e==='offline'?'You are offline. Connect to the internet to use the writing coach.':e==='off'?'The writing coach is off right now. Ask your teacher.':e==='old'?'The coach is not ready yet. Ask your teacher.':'The coach is not available right now. Try again in a moment, or compare your answer with the model answer.'},
  stars(n){n=Math.max(0,Math.min(5,Math.round(+n||0)));return '<span style="color:#f59e0b;letter-spacing:1px">'+'★'.repeat(n)+'</span><span style="opacity:.25;letter-spacing:1px">'+'★'.repeat(5-n)+'</span>'},
  card(){if(!open||!open.t||open.t.type==='Dialogue')return '';if(!WC.url)return '';
-  return '<div class="bg-white rounded-2xl border p-5" style="margin-top:14px"><div class="s3h" style="font-size:15px">🤖 Writing Coach</div><div class="s3sub" style="margin-bottom:8px">Write at least 25 words, then get stars and tips like in the exam. The coach shows your mistakes. Your answer stays yours.</div><button class="s3btn" id="wc-go" onclick="s3WC.go()">Check my writing</button><div id="wc-box" style="margin-top:10px">'+(open.wc?WC.draw(open.wc):'')+'</div></div>'},
+  return '<div class="bg-white rounded-2xl border p-5" style="margin-top:14px"><div class="s3h" style="font-size:15px">🤖 Writing Coach</div><div class="s3sub" style="margin-bottom:8px">Write at least 25 words, then get stars and tips like in the exam. The coach shows your mistakes. Your answer stays yours.</div>'+coachLine()+'<button class="s3btn" id="wc-go" onclick="s3WC.go()">Check my writing</button><div id="wc-box" style="margin-top:10px">'+(open.wc?WC.draw(open.wc):'')+'</div></div>'},
  draw(x){const tot=x.content+x.organisation+x.grammar+x.vocabulary,st=Math.round(tot/4);
   const row=(n,v)=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:14px"><span>'+n+'</span><span>'+WC.stars(v)+'</span></div>';
   const mis=(x.mistakes||[]).slice(0,8).map(m=>'<div style="padding:8px 0;border-top:1px solid var(--bd);font-size:14px;line-height:1.5"><span style="color:#e11d48;text-decoration:line-through">'+esc(m.wrong||'')+'</span> → <b style="color:var(--ok)">'+esc(m.right||'')+'</b><div class="s3sub">'+esc(m.why||'')+'</div></div>').join('');
@@ -7172,10 +7182,12 @@ const WC={url:'https://script.google.com/macros/s/AKfycbybb3qX3KLFUr_uaxt0jhYy-W
   (mis?'<div class="s3lbl" style="margin-top:10px">Mistakes to fix</div>'+mis:'<div style="margin-top:10px;font-size:14px">No clear mistakes. Well done!</div>')+
   (x.tip?'<div style="margin-top:10px;padding:8px 10px;background:var(--surf2);border-radius:10px;font-size:14px">💡 '+esc(x.tip)+'</div>':'')+
   '<div class="s3sub" style="margin-top:8px">The coach is an AI and can make mistakes. Your teacher has the last word.</div></div>'},
- async go(){if(WC.busy||!open)return;const e=$('w-text'),b=$('wc-box'),btn=$('wc-go');const text=e?e.value.trim():'';
+ async go(){if(!open)return;if(WC.busy){const bx=$('wc-box');if(bx)bx.innerHTML='<div class=\'s3sub\'>The coach is still reading your writing. Usually 10 to 20 seconds.</div>';return}
+  const e=$('w-text'),b=$('wc-box'),btn=$('wc-go');const text=e?e.value.trim():'';
   if(wc(text)<25){b.innerHTML='<div class="s3sub">Write at least 25 words first.</div>';return}
-  WC.busy=true;btn.disabled=true;btn.textContent='Reading your writing… ⏳';b.innerHTML='';
+  WC.busy=true;btn.disabled=true;btn.textContent='Reading your writing… ⏳';b.innerHTML='<div class=\'s3sub\'>Usually 10 to 20 seconds. You can keep reading your text.</div>';
   const j=await WC.ask(open.t,text.slice(0,2500));WC.busy=false;const b2=$('wc-box'),btn2=$('wc-go');if(btn2){btn2.disabled=false;btn2.textContent='Check my writing again'}
+ try{const tl=document.getElementById('s3-coach-tries');if(tl)tl.textContent='Coach tries today: '+coachUse()}catch(e){}
   if(!b2)return;if(!j.ok){b2.innerHTML='<div class="s3sub" style="color:#e11d48">'+esc(WC.why(j.error))+'</div>';return}
   const x=j.r;['content','organisation','grammar','vocabulary'].forEach(k=>x[k]=Math.max(0,Math.min(5,Math.round(+x[k]||0))));open.wc=x;b2.innerHTML=WC.draw(x);
   try{const o=S.ls.get(WC.key(),{}),old=o[open.t.id];o[open.t.id]={tot:x.content+x.organisation+x.grammar+x.vocabulary,t:Date.now()};S.ls.set(WC.key(),o);
@@ -7210,7 +7222,8 @@ function dsave(){const t=open.t,A=dAns();let sc=0;t.turns.forEach((r,i)=>{if(r.b
 function examSet(units){if(!D.read)return[];const pool=D.read.filter(p=>!units||!units.length||units.includes(Number(p.unit)));if(!pool.length)return[];const p=shuffle(pool)[0];
  return shuffle(p.qs.map((q,i)=>q)).map((q,i)=>{const idx=shuffle(q.o.map((_,j)=>j));return{id:p.id+'-'+(p.qs.indexOf(q)+1),question:q.q,options:idx.map(j=>q.o[j]),answer:idx.indexOf(q.a),explanation:q.e,category:'Reading',unit:p.unit,passage:p.text,passageTitle:p.title}})}
 
-window.s3RW={renderRead,renderWrite,openRead,pickRead,backRead,openWrite,backWrite,typing,reveal,finishWrite,examSet,load,ready:()=>!!D.read,
+window.s3RW={renderRead,renderWrite,openRead,pickRead,backRead,openWrite,backWrite,typing,reveal,finishWrite,examSet,load,
+ retry(kind){delete D.err[kind];D[kind]=null;if(kind==='read')renderRead();else renderWrite()},ready:()=>!!D.read,
  setUnit:v=>{filt.unit=v;cur==='read'?renderRead():renderWrite()},setType:t=>{filt.type=t;renderWrite()},setLv:l=>{filt.lv=l;renderWrite()},dtype,dcheck,dman,dretry,dsave,
  say:(k,id,i)=>{if(k==='p')say(D.read.find(x=>x.id===id).text[i]);else if(k==='q')say(open.qs[i].q);else if(k==='d'){const t=D.write.find(x=>x.id===id).turns[i];say(t.blank?t.model:t.text)}else if(k==='m')say(D.write.find(x=>x.id===id).model.split(/\n\n/)[i])}};
 })();
@@ -7396,10 +7409,10 @@ window.s3PlBox=P=>{if(!P)return '';return '<div style="margin:12px 0;padding:10p
 
 /* ===== GEMINI COACH (optional; falls back to local scoring) ===== */
 const GEM={topic:'',url:'https://script.google.com/macros/s/AKfycbybb3qX3KLFUr_uaxt0jhYy-WZErn2E4DWeNCoyqdgGOort6SUVFz7-j3IpjnXcCs75/exec',lim:30,
- async ask(p){if(!GEM.url||!navigator.onLine||!window.S3CLOUD||!S3CLOUD.idToken)return{ok:false,error:'disabled'};
+ async ask(p){if(!GEM.url)return{ok:false,error:'off'};if(!navigator.onLine)return{ok:false,error:'offline'};if(!window.S3CLOUD||!S3CLOUD.idToken)return{ok:false,error:'auth'};if(p&&p.mode&&p.mode!=='tts')coachBump();
   try{const idToken=await S3CLOUD.idToken();if(!idToken)return{ok:false,error:'auth'};const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),p.audio?45000:20000);
-   const r=await fetch(GEM.url,{method:'POST',body:JSON.stringify(Object.assign({idToken},p)),signal:ctl.signal});clearTimeout(t);const j=await r.json();return j&&j.ok?j:{ok:false,error:(j&&j.error)||'bad'}}catch(e){return{ok:false,error:'network'}}},
- why(e){return e==='student_limit'?'You used all your coach tries for today. Come back tomorrow.':e==='auth'?'Please log in again to use the coach.':e==='disabled'?'The coach needs internet and a student login. Check your connection and log in again.':'The coach is not available now. Your normal score above still counts. (code: '+String(e||'unknown').slice(0,40)+')'},
+   const r=await fetch(GEM.url,{method:'POST',body:JSON.stringify(Object.assign({idToken},p)),signal:ctl.signal});clearTimeout(t);const j=await r.json();return j&&j.ok?j:{ok:false,error:(j&&j.error)||'bad'}}catch(e){return{ok:false,error:'net'}}},
+ why(e){return e==='student_limit'?'You used all your coach tries for today. Come back tomorrow, or keep practising without the coach.':e==='auth'?'Log in again to use the coach.':e==='offline'?'You are offline. Connect to the internet to talk to the coach.':e==='off'?'The coach is off right now. Ask your teacher.':e==='old'?'The coach is not ready yet. Ask your teacher.':'The coach is not available right now. Try again in a moment. Your normal score above still counts.'},
  rec(ms){return new Promise((res,rej)=>{const AC=window.AudioContext||window.webkitAudioContext;if(!navigator.mediaDevices||!AC)return rej(new Error('nomic'));
   const get=n=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).catch(e=>{if(n>0&&e&&e.name!=='NotAllowedError'&&e.name!=='SecurityError')return new Promise(r=>setTimeout(r,700)).then(()=>get(n-1));throw e});
   get(3).then(st=>{const ctx=new AC(),src=ctx.createMediaStreamSource(st),pr=ctx.createScriptProcessor(4096,1,1),mute=ctx.createGain(),buf=[];let done=false;mute.gain.value=0;try{ctx.resume()}catch(e){}
@@ -7458,14 +7471,17 @@ window.s3dgPick=function(v){try{if(v==='phone'){localStorage.setItem('s3dgOff','
  try{S3DG.stop();coachSay('Hi! I am your English coach. Let us practice together.')}catch(e){}};
 
 function spCoachStop(){if(GEM.recStop)GEM.recStop()}
-function spCoach(){if(!SP)return;const it=SP.items[SP.i],m=$('sp-m'),a=$('sp-a');if(!GEM.url||SP.coachBusy)return;SP.coachBusy=1;const keep=a.innerHTML,sp=SP,idx=SP.i;
+function spCoach(){if(!SP)return;const it=SP.items[SP.i],m=$('sp-m'),a=$('sp-a');
+ if(!GEM.url){if(m)m.innerHTML='The coach is off right now. Ask your teacher.';return}
+ if(SP.coachBusy){if(m)m.innerHTML='The coach is still listening to you. Give it a few more seconds.';return}
+ SP.coachBusy=1;const keep=a.innerHTML,sp=SP,idx=SP.i;
  try{if(rec)rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
  m.innerHTML='🎙️ Recording… say the sentence now, then press Done.';a.innerHTML=btn('⏹ Done speaking','s3Game.spCoachStop()');
  GEM.rec(12000).then(async au=>{if(SP!==sp||SP.i!==idx)return;a.innerHTML='';m.innerHTML='🤖 The coach is listening… this can take up to 20 seconds.';
   const r=await GEM.ask({mode:'feedback',question:'Repeat this sentence clearly: '+it.t,transcript:SP.heard||'',words:spWords(it.t).slice(0,20),audio:au.data,mime:au.mime});
   if(SP!==sp||SP.i!==idx)return;SP.coachBusy=0;a.innerHTML=keep;
   if(!r.ok){m.innerHTML=esc(GEM.why(r.error));return}
-  const x=r.result||{};try{if(S.isStudent()&&x.score!=null){const p=S.getProg(uid()),o=p.spk||{n:0,sum:0,sets:0,self:0,best:0},c=o.cf||{n:0,p:0,g:0,v:0,f:0,s:0};c.n++;c.p+=+x.pronunciation||0;c.g+=+x.grammar||0;c.v+=+x.vocabulary||0;c.f+=+x.fluency||0;c.s+=+x.score||0;c.last=Date.now();o.cf=c;p.spk=o;S.saveProg(p)}}catch(e){}m.innerHTML='<b style="font-size:16px">🤖 Coach: '+esc(String(x.score!=null?x.score:'?'))+'/10</b><div style="font-size:13px;margin:4px 0">Pronunciation <b style="color:#f59e0b">'+rpStars(x.pronunciation)+'</b><br>Grammar <b style="color:#f59e0b">'+rpStars(x.grammar)+'</b><br>Vocabulary <b style="color:#f59e0b">'+rpStars(x.vocabulary)+'</b><br>Fluency <b style="color:#f59e0b">'+rpStars(x.fluency)+'</b></div>'+(x.good?'👍 '+esc(x.good)+'<br>':'')+(x.fix?'✏️ '+esc(x.fix)+'<br>':'')+(x.better?'💬 '+esc(x.better):'')+'<div class="s3sub" style="margin-top:4px">AI feedback can make mistakes.</div>'
+  const x=r.result||{};try{if(S.isStudent()&&x.score!=null){const p=S.getProg(uid()),o=p.spk||{n:0,sum:0,sets:0,self:0,best:0},c=o.cf||{n:0,p:0,g:0,v:0,f:0,s:0};c.n++;c.p+=+x.pronunciation||0;c.g+=+x.grammar||0;c.v+=+x.vocabulary||0;c.f+=+x.fluency||0;c.s+=+x.score||0;c.last=Date.now();o.cf=c;p.spk=o;S.saveProg(p)}}catch(e){}m.innerHTML='<b style="font-size:16px">🤖 Coach: '+esc(String(x.score!=null?x.score:'?'))+'/10</b><div style="font-size:13px;margin:4px 0">Pronunciation <b style="color:#f59e0b">'+rpStars(x.pronunciation)+'</b><br>Grammar <b style="color:#f59e0b">'+rpStars(x.grammar)+'</b><br>Vocabulary <b style="color:#f59e0b">'+rpStars(x.vocabulary)+'</b><br>Fluency <b style="color:#f59e0b">'+rpStars(x.fluency)+'</b></div>'+(x.good?'👍 '+esc(x.good)+'<br>':'')+(x.fix?'✏️ '+esc(x.fix)+'<br>':'')+(x.better?'💬 '+esc(x.better):'')+'<div class="s3sub" style="margin-top:4px">AI feedback can make mistakes.</div><div class="s3sub" style="margin-top:2px">Coach tries today: '+coachUse()+'</div>'
  }).catch(e=>{if(SP!==sp||SP.i!==idx)return;SP.coachBusy=0;a.innerHTML=keep;const n=e&&e.name,msg=e&&e.message;m.innerHTML=msg==='silent'?'I could not hear any sound. Move the phone closer, speak louder, and press Coach feedback again.':(n==='NotAllowedError'||n==='SecurityError')?'The microphone is blocked. Allow the microphone for this site in the browser settings, then try again.':(n==='NotReadableError'||n==='AbortError')?'The microphone is busy. Wait a second and press Coach feedback again.':'The microphone is not available. Allow it for this site and try again.'})}
 
 const RPU=['Inside the World of Care','The Power of Machines','Protect Nature, Protect Future','Marine Life','Smart Choices','Our Heritage','Health and Lifestyle','Technology and Communication','Travel and Culture','Work and Careers','Science and Discovery','Global Issues'];
@@ -7674,12 +7690,20 @@ function spDraw(){if(GEM.recStop)GEM.recStop();clean();const it=SP.items[SP.i];S
  '<div style="display:flex;gap:10px"><button class="s3btn ghost" style="flex:1;padding:15px 8px;font-size:15px;border-radius:16px" onclick="s3Game.spHear()">🔊 Hear it</button>'+(SP.can?'<button class="s3btn" id="sp-b" style="flex:1;padding:15px 8px;font-size:15px;border-radius:16px" onclick="s3Game.spRec()">🎤 Say it</button>':'')+'</div>'+
  '<div id="sp-m" class="s3sub" style="margin-top:12px;line-height:1.6">'+(SP.can?'Listen first, then press Say it and repeat the sentence.':'')+'</div><div id="sp-a" style="margin-top:10px"></div>';
  ov('🗣️ Speaking practice',card(head+body)+'<div style="text-align:center">'+btn('Stop and exit','s3Game.close()',1)+'</div>');
- if(!SP.can)spManual(!(window.SpeechRecognition||window.webkitSpeechRecognition)?'This browser cannot listen to you (for example Safari on iPhone). Use Chrome on Android for scoring. You can still practise:':'You are offline, so scoring is off. You can still practise:');
+ if(!SP.can)spManual(!(window.SpeechRecognition||window.webkitSpeechRecognition)?'Scoring needs Chrome on Android. On this phone you can still practise: say the sentence, then check yourself.':'You are offline, so scoring is off. Connect to the internet for a score, or say the sentence and check yourself.');
  }
 function spHear(){if(SP)say(SP.items[SP.i].t)}
-function spManual(msg){const m=$('sp-m'),a=$('sp-a');if(!m||!a)return;m.innerHTML=msg+'<br>Listen, say the sentence aloud 2 times, then check yourself.';a.innerHTML=btn('✅ I said it clearly','s3Game.spSelf(1)')+btn('Again','s3Game.spHear()',1)}
+function spManual(msg){const m=$('sp-m'),a=$('sp-a');if(!m||!a)return;m.innerHTML=msg+'<div class="s3sub" style="margin-top:6px">Listen, say the sentence aloud twice, then check yourself. There is no score here, so nothing can be marked wrong.</div>';a.innerHTML=btn('✅ I said it clearly','s3Game.spSelf(1)')+btn('🔁 Again','s3Game.spHear()',1)+btn('Next ▶','s3Game.spSkip()',1)}
 function spSelf(){if(!SP)return;SP.res.push({pct:-1,self:1});spAdvance()}
-function spRec(){if(!SP)return;if(window.s3RecStop&&s3RecStop())return;const R=window.SpeechRecognition||window.webkitSpeechRecognition,m=$('sp-m'),a=$('sp-a'),b=$('sp-b');
+function spSkip(){if(!SP)return;SP.res.push({pct:-1,self:1});spAdvance()}
+function spAllow(){try{localStorage.setItem('s3mic_ok','1')}catch(e){}if(SP)SP.micNo=0;spRec()}
+function spNoMic(){try{localStorage.setItem('s3mic_ok','0')}catch(e){}if(!SP)return;SP.micNo=1;const m=$('sp-m'),a=$('sp-a');if(m)m.innerHTML='No problem. You can practise without the microphone and check yourself.';if(a)a.innerHTML=btn('✅ I said it clearly','s3Game.spSelf(1)')+btn('🔁 Again','s3Game.spHear()',1)+btn('Next ▶','s3Game.spSkip()',1)}
+function spHow(){const m=$('sp-m'),a=$('sp-a');if(!m||!a)return;m.innerHTML='<b>Allow the microphone in 3 steps</b><div style="margin-top:6px;line-height:1.7">1. Tap the lock or the site icon in the address bar.<br>2. Open Permissions (or Site settings) and set Microphone to Allow.<br>3. Reload the page, then press Say it again.</div>';a.innerHTML=btn('🎤 I did it, try again','s3Game.spRec()')+btn('Skip self-check ✅','s3Game.spSelf()',1)}
+function spRec(){if(!SP)return;if(window.s3RecStop&&s3RecStop())return;
+ /* batch 4: explain before the browser asks, once per device */
+ let micOk=false;try{micOk=localStorage.getItem('s3mic_ok')==='1'}catch(e){}
+ if(!micOk&&!SP.micNo){const m0=$('sp-m'),a0=$('sp-a');if(m0&&a0){m0.innerHTML='We will listen while you speak to check your pronunciation. <b>Your voice is not saved.</b>';a0.innerHTML=btn('🎤 Allow microphone','s3Game.spAllow()')+btn('Not now','s3Game.spNoMic()',1)}return}
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition,m=$('sp-m'),a=$('sp-a'),b=$('sp-b');
  try{speechSynthesis.cancel()}catch(e){}
  try{rec=s3Rec(R,{m:m,lang:(typeof state!=='undefined'&&state.voiceAccent==='en-GB')?'en-GB':'en-US'});let got=false;
   if(b)b.textContent='⏹ Tap when done';m.textContent='Speak now…';
@@ -7688,8 +7712,8 @@ function spRec(){if(!SP)return;if(window.s3RecStop&&s3RecStop())return;const R=w
    $('sp-t').innerHTML=spHtml(t,best.hit);const ok=best.pct>=70;
    m.innerHTML='I heard: <b>'+esc(bh)+'</b><br><b style="font-size:16px;color:'+(ok?'var(--ok,#16a34a)':'#e11d48')+'">'+best.pct+'%</b> '+(best.pct>=90?'Excellent! 🌟':ok?'Good job! ✅':'Try again. Red words were missing or unclear.')+'<div class="s3sub" style="margin-top:4px">Approximate score. The app can mishear you even when you spoke well.</div>';
    a.innerHTML=btn('🎤 Try again','s3Game.spRec()',ok)+btn(SP.i>=7?'Finish ▶':'Next ▶','s3Game.spNext()',!ok)+btn('🔊 Hear it','s3Game.spHear()',1)+(GEM.url?btn('🤖 Coach feedback','s3Game.spCoach()',1):'')};
-  rec.onerror=ev=>{got=true;const c=ev&&ev.error;if(c==='not-allowed'||c==='service-not-allowed')m.innerHTML='The microphone is blocked. Allow the microphone for this site in the browser settings, then try again.';else if(c==='no-speech')m.innerHTML='I did not hear anything. Press Say it and speak louder.';else if(c==='network')m.innerHTML='No internet for speech recognition. Check your connection.';else m.innerHTML='I could not hear you. Try again.';
-   a.innerHTML=btn('🎤 Try again','s3Game.spRec()')+btn('Skip self-check ✅','s3Game.spSelf()',1)};
+  rec.onerror=ev=>{got=true;const c=ev&&ev.error;if(c==='not-allowed'||c==='service-not-allowed')m.innerHTML='The microphone is blocked, so the app cannot hear you. Allow the microphone for this site, then press Try again.';else if(c==='no-speech')m.innerHTML='I did not hear anything. Press Say it and speak louder.';else if(c==='network')m.innerHTML='No internet for speech recognition. Check your connection.';else m.innerHTML='I could not hear you. Try again.';
+   a.innerHTML=btn('🎤 Try again','s3Game.spRec()')+btn('How to allow','s3Game.spHow()',1)+btn('Skip self-check ✅','s3Game.spSelf()',1)};
   rec.onnomatch=()=>{got=true;m.innerHTML='I could not understand. Try again, a little slower.'};
   rec.onend=()=>{const b2=$('sp-b');if(b2)b2.textContent='🎤 Say it';if(!got&&m&&m.textContent==='Speak now…')m.innerHTML='I did not hear anything. Press Say it and try again.'};rec.start()}
  catch(e){m.innerHTML='The microphone is not available.';a.innerHTML=btn('✅ I said it (self-check)','s3Game.spSelf()')}}
@@ -7718,7 +7742,7 @@ function s3AiBox(K){let h='';const q=K.rp,c=K.cf,f=(a,n)=>{const x=a/n;return is
  const d=K.dl,o=K.oc;if(d&&d.n)h+='<div style="margin-top:8px;font-size:13px"><b>🎭 Dialogues</b> ('+d.n+' done)<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><span class="s3pill">Average '+t10(d.s,d.n)+'</span></div>'+(d.u?'<div class="s3sub" style="margin-top:4px">Units: '+Object.keys(d.u).sort((a,b)=>a-b).map(u=>'U'+u).join(', ')+'</div>':'')+'</div>';
  if(o&&o.n)h+='<div style="margin-top:8px;font-size:13px"><b>🗨️ Open conversations</b> ('+o.n+' done, '+o.t+' turns)<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><span class="s3pill">Grammar '+f(o.g,o.n)+'</span><span class="s3pill">Vocabulary '+f(o.v,o.n)+'</span></div></div>';
  return h?h+'<div class="s3sub" style="margin-top:4px">AI scores are approximate and only a guide.'+(q&&q.last?' Last role-play '+new Date(q.last).toLocaleDateString()+'.':'')+'</div>':''}
-window.s3Game={drawMenu,gtab,menuGroups,spProg,spCoachStop,voiceMenu,dlMenu,dlListen,dlPlay,dlHide,dlRole,dlSay,dlHint,dlSkip,dlNext,dlEnd,ocMenu,ocStart,ocRetry,ocRec,ocHear,ocEnd,spCoach,rpRetry,rpMenu,rpStart,rpRec,rpHear,rpEnd,spk:spMenu,spStart,spHear,spRec,spNext,spSelf,rec:recStart,open:menu,menu,close,back:function(){ovBackStep(false)},speed,lives,match,ans:gans,mpick,place:placeStart,placeGo,pans,hear,speak,spDone,retake,placeInfo:()=>readPlace()};
+window.s3Game={drawMenu,gtab,menuGroups,spProg,spCoachStop,voiceMenu,spSkip,spAllow,spNoMic,spHow,dlMenu,dlListen,dlPlay,dlHide,dlRole,dlSay,dlHint,dlSkip,dlNext,dlEnd,ocMenu,ocStart,ocRetry,ocRec,ocHear,ocEnd,spCoach,rpRetry,rpMenu,rpStart,rpRec,rpHear,rpEnd,spk:spMenu,spStart,spHear,spRec,spNext,spSelf,rec:recStart,open:menu,menu,close,back:function(){ovBackStep(false)},speed,lives,match,ans:gans,mpick,place:placeStart,placeGo,pans,hear,speak,spDone,retake,placeInfo:()=>readPlace()};
 })();
 
 </script>
@@ -15132,6 +15156,9 @@ function studentsDecorate(){
 var repMode='class';
 function reportsDecorate(){
  var v=$('view-report');if(!v)return;
+ /* Class | Student is a teacher control: a student's own report never shows it */
+ var stu=false;try{stu=!!(window.S3&&S3.isStudent&&S3.isStudent())}catch(e){}
+ if(stu){var own=q('.s3seg',v);if(own)own.style.display='none';return}
  /* Idempotent: once the switch is in the view, only refresh its state. Re-inserting it on
     every pass fought the card ordering in place() and looped forever (v138). */
  if(q('.s3seg',v)){paintSeg();return}
