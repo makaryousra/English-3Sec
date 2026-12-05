@@ -216,12 +216,24 @@ function fam(l){l=String(l||'');if(location.protocol==='file:')return null;if(/^
 function el(){if(!A){A=new Audio();try{A.preservesPitch=true}catch(e){}}return A}
 function unlock(){document.removeEventListener('touchend',unlock,true);document.removeEventListener('click',unlock,true);try{var a=el();a.src=SIL;var p=a.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}
 document.addEventListener('touchend',unlock,true);document.addEventListener('click',unlock,true);
-function load(f,force){if(idx[f]&&!force)return Promise.resolve(idx[f]);if(pend[f]&&!force)return pend[f];
- var url='audio_index_'+f+'.json?v=125';
+function load(f,force){sweepCache();if(idx[f]&&!force)return Promise.resolve(idx[f]);if(pend[f]&&!force)return pend[f];
+ var url='audio_index_'+f+'.json?v=128';
  var LK='s3aix_'+f,last=0;try{last=+localStorage.getItem(LK)||0}catch(x){}var fresh=!force&&Date.now()-last<43200000;
  var mkn=function(){return fetch(url,{cache:force?'reload':'no-cache'}).then(function(r){if(!r.ok)throw 0;try{var c=r.clone();if(window.caches)caches.open('s3-aidx').then(function(ch){return ch.put(url,c)}).catch(function(){})}catch(e){}return r.json()}).then(function(j){idx[f]=j;try{localStorage.setItem(LK,String(Date.now()))}catch(x){}return j})};
  var p=(!force&&window.caches?caches.open('s3-aidx').then(function(ch){return ch.match(url)}).then(function(m){if(!m)return mkn();return m.json().then(function(j){if(!idx[f])idx[f]=j;if(!fresh)mkn().catch(function(){});return idx[f]})}).catch(function(){return mkn()}):mkn()).catch(function(){return idx[f]||null});
  pend[f]=p;p.then(function(j){if(!j&&pend[f]===p)delete pend[f]});return p}
+var CU={us:0,uk:0},cidx={},cpend={},cback={},vcache=0;
+/* v128: own-property key lookup, so a text hashing to constructor/toString can never match a prototype member. */
+function own(ix,k){return !!(ix&&ix.m&&Object.prototype.hasOwnProperty.call(ix.m,k))}
+/* v128: drop cache entries from older ?v= releases once per page load. */
+function sweepCache(){if(vcache||!window.caches)return;vcache=1;caches.open('s3-aidx').then(function(ch){return ch.keys().then(function(ks){ks.forEach(function(r){if(/\/audio_index_[^/]*\.json/.test(r.url)&&r.url.indexOf('?v=128')<0)ch.delete(r).catch(function(){})})})}).catch(function(){})}
+function useUnit(n){n=parseInt(n,10)||0;if(n>0){CU.us=n;CU.uk=n}}
+/* v127: per-unit index chunks, so the first sound of a question needs about 30 KB instead of the whole index. Missing key or failed fetch falls back to the full index. */
+function loadChunk(f,n){var kk=f+'_u'+n;if(cidx[kk])return Promise.resolve(cidx[kk]);if(cpend[kk])return cpend[kk];if(cback[kk]&&Date.now()<cback[kk])return Promise.resolve(null);sweepCache();
+ var url='audio_index_'+f+'_u'+n+'.json?v=128';var LK='s3aixc_'+kk,last=0;try{last=+localStorage.getItem(LK)||0}catch(x){}var fresh=Date.now()-last<43200000;
+ var mkn=function(){return fetch(url,{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;try{var c=r.clone();if(window.caches)caches.open('s3-aidx').then(function(ch){return ch.put(url,c)}).catch(function(){})}catch(e){}return r.json()}).then(function(j){cidx[kk]=j;try{localStorage.setItem(LK,String(Date.now()))}catch(x){}return j})};
+ var pr=(window.caches?caches.open('s3-aidx').then(function(ch){return ch.match(url)}).then(function(m){if(!m)return mkn();return m.json().then(function(j){if(!cidx[kk])cidx[kk]=j;if(!fresh)mkn().catch(function(){});return cidx[kk]})}).catch(function(){return mkn()}):mkn()).catch(function(){return cidx[kk]||null});
+ cpend[kk]=pr;pr.then(function(j){if(!j&&cpend[kk]===pr)delete cpend[kk];if(!j)cback[kk]=Date.now()+60000;else delete cback[kk]});return pr}
 function waitIdx(f,ms){var p=load(f);return Promise.race([p,new Promise(function(r){setTimeout(function(){r(null)},ms)})])}
 var bad={},rangeBad=0,blocks={},bkeys=[],BLOCK=160000;
 function mk(k,ab){var u=URL.createObjectURL(new Blob([ab],{type:'audio/mpeg'}));
@@ -279,21 +291,26 @@ function clip2(f,ix,e,k,pk,off,len){
 window.s3Pill=function(msg,retry,alt){var p=document.getElementById('s3-pill');var LD=document.getElementById('ls-load');if(LD){if(msg&&!retry&&/^\u23f3/.test(msg)){LD.textContent=msg;LD.style.display='block';if(p)p.remove();return}LD.style.display='none'}if(!msg){if(p)p.remove();return}
  if(!p){p=document.createElement('div');p.id='s3-pill';p.style.cssText='position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:99999;background:#0f172a;color:#fff;border-radius:999px;padding:10px 16px;font:600 14px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;max-width:92vw';document.body.appendChild(p)}
  p.textContent=msg;if(retry){var b=document.createElement('button');b.textContent='Try again';b.style.cssText='background:#6366f1;color:#fff;border:0;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer';b.onclick=function(){window.s3Pill();retry()};p.appendChild(b);if(alt){var a2=document.createElement('button');a2.textContent='Phone voice';a2.style.cssText='background:#475569;color:#fff;border:0;border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer';a2.onclick=function(){window.s3Pill();alt()};p.appendChild(a2)}clearTimeout(window.__pillT);window.__pillT=setTimeout(function(){window.s3Pill()},20000);var x=document.createElement('button');x.textContent='✕';x.style.cssText='background:none;color:#fff;border:0;cursor:pointer';x.onclick=function(){window.s3Pill()};p.appendChild(x)}};
-window.S3A={why:'',fam:fam,key:H,
+window.S3A={why:'',fam:fam,key:H,useUnit:useUnit,
  stop:function(){if(A){try{A.onended=A.onerror=null;A.pause()}catch(e){}}},
  probe:function(){return A?{t:A.currentTime,e:A.ended,p:A.paused}:null},
- prefetch:function(f){if(f&&location.protocol!=='file:')load(f)},
- prime:function(f,text){if(!f||!text||location.protocol==='file:')return Promise.resolve(false);var key=H(String(text).toLowerCase());return waitIdx(f,20000).then(function(ix){var e=ix&&ix.m[key];return e?clip(f,ix,e).then(function(u){return!!u}):false}).catch(function(){return false})},/* v89: download one clip into the clip cache without playing it */
- play:function(f,text,rate,isCur,cb){S3A.why='miss';S3A.why2='';if(Date.now()<rangeBad){S3A.why='net';S3A.why2='range200';return Promise.resolve(false)}
+ prefetch:function(f){if(!f||location.protocol==='file:')return;var ch=CU[f]||0;if(ch)loadChunk(f,ch).catch(function(){});else load(f)},
+ prime:function(f,text){if(!f||!text||location.protocol==='file:')return Promise.resolve(false);var key=H(String(text).toLowerCase());
+  function fromIx(ix){var e=own(ix,key)?ix.m[key]:null;return e?clip(f,ix,e).then(function(u){return!!u}):false}
+  var ch=CU[f]||0;if(!ch)return waitIdx(f,20000).then(fromIx).catch(function(){return false});
+  return Promise.race([loadChunk(f,ch),new Promise(function(r){setTimeout(function(){r(null)},2500)})]).then(function(ci){if(own(ci,key))return fromIx(ci);if(idx[f])return fromIx(idx[f]);return false}).catch(function(){return false})},/* v89/v127: download one clip into the clip cache without playing it; unit chunk first, full index as fallback */
+ play:function(f,text,rate,isCur,cb){var t0=Date.now();S3A.why='miss';S3A.why2='';if(Date.now()<rangeBad){S3A.why='net';S3A.why2='range200';return Promise.resolve(false)}
   var key=H(String(text).toLowerCase());
-  function go(ix){var e=ix&&ix.m[key];if(!e)return Promise.resolve(null);
+  function go(ix){var e=own(ix,key)?ix.m[key]:null;if(!e)return Promise.resolve(null);
    return clip(f,ix,e).then(function(u){if(!u){S3A.why='net';S3A.why2=S3A.why2||'clip';return false}if(!isCur())return true;
     var a=el();a.onended=function(){if(isCur()&&cb)cb()};a.onerror=null;a.src=u;a.playbackRate=rate||1;
     var p=a.play();return p&&p.then?p.then(function(){return true},function(){return false}):true})}
-  return waitIdx(f,20000).then(function(ix){if(!ix){S3A.why='net';S3A.why2='index';return false}
+  var fullPath=function(){var bud=Math.max(8000,20000-(Date.now()-t0));return waitIdx(f,bud).then(function(ix){if(!ix){S3A.why='net';S3A.why2='index';return false}
    return go(ix).then(function(r){if(r!==null)return r;
     if(ix._fresh)return false;
-    return load(f,true).then(function(j){if(!j)return false;j._fresh=1;return go(j).then(function(r2){return r2===null?false:r2})})})})}};
+    return load(f,true).then(function(j){if(!j)return false;j._fresh=1;return go(j).then(function(r2){return r2===null?false:r2})})})})};
+  var ch=CU[f]||0;if(!ch)return fullPath();
+  return Promise.race([loadChunk(f,ch),new Promise(function(r){setTimeout(function(){r(null)},2500)})]).then(function(ci){if(!own(ci,key))return fullPath();return go(ci).then(function(r){return r!==null?r:fullPath()})}).catch(function(){return fullPath()})}};
 try{if(window.speechSynthesis){var oc=speechSynthesis.cancel.bind(speechSynthesis);speechSynthesis.cancel=function(){window.S3A.stop();return oc()}}}catch(e){}
 })();
 </script>
@@ -5725,7 +5742,8 @@ window.speakText=speak;
   return S3A.prime(f,t).then(function(ok){if(!ok)fail()},fail)}
  function pump(){if(run)return;run=1;(function nx(){if(!queue.length||document.hidden||sv()){run=0;return}one(queue.shift()).then(function(){setTimeout(nx,120)})})()}
  function fireQs(qs){var out=[];qs.forEach(function(q){if(q)texts(q).forEach(function(t){out.push(t)})});queue=out;pump();return qs.length}
- function fire(art){var arts=[art],n=art.nextElementSibling;while(n&&arts.length<=AHEAD){if(n.tagName==='ARTICLE')arts.push(n);n=n.nextElementSibling}
+ function fire(art){try{var _q0=qOf(String(art.id).replace('q-card-',''));if(_q0&&window.S3A&&S3A.useUnit)S3A.useUnit(_q0.unit!=null?_q0.unit:_q0.u)}catch(e){}
+  var arts=[art],n=art.nextElementSibling;while(n&&arts.length<=AHEAD){if(n.tagName==='ARTICLE')arts.push(n);n=n.nextElementSibling}
   return fireQs(arts.map(function(a){return qOf(String(a.id).replace('q-card-',''))}))}
  function fireFocus(id){var L=(typeof getFilteredQuestions==='function')?getFilteredQuestions(true):(state.displayOrder||[]),j=-1;for(var i=0;i<L.length;i++){if(String(L[i].id)===String(id)){j=i;break}}if(j<0)return 0;return fireQs(L.slice(j,j+AHEAD+1))}
  setInterval(function(){try{if(document.hidden||sv()||!window.S3A||!S3A.prime)return;var a=null,fc=document.querySelector('#qb3-focus-card article'),vb=document.getElementById('view-bank'),focus=!!(fc&&fc.offsetParent&&vb&&vb.classList.contains('qb3-focus')&&!vb.classList.contains('hidden'));
@@ -12169,6 +12187,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
     if(!seeded){ seeded=true; var fu=firstUnanswered(L,cpOf()); idx=fu>-1?fu:0; }
     idx=Math.max(0,Math.min(idx,L.length-1));
     var q=L[idx];
+    try{if(window.S3A&&S3A.useUnit)S3A.useUnit(q.unit!=null?q.unit:q.u)}catch(e){}
     host.innerHTML=buildQuestionCardHTML(q, idx+1, false, false);
     $('qb3-fcount').textContent='Question '+(idx+1)+' of '+L.length;
     $('qb3-fmid').textContent=(idx+1)+' / '+L.length;
