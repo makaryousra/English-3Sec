@@ -205,7 +205,7 @@ html.s3-boot-out #s3-splash{opacity:0}
 @media (prefers-reduced-motion:reduce){#s3-splash i{animation:none!important}}
 </style>
 <style id="s3-track-css">.s3nav:not(.open) #tab-track:not(.active){display:none!important}.s3nav:not(.open) #tab-dash:not(.active){display:none!important}@media print{body.print-track header,body.print-track #stats-ribbon,body.print-track #translator-bar,body.print-track #filter-section,body.print-track .trk-noprint,body.print-track .s3chip{display:none!important}body.print-track #view-track{display:block!important}}</style>
-</head>
+<link rel="manifest" href="./manifest.json"></head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900"><div id="s3-splash" aria-hidden="true"><i></i><span>E-Squad | Mr. Makaryous</span><div id="s3-quote" style="max-width:300px;text-align:center;background:var(--surf,#fff);color:var(--tx,#0f172a);border:1.5px solid var(--ac,#4f46e5);border-radius:16px;padding:10px 14px;font:600 13px/1.5 system-ui,sans-serif"><span id="s3-quote-t"></span><div style="font-size:11px;opacity:.65;margin-top:4px;font-weight:700">- Mr. Makaryous</div></div><script>window.S3QUOTES=["English is not a subject. It's a cheat code for life. Let's level up.","Three seconds a question, one giant leap for your English.","Mistakes are proof you're playing. Wrong answers are welcome here.","Your brain is the controller. English is the game. Press start.","Nobody was born speaking English. Everyone in this squad is mid-quest.","Learn one word a day and the dictionary starts getting nervous.","In this squad, 'I don't know' just means 'not yet'.","Grades fade. English stays. Let's build the part that stays."];window.S3Q=S3QUOTES[Math.floor(Math.random()*S3QUOTES.length)];document.getElementById("s3-quote-t").textContent="\u201c"+S3Q+"\u201d";</script></div></div>
 <script id="s3-audio">
 /* Real US/UK neural voices, lazy loaded. Nothing is fetched until the first time a sound is played. */
@@ -15910,6 +15910,75 @@ setInterval(function(){ if(!document.getElementById('view-srs')||document.getEle
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(boot,0)}); else setTimeout(boot,0);
   window.addEventListener('resize',apply); window.addEventListener('orientationchange',function(){setTimeout(apply,250)});
+})();
+</script>
+<style id="s3-qc-hdr-css">
+/* v145 · the app header row (hamburger, ES3 logo and name, rank chip, gear) is
+   hidden while the phone is in Focus practice, both orientations, and the card
+   takes the space. It comes back on a single tap at the top edge, and always
+   the moment Focus mode ends, the filters sheet opens, List mode is used or the
+   tab changes. 16px of the gain stays as a clear, empty tap band above the row. */
+body.s3-qc-hid>header{display:none!important}
+body.qb3-fm.s3-qc.s3-qc-hid:not(.qb3-fopen) #qb3-fbar{margin-top:16px!important}
+#s3-qc-top{position:fixed;top:0;left:0;right:0;height:16px;z-index:99960;background:transparent;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+</style>
+<script id="s3-qc-hdr-js">
+/* v145 · hides the header only while the phone is in Focus practice. The state
+   is re-derived from the app's own flags (body.qb3-fm, #view-bank.qb3-focus,
+   body.qb3-fopen, the tab) on every class change and every tap, so the header
+   cannot stay hidden once any of them changes. Nothing is moved out of the
+   header and no handler is replaced: the drawer and the settings sheet are
+   opened exactly as before. */
+(function(){
+  'use strict';
+  var hid=false, pinUntil=0, strip=null, tmr=null;
+  function phone(){
+    try{ return matchMedia('(max-width:639px)').matches || matchMedia('(max-height:520px) and (min-aspect-ratio:1/1)').matches }
+    catch(e){ return innerWidth<=639 || (innerHeight<=520 && innerWidth>innerHeight) }
+  }
+  function focus(){
+    try{ var b=document.body;
+      return b.classList.contains('qb3-fm') && !b.classList.contains('qb3-fopen') && phone()
+        && !!document.querySelector('#view-bank.qb3-focus:not(.hidden)');
+    }catch(e){ return false }
+  }
+  function mk(){ if(strip&&strip.parentNode) return;
+    strip=document.createElement('div'); strip.id='s3-qc-top';
+    strip.setAttribute('aria-label','Show the app header'); strip.setAttribute('role','button');
+    strip.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); reveal(); },true);
+    document.body.appendChild(strip);
+  }
+  function rm(){ if(strip&&strip.parentNode) strip.parentNode.removeChild(strip); strip=null }
+  function set(v){ if(v===hid) return; hid=v; try{ document.body.classList.toggle('s3-qc-hid',v) }catch(e){}
+    if(v) mk(); else rm(); }
+  function sync(){ set(focus() && Date.now()>=pinUntil) }
+  function reveal(){ pinUntil=Date.now()+8000; sync(); clearTimeout(tmr); tmr=setTimeout(sync,8300) }
+  /* a tap anywhere in the top 44px that is not a real control also brings it
+     back, so the target is the whole top band, not only the 16px strip */
+  function tapRule(e){
+    if(!hid) return;
+    var y=(e.clientY!=null?e.clientY:(e.touches&&e.touches[0]?e.touches[0].clientY:999));
+    if(y>44) return;
+    var el=e.target;
+    if(el&&el.closest&&el.closest('button,a,input,select,textarea,label,[onclick],[role=button]')) return;
+    e.preventDefault(); e.stopPropagation(); reveal();
+  }
+  document.addEventListener('click',tapRule,true);
+  document.addEventListener('click',function(){ setTimeout(sync,40) },false);
+  function bind(){
+    try{
+      if(window.MutationObserver&&document.body){
+        new MutationObserver(function(){ sync() }).observe(document.body,{attributes:true,attributeFilter:['class']});
+        var vb=document.getElementById('view-bank');
+        if(vb) new MutationObserver(function(){ sync() }).observe(vb,{attributes:true,attributeFilter:['class']});
+        var vq=document.getElementById('view-quiz');
+        if(vq) new MutationObserver(function(){ sync() }).observe(vq,{attributes:true,attributeFilter:['class']});
+      }
+    }catch(e){}
+  }
+  function boot(){ bind(); sync(); setTimeout(function(){ bind(); sync() },1200) }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(boot,0)}); else setTimeout(boot,0);
+  window.addEventListener('resize',sync); window.addEventListener('orientationchange',function(){ setTimeout(sync,250) });
 })();
 </script>
 </body>
