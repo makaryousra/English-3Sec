@@ -15772,6 +15772,76 @@ setInterval(function(){ if(!document.getElementById('view-srs')||document.getEle
 })(0);
 })();
 </script>
+
+<style id="s3-qc-hdr-css">
+/* v145 · the app header row (hamburger, ES3 logo and name, rank chip, gear) is
+   hidden while the phone is in Focus practice, both orientations, and the card
+   takes the space. It comes back on a single tap at the top edge, and always
+   the moment Focus mode ends, the filters sheet opens, List mode is used or the
+   tab changes. 16px of the gain stays as a clear, empty tap band above the row. */
+body.s3-qc-hid>header{display:none!important}
+body.qb3-fm.s3-qc.s3-qc-hid:not(.qb3-fopen) #qb3-fbar{margin-top:16px!important}
+#s3-qc-top{position:fixed;top:0;left:0;right:0;height:16px;z-index:99960;background:transparent;touch-action:manipulation;-webkit-tap-highlight-color:transparent;cursor:pointer}
+</style>
+<script id="s3-qc-hdr-js">
+/* v145 · hides the header only while the phone is in Focus practice. The state
+   is re-derived from the app's own flags (body.qb3-fm, #view-bank.qb3-focus,
+   body.qb3-fopen, the tab) on every class change and every tap, so the header
+   cannot stay hidden once any of them changes. Nothing is moved out of the
+   header and no handler is replaced: the drawer and the settings sheet are
+   opened exactly as before. */
+(function(){
+  'use strict';
+  var hid=false, pinUntil=0, strip=null, tmr=null;
+  function phone(){
+    try{ return matchMedia('(max-width:639px)').matches || matchMedia('(max-height:520px) and (min-aspect-ratio:1/1)').matches }
+    catch(e){ return innerWidth<=639 || (innerHeight<=520 && innerWidth>innerHeight) }
+  }
+  function focus(){
+    try{ var b=document.body;
+      return b.classList.contains('qb3-fm') && !b.classList.contains('qb3-fopen') && phone()
+        && !!document.querySelector('#view-bank.qb3-focus:not(.hidden)');
+    }catch(e){ return false }
+  }
+  function mk(){ if(strip&&strip.parentNode) return;
+    strip=document.createElement('div'); strip.id='s3-qc-top';
+    strip.setAttribute('aria-label','Show the app header'); strip.setAttribute('role','button');
+    strip.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation(); reveal(); },true);
+    document.body.appendChild(strip);
+  }
+  function rm(){ if(strip&&strip.parentNode) strip.parentNode.removeChild(strip); strip=null }
+  function set(v){ if(v===hid) return; hid=v; try{ document.body.classList.toggle('s3-qc-hid',v) }catch(e){}
+    if(v) mk(); else rm(); }
+  function sync(){ set(focus() && Date.now()>=pinUntil) }
+  function reveal(){ pinUntil=Date.now()+8000; sync(); clearTimeout(tmr); tmr=setTimeout(sync,8300) }
+  /* a tap anywhere in the top 44px that is not a real control also brings it
+     back, so the target is the whole top band, not only the 16px strip */
+  function tapRule(e){
+    if(!hid) return;
+    var y=(e.clientY!=null?e.clientY:(e.touches&&e.touches[0]?e.touches[0].clientY:999));
+    if(y>44) return;
+    var el=e.target;
+    if(el&&el.closest&&el.closest('button,a,input,select,textarea,label,[onclick],[role=button]')) return;
+    e.preventDefault(); e.stopPropagation(); reveal();
+  }
+  document.addEventListener('click',tapRule,true);
+  document.addEventListener('click',function(){ setTimeout(sync,40) },false);
+  function bind(){
+    try{
+      if(window.MutationObserver&&document.body){
+        new MutationObserver(function(){ sync() }).observe(document.body,{attributes:true,attributeFilter:['class']});
+        var vb=document.getElementById('view-bank');
+        if(vb) new MutationObserver(function(){ sync() }).observe(vb,{attributes:true,attributeFilter:['class']});
+        var vq=document.getElementById('view-quiz');
+        if(vq) new MutationObserver(function(){ sync() }).observe(vq,{attributes:true,attributeFilter:['class']});
+      }
+    }catch(e){}
+  }
+  function boot(){ bind(); sync(); setTimeout(function(){ bind(); sync() },1200) }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(boot,0)}); else setTimeout(boot,0);
+  window.addEventListener('resize',sync); window.addEventListener('orientationchange',function(){ setTimeout(sync,250) });
+})();
+</script>
 <style id="s3-qc-css">
 /* v145 · compact top on the phone Focus practice screen.
    The bank strip (Back + streak), the "Question N of M" line, the two duplicate
@@ -15834,6 +15904,14 @@ setInterval(function(){ if(!document.getElementById('view-srs')||document.getEle
   body.qb3-fm.s3-qc #qb3-focus #qb3-focus-card{flex:1 1 auto;min-height:0;overflow-y:auto}
   body.qb3-fm.s3-qc #qb3-focus .qb3-fnav{flex:none}
 }
+/* very narrow phones (320-379px): the row wraps onto a second line instead of
+   running off the right edge, so nothing is ever cut or scrolls sideways */
+@media (max-width:379px){
+  body.qb3-fm.s3-qc:not(.qb3-fopen) #qb3-fbar{flex-wrap:wrap!important;gap:4px!important;row-gap:4px!important;padding:0 0 3px!important}
+  body.qb3-fm.s3-qc:not(.qb3-fopen) #qb3-fbar>#s3-bk-back{padding:5px 8px!important}
+  body.qb3-fm.s3-qc:not(.qb3-fopen) #qb3-fbar>#qb3-fflt{margin-left:0!important}
+  body.qb3-fm.s3-qc:not(.qb3-fopen) #qb3-fbar>.qb3-ftrack{flex:1 1 40px}
+}
 </style>
 <script id="s3-qc-js">
 /* v145 · moves the strip's Back/streak, the counter and the whole
@@ -15843,9 +15921,20 @@ setInterval(function(){ if(!document.getElementById('view-srs')||document.getEle
 (function(){
   'use strict';
   var SEL=['s3-bk-back','s3-bk-streak','qb3-fcount','cm-tg','cm-st','qb3-fflt'];
-  var home={}, on=false, mo=null;
+  var home={}, on=false, mo=null, snaps=[], t0=0;
   function $(i){return document.getElementById(i)}
   function node(s){ return document.getElementById(s) }
+  function snap(n){
+    var p=n&&n.parentNode; if(!p) return;
+    var i,S=null;
+    for(i=0;i<snaps.length;i++){ if(snaps[i].p===p){ S=snaps[i]; break } }
+    if(!S){ S={p:p,list:[]}; var ch=p.children; for(var j=0;j<ch.length;j++) S.list.push(ch[j]); snaps.push(S); return }
+    for(i=0;i<S.list.length;i++){ if(S.list[i]===n) return }
+    /* a button the app created after the snapshot: remember where it sits now */
+    var ix=0, kids=p.children;
+    for(i=0;i<kids.length;i++){ if(kids[i]===n) break; ix++ }
+    S.list.splice(ix,0,n);
+  }
   function phone(){
     try{
       return window.matchMedia('(max-width:639px)').matches
@@ -15870,38 +15959,88 @@ setInterval(function(){ if(!document.getElementById('view-srs')||document.getEle
     var w=want(), bar=$('qb3-fbar');
     if(w&&!bar) w=false;
     if(w){
-      if(!on){ on=true; document.body.classList.add('s3-qc') }
-      for(var i=0;i<SEL.length;i++){
-        var n=node(SEL[i]); if(!n) continue;
-        if(!document.body.contains(n) || n.parentNode!==bar){
-          if(!home[SEL[i]]) home[SEL[i]]={p:n.parentNode,n:n.nextSibling};
-          bar.appendChild(n);
-        }
+      if(!on){ on=true; t0=Date.now(); document.body.classList.add('s3-qc') }
+      /* snapshot each row we borrow from, with all of its children, before the
+         first move: the restore replays that order, so the buttons come back
+         exactly where the app had them even when several leave the same row */
+      /* the Class/star pair is created by the app a moment after Focus opens.
+         Wait for the row to be complete (or 1.5s) so the order we record is the
+         app's own order and not a half-built one. */
+      var i,n,a,b,f,grp=true,tchr=!!(node('cm-tg')||node('cm-st'));
+      if(tchr){
+        a=node('cm-tg'); b=node('cm-st'); f=node('qb3-fflt');
+        grp=!!(a&&b&&f&&a.parentNode===f.parentNode&&b.parentNode===f.parentNode);
+        if(!grp&&t0&&Date.now()-t0>1500) grp=true;
+      }
+      for(i=0;i<SEL.length;i++){
+        if(!grp&&(SEL[i]==='cm-tg'||SEL[i]==='cm-st'||SEL[i]==='qb3-fflt')) continue;
+        n=node(SEL[i]); if(!n||!n.parentNode||n.parentNode===bar) continue;
+        snap(n);
+      }
+      for(i=0;i<SEL.length;i++){
+        if(!grp&&(SEL[i]==='cm-tg'||SEL[i]==='cm-st'||SEL[i]==='qb3-fflt')) continue;
+        n=node(SEL[i]); if(!n) continue;
+        if(n.parentNode!==bar) bar.appendChild(n);
       }
       count();
     } else if(on){
       on=false; document.body.classList.remove('s3-qc');
-      for(var k=0;k<SEL.length;k++){
-        var e=node(SEL[k]), o=home[SEL[k]];
-        if(e&&o&&o.p&&o.p.isConnected&&e.parentNode!==o.p){ try{ o.p.insertBefore(e,o.n&&o.n.parentNode===o.p?o.n:null); }catch(x){ o.p.appendChild(e); } }
+      /* put every borrowed button back in its row, in the recorded order */
+      var z,q,t,S,P,list,idx,nd,anchor,cand;
+      /* rank the three controls the app builds itself in the order it builds
+         them (star, Class, Filters); anything else keeps its recorded slot */
+      var rank={'cm-st':0,'cm-tg':1,'qb3-fflt':2};
+      for(z=0;z<snaps.length;z++){
+        S=snaps[z]; P=S.p; if(!P||!P.isConnected) continue;
+        list=S.list;
+        var todo=[];
+        for(q=0;q<list.length;q++){ nd=list[q]; if(nd&&nd.parentNode===bar) todo.push({n:nd,i:q,r:(nd.id&&rank[nd.id]!=null)?rank[nd.id]:null}) }
+        todo.sort(function(A,B){
+          if(A.r!=null&&B.r!=null) return A.r-B.r;
+          if(A.r!=null||B.r!=null) return A.r==null?1:-1;
+          return A.i-B.i;
+        });
+        for(q=0;q<todo.length;q++){
+          nd=todo[q].n; anchor=null;
+          for(t=todo[q].i+1;t<list.length;t++){ cand=list[t]; if(cand&&cand.parentNode===P){ anchor=cand; break } }
+          try{ P.insertBefore(nd, anchor||null) }catch(x){ P.appendChild(nd) }
+        }
       }
-      count();
+      tidy(); count();
     }
+  }
+  /* the app builds star, Class, Filters in that order at the head of their row;
+     after a restore make sure that is the order they sit in */
+  function tidy(){
+    var st=node('cm-st'), cl=node('cm-tg'), f=node('qb3-fflt');
+    if(!st||!cl||!f) return;
+    var p=f.parentNode; if(!p||st.parentNode!==p||cl.parentNode!==p) return;
+    var anchor=null, ch=p.children, i, c;
+    for(i=0;i<ch.length;i++){ c=ch[i];
+      if(c!==st&&c!==cl&&c!==f&&(''+(c.className||'')).indexOf('qb3-vt')>-1){ anchor=c; break }
+    }
+    if(!anchor) anchor=f.nextSibling;
+    try{ p.insertBefore(st,anchor||null); p.insertBefore(cl,anchor||null); p.insertBefore(f,anchor||null) }catch(e){}
   }
   function watch(){
     var c=$('qb3-fcount');
     if(c&&!mo&&window.MutationObserver){ mo=new MutationObserver(function(){ count() }); mo.observe(c,{childList:true,characterData:true,subtree:true}) }
   }
-  var moB=null, moV=null, vbEl=null;
+  var moB=null, moV=null, vbEl=null, moF=null, frEl=null;
   function bind(){
     var vb=$('view-bank');
     if(vb!==vbEl&&window.MutationObserver){
       vbEl=vb;
-      if(vb&&!moV){ moV=new MutationObserver(function(){ apply(); watch() }); moV.observe(vb,{childList:true}) }
-      else if(vb&&moV){ moV.disconnect(); moV.observe(vb,{childList:true}) }
+      if(vb&&!moV){ moV=new MutationObserver(function(){ apply(); watch() }); moV.observe(vb,{childList:true,subtree:true}) }
+      else if(vb&&moV){ moV.disconnect(); moV.observe(vb,{childList:true,subtree:true}) }
     }
     if(!moB&&window.MutationObserver&&document.body){
       moB=new MutationObserver(function(){ bind(); apply(); watch() }); moB.observe(document.body,{attributes:true,attributeFilter:['class']});
+    }
+    var fr=document.querySelector('#qb3-focus .qb3-fright');
+    if(fr&&fr!==frEl&&window.MutationObserver){ frEl=fr;
+      if(!moF){ moF=new MutationObserver(function(){ apply() }); moF.observe(fr,{childList:true}) }
+      else { moF.disconnect(); moF.observe(fr,{childList:true}) }
     }
   }
   function boot(){
