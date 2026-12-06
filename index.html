@@ -4236,22 +4236,29 @@ window.S3REMAP={V:V,blob:remapBlob};
     // =========================================================================
     function updateSRSOnAnswer(questionId, isCorrect) {
       const current = state.srsMap[questionId];
+      // v130f: every entry records where it came from. o:'w' = born from a wrong answer,
+      // o:'c' = born from a correct answer. Mastered and the review queue keep working exactly
+      // as v130, so no student's Mastered number moves; My Mistakes lists only o:'w'.
+      // Entries saved before this change have no o, and they are the ones already listed, so a
+      // missing o is read as 'w'.
       if (!isCorrect) {
         // Wrong answer -> enter Spaced-Repetition Queue at level 0 with 3-min cooldown
         state.srsMap[questionId] = {
           level: 0,
           consecutiveCorrect: 0,
-          nextReviewAt: Date.now() + SRS_COOLDOWN_MS
+          nextReviewAt: Date.now() + SRS_COOLDOWN_MS,
+          o: 'w'
         };
       } else {
         // Mastered = 3 correct answers in a row (MASTER_N). A first-try correct counts as the 1st.
         const MASTER_N = 3;
         if (current && current.level === 2) return; // already mastered
+        const src = current ? (current.o || 'w') : 'c';
         const newStreak = ((current && current.consecutiveCorrect) || 0) + 1;
         if (newStreak >= MASTER_N) {
-          state.srsMap[questionId] = { level: 2, consecutiveCorrect: MASTER_N, nextReviewAt: null };
+          state.srsMap[questionId] = { level: 2, consecutiveCorrect: MASTER_N, nextReviewAt: null, o: src };
         } else {
-          state.srsMap[questionId] = { level: 1, consecutiveCorrect: newStreak, nextReviewAt: Date.now() + SRS_COOLDOWN_MS };
+          state.srsMap[questionId] = { level: 1, consecutiveCorrect: newStreak, nextReviewAt: Date.now() + SRS_COOLDOWN_MS, o: src };
         }
       }
     }
@@ -4751,7 +4758,7 @@ window.S3REMAP={V:V,blob:remapBlob};
       saveState();
       updateStats();
 
-      const updatedEntry = state.srsMap[questionId];
+      const updatedEntry = state.srsMap[questionId] || { level: 0, consecutiveCorrect: 0 };
       if (isCorrect && updatedEntry.level === 2) {
         showToast("🏆 Graduated! Question Mastered (3/3 Streak)!");
       } else if (isCorrect) {
@@ -6531,6 +6538,42 @@ api.ans=i=>{if(Q.ans!=null||Q.end)return;const q=Q.qs[Q.i];Q.ans=i;const ok=i===
 window.addEventListener('beforeunload',stop);
 })();
 </script>
+<script id="s3-round">
+/* one shared round list per class for every "pick a student" surface.
+   Keyed by student id (duplicate names are two people), reset per day and per session,
+   remembering the last picked student so a new round never opens with the same one. */
+(function(){
+const K='s3_round_v1';
+const get=()=>{try{const v=localStorage.getItem(K);return v?JSON.parse(v):{}}catch(e){return {}}};
+const put=o=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}};
+const day=()=>{try{return (window.S3&&S3.dayKey)?S3.dayKey():new Date().toISOString().slice(0,10)}catch(e){return ''}};
+function state(cls){const o=get();let st=o[cls];const d=day();
+ if(!st||st.d!==d){const last=st&&st.last||null;st={d:d,done:[],skip:[],last:last,n:0};o[cls]=st;put(o)}
+ st.done=st.done||[];st.skip=st.skip||[];return st}
+function save(cls,st){const o=get();o[cls]=st;put(o)}
+function rnd(){try{return crypto.getRandomValues(new Uint32Array(1))[0]/4294967296}catch(e){return Math.random()}}
+window.s3Round={
+ state:state,
+ reset(cls){const st=state(cls);st.done=[];st.skip=[];save(cls,st);return st},
+ pick(cls,people){
+  if(!people||!people.length)return{none:true};
+  const st=state(cls),ids=people.map(x=>String(x.id));
+  st.done=st.done.filter(i=>ids.indexOf(i)>=0);st.skip=st.skip.filter(i=>ids.indexOf(i)>=0);
+  let pool=people.filter(x=>st.done.indexOf(String(x.id))<0&&st.skip.indexOf(String(x.id))<0),fresh=false;
+  if(!pool.length){pool=people.filter(x=>st.done.indexOf(String(x.id))<0);if(pool.length)st.skip=[]}
+  if(!pool.length){st.done=[];st.skip=[];pool=people.slice();fresh=true;
+   if(pool.length>1&&st.last){const q=pool.filter(x=>String(x.id)!==String(st.last));if(q.length)pool=q}}
+  if(!pool.length)return{none:true};
+  const who=pool[Math.floor(rnd()*pool.length)];
+  st.done.push(String(who.id));st.last=String(who.id);st.n=(st.n||0)+1;save(cls,st);
+  return{id:who.id,name:who.name,fresh:fresh}},
+ skip(cls,id){if(id==null)return;const st=state(cls);if(st.skip.indexOf(String(id))<0)st.skip.push(String(id));save(cls,st)},
+ unmark(cls,id){if(id==null)return;const st=state(cls);st.done=st.done.filter(i=>i!==String(id));save(cls,st)},
+ count(cls,people){const st=state(cls),ids=(people||[]).map(x=>String(x.id));
+  return{done:st.done.filter(i=>ids.indexOf(i)>=0).length,total:ids.length,last:st.last||null}}
+};
+})();
+</script>
 <script id="s3-picker">
 (function(){
 const $=id=>document.getElementById(id);
@@ -6538,19 +6581,40 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const KR='s3_roster_v1',KS='s3_picker_v1',TLIM=30;
 const jget=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const R_=()=>((window.S3&&S3.CLS&&S3.CLS().students)||[]).map(s=>({c:s.cls||'',n:s.name})).filter(r=>r.c&&r.n);
+const R_=()=>((window.S3&&S3.CLS&&S3.CLS().students)||[]).map(s=>({id:s.id,c:s.cls||'',n:s.name})).filter(r=>r.c&&r.n);
 const QK='s3_award_q';let AQ=jget(QK,[]),aBusy=false,awMsg='';
 const cloudOn=()=>!!(window.S3CLOUD&&S3CLOUD.on&&S3CLOUD.award);
-function award(op){if(!op||!op.uid||!cloudOn())return;AQ.push(op);jset(QK,AQ);flushQ()}
+let awHold='';
+/* v130f: a point is never dropped in silence. If the student cannot be matched, the point is
+   kept in the queue and the teacher is told, instead of the screen showing points and the
+   account staying at zero. */
+function award(op){if(!op)return;
+ if(!cloudOn()){awHold='Points stay on this device (online accounts are off).';if(host())s3Picker.render();return}
+ if(!op.uid){awHold='Not saved to '+(op.name||'this student')+': the account could not be matched. The point is kept.';AQ.push(op);jset(QK,AQ);if(host())s3Picker.render();return}
+ awHold='';AQ.push(op);jset(QK,AQ);flushQ()}
 async function flushQ(){if(aBusy||!AQ.length)return;aBusy=true;
- while(AQ.length){const op=AQ[0];try{await S3CLOUD.award(op);AQ.shift();jset(QK,AQ);awMsg=op.undo?('↩ Undone for '+op.name):('☁️ Saved to '+op.name+"'s account"+(op.n?' · '+(op.n>0?'+':'')+op.n+' XP':'')+(op.wrong?' · question added to Review my mistakes':''))}catch(e){if(e&&e.code==='not-found'){AQ.shift();jset(QK,AQ);continue}break}}
+ while(AQ.length){const i=AQ.findIndex(o=>o&&o.uid&&!o.bad);if(i<0)break;const op=AQ[i];
+  try{await S3CLOUD.award(op);AQ.splice(i,1);jset(QK,AQ);awHold='';awMsg=op.undo?('↩ Undone for '+op.name):('☁️ Saved to '+op.name+"'s account"+(op.n?' · '+(op.n>0?'+':'')+op.n+' XP':'')+(op.wrong?' · question added to Review my mistakes':''))}
+  catch(e){if(e&&e.code==='not-found'){op.bad=1;jset(QK,AQ);awHold='Not saved to '+(op.name||'this student')+': no student record found. The point is kept.';continue}awHold='';break}}
  aBusy=false;if(host())s3Picker.render()}
-const awStatus=()=>!cloudOn()?'<div style="font-size:12px;opacity:.7;margin-top:6px;text-align:center">Points stay on this device (online accounts are off).</div>':AQ.length?'<div style="font-size:13px;margin-top:8px;text-align:center;color:#b45309;font-weight:700">⏳ '+AQ.length+' update'+(AQ.length>1?'s':'')+' not saved to student accounts yet. <a style="cursor:pointer;text-decoration:underline" onclick="s3Picker.retry()">Retry</a></div>':awMsg?'<div style="font-size:13px;margin-top:8px;text-align:center;color:#15803d;font-weight:700">'+esc(awMsg)+'</div>':'';
+const awStatus=()=>{const bad=AQ.filter(o=>o&&(!o.uid||o.bad)).length;
+ if(!cloudOn())return '<div style="font-size:12px;opacity:.7;margin-top:6px;text-align:center">Points stay on this device (online accounts are off).</div>';
+ if(bad)return '<div style="font-size:13px;margin-top:8px;text-align:center;color:#b91c1c;font-weight:700">⚠️ '+bad+' point'+(bad>1?'s':'')+' could not be saved to a student account. '+esc(awHold||'')+' <a style="cursor:pointer;text-decoration:underline" onclick="s3Picker.retry()">Retry</a></div>';
+ if(AQ.length)return '<div style="font-size:13px;margin-top:8px;text-align:center;color:#b45309;font-weight:700">⏳ '+AQ.length+' update'+(AQ.length>1?'s':'')+' not saved to student accounts yet. <a style="cursor:pointer;text-decoration:underline" onclick="s3Picker.retry()">Retry</a></div>';
+ if(awHold)return '<div style="font-size:13px;margin-top:8px;text-align:center;color:#b45309;font-weight:700">'+esc(awHold)+'</div>';
+ return awMsg?'<div style="font-size:13px;margin-top:8px;text-align:center;color:#15803d;font-weight:700">'+esc(awMsg)+'</div>':''};
 addEventListener('online',()=>{flushQ()});
 const ABS=()=>(window.s3Att&&s3Att.absentNames)?s3Att.absentNames():[];
 /* guests added from other classes in Attendance count as present participants of the class */
 const attGuests=c=>{try{return(window.s3Att&&s3Att.curCls&&s3Att.curCls()===c&&s3Att.extraNames)?s3Att.extraNames():[]}catch(e){return[]}};
 const presentAll=c=>{const ab=ABS(),g=attGuests(c),m=members(c);return m.filter(n=>!ab.includes(n)).concat(g.filter(n=>!ab.includes(n)&&!m.includes(n)))};
+/* v130f: the same present list with student ids, so a round is kept per student and two
+   students with the same name stay two people. */
+const membersObj=c=>R_().filter(r=>r.c===c&&r.id).map(r=>({id:r.id,name:r.n}));
+const presentObjs=c=>{const ab=ABS(),out=membersObj(c).filter(r=>!ab.includes(r.name)),g=attGuests(c)||[];
+ g.forEach(nm=>{if(ab.includes(nm))return;let info=null;try{info=(window.s3Att&&s3Att.resolve)?s3Att.resolve(nm,c):null}catch(e){}
+  if(info&&info.id&&!out.some(x=>String(x.id)===String(info.id)))out.push({id:info.id,name:nm})});
+ return out};
 let S=jget(KS,null)||{cls:'',done:{},skip:{},pts:{},hist:[],usedQ:[],cur:null,proj:false,open:false};
 S.done=S.done||{};S.skip=S.skip||{};S.abs=S.abs||{};S.pts=S.pts||{};S.hist=S.hist||[];S.usedQ=S.usedQ||[];
 const save=()=>jset(KS,S);
@@ -6616,33 +6680,36 @@ window.s3Picker={
   if(!S.cls){v.innerHTML='<div class="pkc">No students yet. Create accounts in the Students tab first.</div>';return}
   if(S.cur&&S.cur.c!==S.cls){S.cur=null;clearInterval(tick)}if(rev&&rev.c!==S.cls)rev=null;
   v.innerHTML=mainUI(cl);tickStart()},
- retry(){flushQ()},
+ retry(){AQ.forEach(o=>{if(o)delete o.bad});flushQ()},
  jr(kind){if(!S.cur)return;s3Picker.judge(kind,-2)},
  type(k){S.types[k]=S.types[k]?0:1;if(!Object.values(S.types).some(Boolean))S.types[k]=1;save();s3Picker.render()},
  proj(){S.proj=!S.proj;save();s3Picker.render()},
  pick(){const c=S.cls;if(S.cur&&!confirm('The current student has not answered yet. Pick another anyway?'))return;
-  const abs=ABS(),all=presentAll(c);if(!all.length){msg='Everyone in this class is marked absent today.';save();s3Picker.render();return}const done=S.done[c]||[],skip=S.skip[c]||[];
-  let pool=all.filter(n=>!done.includes(n)&&!skip.includes(n));
-  if(!pool.length){pool=all.filter(n=>!done.includes(n));if(pool.length){S.skip[c]=[]}}
-  let newRound=false;if(!pool.length){S.done[c]=[];S.skip[c]=[];pool=all.slice();newRound=true}
-  const name=pool[Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*pool.length)];
+  const all=presentObjs(c);if(!all.length){msg='Everyone in this class is marked absent today.';save();s3Picker.render();return}
+  const rd=(window.s3Round?window.s3Round.pick(c,all):null);
+  if(!rd||rd.none){msg='Nobody is available to pick.';save();s3Picker.render();return}
+  const name=rd.name,newRound=!!rd.fresh;
   const q=nextQ();if(!q){msg='No question matches the current filters. Change the Unit / Lesson / Category filters in the Question Bank tab.';S.cur=null;rev=null;s3Picker.render();return}
   S.cur=null;rev=null;msg=newRound?'🔄 New round started: everybody has had a turn.':'';
   const box=$('pk-name');let n=0;clearInterval(spin);
-  spin=setInterval(()=>{if(box)box.textContent=pool[Math.floor(Math.random()*pool.length)];if(++n>=14){clearInterval(spin);S.cur={name,qid:q.id,k:q.k,tier:(getItem(q.k,q.id)||{}).tier||'m',start:Date.now(),c,uid:(window.s3Att&&s3Att.idOf)?s3Att.idOf(name):null};save();s3Picker.render()}},130);
+  const roll=all.map(x=>x.name);
+  spin=setInterval(()=>{if(box)box.textContent=roll[Math.floor(Math.random()*roll.length)];if(++n>=14){clearInterval(spin);
+   let info=null;try{info=(window.s3Att&&s3Att.resolve)?s3Att.resolve(name,c):null}catch(e){}
+   if(info&&info.ambiguous)awHold=name+' is used by '+info.n+' students. The point is kept but not sent until the name is unique.';
+   S.cur={name,qid:q.id,k:q.k,tier:(getItem(q.k,q.id)||{}).tier||'m',start:Date.now(),c,uid:(info&&info.id)?info.id:null,sid:rd.id};save();s3Picker.render()}},130);
   document.querySelectorAll('#pk-host .pkb').forEach(b=>b.disabled=true)},
- skip(){const c=S.cls;if(!S.cur)return;S.skip=S.skip||{};const n=S.cur.name;(S.skip[c]=S.skip[c]||[]).push(n);S.cur=null;rev=null;msg=n+' was skipped for this round.';save();s3Picker.render()},
+ skip(){const c=S.cls;if(!S.cur)return;const n=S.cur.name;try{if(window.s3Round&&S.cur.sid!=null)window.s3Round.skip(c,S.cur.sid)}catch(e){}S.cur=null;rev=null;msg=n+' is skipped for this round.';save();s3Picker.render()},
  answer(i){const cu=S.cur,q=cu&&getItem(cu.k,cu.qid);if(!cu||!q||!q.options)return;s3Picker.judge(i===q.answer?'ok':'no',i)},
  giveUp(){s3Picker.judge('no',-1)},
  judge(kind,chosen){const cu=S.cur;if(!cu||cu.judged)return;cu.judged=1;const el=(Date.now()-cu.start)/1000;if(kind!=='to'&&el>TLIM){kind='to';chosen=-1;}const t=Math.min(TLIM,el);
   const mu=TIER[cu.tier||'m'].m,p=kind==='ok'?Math.round((10+10*Math.max(0,TLIM-t)/TLIM)*mu):kind==='part'?Math.round(5*mu):0;
-  const aid='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k=key(cu.c,cu.name);S.pts[k]=(S.pts[k]||0)+p;(S.done[cu.c]=S.done[cu.c]||[]).push(cu.name);
-  S.hist.push({c:cu.c,n:cu.name,p,kind,t:Math.round(t),qid:cu.qid,at:Date.now(),aid,uid:cu.uid,k:cu.k,tier:cu.tier});if(S.hist.length>2000)S.hist=S.hist.slice(-2000);award({id:aid,uid:cu.uid,name:cu.name,n:p,t:Date.now(),q:cu.qid,wrong:(kind==='no'||kind==='to')&&(!cu.k||cu.k==='mcq')});
+  const aid='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k=key(cu.c,cu.name);S.pts[k]=(S.pts[k]||0)+p;
+  S.hist.push({c:cu.c,n:cu.name,p,kind,t:Math.round(t),qid:cu.qid,at:Date.now(),aid,uid:cu.uid,sid:cu.sid,k:cu.k,tier:cu.tier});if(S.hist.length>2000)S.hist=S.hist.slice(-2000);award({id:aid,uid:cu.uid,name:cu.name,n:p,t:Date.now(),q:cu.qid,wrong:(kind==='no'||kind==='to')&&(!cu.k||cu.k==='mcq')});
   const _q=getItem(cu.k,cu.qid);rev={name:cu.name,c:cu.c,qid:cu.qid,k:cu.k,tier:cu.tier,chosen,chosenTxt:(_q&&_q.options&&chosen>=0)?_q.options[chosen]:null,kind,p,t:Math.round(t)};S.cur=null;clearInterval(tick);save();s3Picker.render()},
- partly(){let PP;if(!rev||rev.kind!=='no')return;const h=S.hist[S.hist.length-1];if(!h||h.n!==rev.name)return;const k=key(rev.c,rev.name);S.pts[k]=(S.pts[k]||0)-h.p+(PP=Math.round(5*TIER[h.tier||'m'].m));const _d=PP-h.p;h.p=PP;if(h.aid&&h.uid)award({id:'p'+h.aid,uid:h.uid,name:h.n,n:_d,t:Date.now()});h.kind='part';rev.kind='part';rev.p=PP;save();s3Picker.render()},
- undo(){if(Date.now()-(window.__pkU||0)<900)return;window.__pkU=Date.now();const h=S.hist.pop();if(!h)return;if(h.aid&&h.uid)award({id:'u'+h.aid,uid:h.uid,name:h.n,n:-h.p,t:Date.now(),drop:h.aid,undo:1});const k=key(h.c,h.n);S.pts[k]=Math.max(0,(S.pts[k]||0)-h.p);S.done[h.c]=(S.done[h.c]||[]).filter(n=>n!==h.n);S.cur=null;rev=null;msg='↩️ Undid: '+h.n+' ('+h.p+' pts)';save();s3Picker.render()},
+ partly(){let PP;if(!rev||rev.kind!=='no')return;const h=S.hist[S.hist.length-1];if(!h||h.n!==rev.name)return;const k=key(rev.c,rev.name);S.pts[k]=(S.pts[k]||0)-h.p+(PP=Math.round(5*TIER[h.tier||'m'].m));const _d=PP-h.p;h.p=PP;if(h.aid&&h.uid)award({id:'p'+h.aid,uid:h.uid,name:h.n,n:_d,t:Date.now(),drop:h.aid});h.kind='part';rev.kind='part';rev.p=PP;save();s3Picker.render()},
+ undo(){if(Date.now()-(window.__pkU||0)<900)return;window.__pkU=Date.now();const h=S.hist.pop();if(!h)return;if(h.aid&&h.uid)award({id:'u'+h.aid,uid:h.uid,name:h.n,n:-h.p,t:Date.now(),drop:h.aid,undo:1});const k=key(h.c,h.n);S.pts[k]=Math.max(0,(S.pts[k]||0)-h.p);try{if(window.s3Round&&h.sid)window.s3Round.unmark(h.c,h.sid)}catch(e){}S.cur=null;rev=null;msg='↩️ Undid: '+h.n+' ('+h.p+' pts)';save();s3Picker.render()},
  newQ(){if(!S.cur)return;const q=nextQ();if(!q)return;S.cur.qid=q.id;S.cur.k=q.k;S.cur.tier=(getItem(q.k,q.id)||{}).tier||'m';S.cur.start=Date.now();save();s3Picker.render()},
- resetRound(){if(!confirm('Start a new round for '+S.cls+'? Everyone present becomes available again (absent students stay out).'))return;S.done[S.cls]=[];S.skip[S.cls]=[];S.cur=null;rev=null;save();s3Picker.render()},
+ resetRound(){if(!confirm('Start a new round for '+S.cls+'? Everyone present becomes available again (absent students stay out).'))return;try{if(window.s3Round)window.s3Round.reset(S.cls)}catch(e){}S.done[S.cls]=[];S.skip[S.cls]=[];S.cur=null;rev=null;save();s3Picker.render()},
  clearPts(keys){keys.forEach(k=>{delete S.pts[k]});save()},
  resetPoints(scope,cls){try{const o=jget(KS,null)||{};S.pts=o.pts||{};S.hist=o.hist||[];S.done=o.done||S.done||{};S.skip=o.skip||S.skip||{}}catch(e){}
   const c=cls||S.cls;if(scope==='all'){S.pts={};S.hist=[]}else{Object.keys(S.pts).forEach(k=>{if(k.indexOf(c+'|')===0)delete S.pts[k]});S.hist=(S.hist||[]).filter(h=>h.c!==c)}save();try{s3Picker.render()}catch(e){}},
@@ -6653,7 +6720,7 @@ window.s3Picker={
 };
 function optsUI(q,chosen,locked){return q.options.map((o,i)=>{let cls='pkopt';if(locked){if(i===q.answer)cls+=' ans';else if(i===chosen)cls+=' bad'}
  return '<div class="'+cls+'" dir="auto" '+(locked?'':'style="cursor:pointer" onclick="s3Picker.answer('+i+')"')+'>'+'ABCD'[i]+') '+esc(o)+(locked&&i===q.answer?' ✓':'')+(locked&&i===chosen&&i!==q.answer?' ✗':'')+'</div>'}).join('')}
-function mainUI(cl){const c=S.cls,ab=ABS(),allM=members(c),all=presentAll(c),done=(S.done[c]||[]).filter(n=>!ab.includes(n)).length,pl=poolAll().length;
+function mainUI(cl){const c=S.cls,ab=ABS(),allM=members(c),all=presentAll(c),done=(function(){try{return window.s3Round?window.s3Round.count(c,presentObjs(c)).done:0}catch(e){return 0}})(),pl=poolAll().length;
  let h='<div class="'+(S.proj?'pkproj':'')+'"><div class="pkc"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:18px">❓ Question picker · Class '+esc(c)+'</b><div><button class="pkb g" onclick="s3Picker.proj()">'+(S.proj?'Normal size':'🖥 Projector size')+'</button></div></div><div style="margin-top:8px">'+
   ''+'</div>'+
   '<div style="margin:8px 0 4px;font-size:13px">Round: <b>'+done+' / '+all.length+'</b> students have had a turn'+(ab.length?' · <span style="color:#e11d48">'+ab.length+' absent today (skipped)</span>':'')+'</div><div class="pkbar"><i style="width:'+(all.length?done/all.length*100:0)+'%"></i></div>'+
@@ -7004,7 +7071,7 @@ const valid=q=>q&&Array.isArray(q.options)&&q.options.length>=2&&Number.isIntege
 const inUnits=q=>!sel.units.length||sel.units.includes(Number(q.unit));
 const base=f=>state.allQuestions.filter(q=>valid(q)&&inUnits(q)&&(!f||f(q)));
 function take(pool,n,used){const out=[];for(const q of shuffle(pool)){if(out.length>=n)break;if(!used.has(q.id)){used.add(q.id);out.push(q)}}return out}
-function mistakes(){const now=Date.now();return base(q=>{const e=state.srsMap[q.id];return e&&e.level<2}).sort((a,b)=>{const ea=state.srsMap[a.id],eb=state.srsMap[b.id];const da=(!ea.nextReviewAt||ea.nextReviewAt<=now)?0:1,db=(!eb.nextReviewAt||eb.nextReviewAt<=now)?0:1;return da-db||ea.level-eb.level})}
+function mistakes(){const now=Date.now();return base(q=>{const e=state.srsMap[q.id];return e&&e.level<2&&(e.o||'w')==='w'}).sort((a,b)=>{const ea=state.srsMap[a.id],eb=state.srsMap[b.id];const da=(!ea.nextReviewAt||ea.nextReviewAt<=now)?0:1,db=(!eb.nextReviewAt||eb.nextReviewAt<=now)?0:1;return da-db||ea.level-eb.level})}
 const chip=(on,txt,fn)=>'<button onclick="'+fn+'" class="s3btn '+(on?'':'ghost')+'" style="padding:5px 11px;font-size:12px">'+txt+'</button>';
 
 function home(){
@@ -7742,6 +7809,21 @@ const byId=id=>allS().find(s=>s.id===id);
 const extraList=()=>[...st.extra].map(byId).filter(s=>s&&s.cls!==st.cls).sort((a,b)=>(a.cls+a.name).localeCompare(b.cls+b.name));
 const sessList=()=>stuList().concat(extraList());
 const tagName=s=>s.cls===st.cls?s.name:s.name+' ('+s.cls+')';
+/* v130f: resolve a displayed name to a student id against the whole roster, not against the
+   attendance selection. st.cls starts empty on every page load, so the old lookup returned null
+   until the Attendance tab was opened - and the class point was dropped silently. */
+function idResolve(tn,clsHint){try{
+ const t=String(tn==null?'':tn).trim();if(!t)return{id:null,name:t,n:0};
+ const all=(S.CLS&&S.CLS().students)||[];
+ let list=all.filter(s=>s.name===t);
+ if(!list.length){const m=/^(.*) \(([^()]*)\)$/.exec(t);
+  if(m){const nm=m[1].trim(),cl=m[2].trim();list=all.filter(s=>s.name===nm&&String(s.cls||'')===cl)}}
+ if(!list.length){list=sessList().filter(x=>tagName(x)===t)}
+ if(list.length===1)return{id:list[0].id,name:list[0].name,cls:list[0].cls||'',n:1};
+ if(list.length>1){const h=clsHint?list.filter(s=>String(s.cls||'')===String(clsHint)):[];
+  if(h.length===1)return{id:h[0].id,name:h[0].name,cls:h[0].cls||'',n:1};
+  return{id:null,name:t,cls:'',n:list.length,ambiguous:1}}
+ return{id:null,name:t,n:0}}catch(e){return{id:null,name:String(tn||''),n:0}}}
 async function ensureX(){for(const c of new Set(extraList().map(s=>s.cls))){if(!st.xrec[c]){try{st.xrec[c]=await loadCls(c)}catch(e){st.xrec[c]={}}}}}
 function xAbs(date){const o=new Set();extraList().forEach(s=>{const r=(st.xrec[s.cls]||{})[date];if(r&&(r.absent||[]).includes(s.id))o.add(s.id)});return o}
 async function addX(ids,on){ids.forEach(id=>on?st.extra.add(id):(st.extra.delete(id),st.abs.delete(id)));gcacheSet(st.cls,st.date,[...st.extra]);if(on){draw(true);await ensureX();const xa=xAbs(st.date);ids.forEach(id=>{if(xa.has(id))st.abs.add(id)})}draw(true)}
@@ -7826,13 +7908,18 @@ async function resetPts(scope){
  st.ptopen=false;st.msg='⭐ Class points reset to zero'+(scope==='all'?' for all classes':' for class '+st.cls);draw();
 }
 function absToday(){const t=today();return new Set(st.date===t?[...st.abs]:((st.rec[t]||{}).absent||[]).concat([...xAbs(t)]))}
-function rndHtml(){const L=sessList(),ab=absToday(),pk=(RN.picked[st.cls]||[]).filter(id=>L.some(s=>s.id===id)),avail=L.filter(s=>!ab.has(s.id)),left=avail.filter(s=>!pk.includes(s.id)).length;const cur=rcur&&L.find(s=>s.id===rcur);
+/* v130f: the round list lives in s3Round now, so the counter reads it there; RN.picked stays only
+   as a fallback for a page that has no s3Round. */
+function rndPicked(){try{if(window.s3Round&&s3Round.state){const s=s3Round.state(st.cls);if(s&&Array.isArray(s.done))return s.done}}catch(e){}return (RN.picked&&RN.picked[st.cls])||[]}
+function rndHtml(){const L=sessList(),ab=absToday(),pk=rndPicked().filter(id=>L.some(s=>s.id===id)),avail=L.filter(s=>!ab.has(s.id)),left=avail.filter(s=>!pk.includes(s.id)).length;const cur=rcur&&L.find(s=>s.id===rcur);
  return '<div class="bg-white rounded-2xl border p-4"><div class="s3sub" style="text-align:center">Class '+esc(st.cls)+' · '+left+' of '+avail.length+' not picked yet'+(ab.size?' · '+[...ab].filter(i=>L.some(s=>s.id===i)).length+' absent skipped':'')+'</div><div id="rnd-name" style="font-size:34px;font-weight:800;text-align:center;padding:26px 8px;margin:12px 0;border-radius:16px;background:var(--acs,#e0e7ff);color:var(--acink,#3730a3);min-height:100px;display:flex;align-items:center;justify-content:center;line-height:1.3">'+(cur?esc(tagName(cur)):'?')+'</div>'+(rmsg?'<div class="s3sub" style="text-align:center;margin-bottom:8px">'+rmsg+'</div>':'')+(cur?'<button class="s3btn ghost" style="width:100%;padding:14px;font-size:16px;margin-bottom:8px" onclick="s3G2.rndAsk(\''+esc(tagName(cur)).replace(/'/g,"\\'")+'\')">❓ Ask '+esc(tagName(cur))+' a question</button>':'')+'<button class="s3btn" style="width:100%;padding:16px;font-size:17px" onclick="s3Att.pickRnd()">🎲 Pick a student</button><div style="text-align:center;margin-top:10px"><button class="s3btn ghost" onclick="s3Att.resetRnd()">↺ Start over</button></div><div class="s3sub" style="text-align:center;margin-top:10px">Nobody is picked twice until everyone has had a turn. Students marked absent today in Attendance are skipped.</div></div>'}
 function pickRnd(){if(spinT)return;const L=sessList(),ab=absToday(),avail=L.filter(s=>!ab.has(s.id));if(!avail.length){rmsg='No students to pick.';draw(true);return}
- let pk=(RN.picked[st.cls]||[]).filter(id=>avail.some(s=>s.id===id));rmsg='';let pool=avail.filter(s=>!pk.includes(s.id));if(!pool.length){pk=[];pool=avail.slice();rmsg='🔄 Everyone has been picked. New round.'}
- const win=pool[Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*pool.length)];let n=0;const el=()=>document.getElementById('rnd-name');
- spinT=setInterval(()=>{n++;const e=el();if(e)e.textContent=tagName(avail[Math.floor(Math.random()*avail.length)]);if(n>=14){clearInterval(spinT);spinT=null;pk.push(win.id);RN.picked[st.cls]=pk;try{if(window.s3Rota&&s3Rota.mark){s3Rota.sync('rand',avail.map(tagName));s3Rota.mark('rand',tagName(win))}}catch(e){}S.ls.set(RK,RN);rcur=win.id;draw(true)}},70)}
-function resetRnd(){RN.picked[st.cls]=[];S.ls.set(RK,RN);rcur=null;rmsg='';draw(true)}
+ const people=avail.map(s=>({id:s.id,name:tagName(s)}));
+ const rd=(window.s3Round?window.s3Round.pick(st.cls,people):null);if(!rd||rd.none){rmsg='No students to pick.';draw(true);return}
+ rmsg=rd.fresh?'🔄 Everyone has been picked. New round.':'';
+ const win=avail.filter(s=>String(s.id)===String(rd.id))[0]||avail[0];let n=0;const el=()=>document.getElementById('rnd-name');
+ spinT=setInterval(()=>{n++;const e=el();if(e)e.textContent=tagName(avail[Math.floor(Math.random()*avail.length)]);if(n>=14){clearInterval(spinT);spinT=null;try{if(window.s3Rota&&s3Rota.mark){s3Rota.sync('rand',avail.map(tagName));s3Rota.mark('rand',tagName(win))}}catch(e){}rcur=win.id;draw(true)}},70)}
+function resetRnd(){RN.picked[st.cls]=[];S.ls.set(RK,RN);try{if(window.s3Round)window.s3Round.reset(st.cls)}catch(e){}rcur=null;rmsg='';draw(true)}
 function setMode(m){if(m==='att'&&spinT)return;st.mode=m;rmsg='';draw()}
 /* ---- session flow: class -> attendance -> Start session -> continue / unit and lessons / explain a lesson ---- */
 function asked(c){try{const o=JSON.parse(localStorage.getItem('s3_picker_v1')||'{}');return ((o.uq||{})[c]||[]).length}catch(e){return 0}}
@@ -7855,7 +7942,7 @@ async function startSession(){if(st.saving)return;if(st.dirty){await save();if(s
    }
   }
  }catch(e){}
- window.__s3stage='session';st.mode='go';st.msg='';st.sessStart=Date.now();try{const pk=S.ls.get('s3_picker_v1',{});st.histMark=(pk.hist||[]).length}catch(e){st.histMark=0}draw();window.scrollTo({top:0})}
+ window.__s3stage='session';st.mode='go';st.msg='';st.sessStart=Date.now();try{if(window.s3Round)window.s3Round.reset(st.cls)}catch(e){}try{const pk=S.ls.get('s3_picker_v1',{});st.histMark=(pk.hist||[]).length}catch(e){st.histMark=0}draw();window.scrollTo({top:0})}
 const UTS=["Inside the World of Care","The Power of Machines","Protect Nature, Protect Future","Marine Life","From Muscles to Mindset","Let's Hang Out!","At the Airport","A Journey Through Time","The Universe's Mysteries","People's Hospitality & Kindness","Literature","University Life & Career Choices"];
 function exSheet(n){let h=$('s3-ex-sheet');if(!h){h=document.createElement('div');h.id='s3-ex-sheet';h.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(2,6,23,.55);display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(h);h.addEventListener('click',e=>{if(e.target===h)h.remove()})}
  const box=b=>'<div style="width:100%;max-width:520px;max-height:82vh;overflow:auto;background:var(--surf,#fff);color:var(--tx,#0f172a);border-radius:22px 22px 0 0;padding:16px 16px 20px">'+b+'</div>';
@@ -7965,7 +8052,7 @@ function closeReport(){const o=document.getElementById('s3-sessrep');if(o)o.remo
   try{showToast((cp?('\u2705 Session closed \u00b7 class point saved: #'+cp):'\u2705 Session closed')+(nav?'':' \u00b7 open Dashboard to continue'))}catch(_t){}
  }}catch(e){}
 }
-window.s3Att={sess:function(){return {cls:st.cls,start:st.sessStart||0,hm:st.histMark||0}},resume:function(o){try{if(!o||!o.cls)return false;window.__s3gated=true;window.__s3stage='session';st.mode='go';st.msg='';st.cls=o.cls;st.sessStart=o.start||Date.now();st.histMark=o.hm||0;try{localStorage.setItem('s3_lastcls',o.cls)}catch(e){}pick(o.cls,st.date);return true}catch(e){return false}},start:startSession,go:goDo,end:endSession,closeReport:closeReport,buildReport:buildReport,exUnit:exSheet,exOpen,exListen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>{const s=sessList().find(x=>tagName(x)===tn);return s?s.id:null},extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,ptPanel:ptPanelToggle,resetPts:resetPts,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec};
+window.s3Att={sess:function(){return {cls:st.cls,start:st.sessStart||0,hm:st.histMark||0}},resume:function(o){try{if(!o||!o.cls)return false;window.__s3gated=true;window.__s3stage='session';st.mode='go';st.msg='';st.cls=o.cls;st.sessStart=o.start||Date.now();st.histMark=o.hm||0;try{localStorage.setItem('s3_lastcls',o.cls)}catch(e){}pick(o.cls,st.date);return true}catch(e){return false}},start:startSession,go:goDo,end:endSession,closeReport:closeReport,buildReport:buildReport,exUnit:exSheet,exOpen,exListen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>idResolve(tn,st.cls||null).id,resolve:(tn,cls)=>idResolve(tn,cls||st.cls||null),extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,ptPanel:ptPanelToggle,resetPts:resetPts,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec};
 })();
 
 </script>
@@ -8647,30 +8734,63 @@ function parse(s,d){try{return JSON.parse(s)}catch(e){return d}}
 function pull(uid,d){const ls=S().ls,ts=ls.get(tk(uid),0),has=!!localStorage.getItem(pk(uid));
  if(!has||(d.updated||0)>ts){const p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(d.prog,{}));p.note=d.note||'';ls.set(pk(uid),p);ls.set(bk(uid),(window.S3REMAP?S3REMAP.blob:function(x){return x})(parse(d.blob,{})));ls.set(tk(uid),d.updated||0);lastH=''}
  else{const p=S().getProg(uid);p.note=d.note||'';ls.set(pk(uid),p)}
- const cur=snapshotOf(uid).js,hk='s3_cloud_h_'+uid;if(!has||(d.updated||0)>ts){ls.set(hk,hs(cur));lastH=cur}else lastH=(ls.get(hk,'')===hs(cur))?cur:'';try{S().ls.set('s3_tp_'+uid,d.tpLog||{});applyMis(uid,d)}catch(e){}}
+ const cur=snapshotOf(uid).js,hk='s3_cloud_h_'+uid;if(!has||(d.updated||0)>ts){ls.set(hk,hs(cur));lastH=cur}else lastH=(ls.get(hk,'')===hs(cur))?cur:'';try{S().ls.set('s3_tp_'+uid,d.tpLog||{});applyMis(uid,d)}catch(e){}pulled=Date.now()}
 const hs=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))>>>0;return h.toString(36)+t.length}
 function snapshotOf(uid){const p=Object.assign({},S().getProg(uid));delete p.note;if(p.log&&p.log.length>1500)p.log=p.log.slice(-1500);const b=S().ls.get(bk(uid),{})||{};return{p,b,js:JSON.stringify([p,b])}}
 /* v14.2: XP on the board can only grow together with logged answers (see Firestore rules: daylog + board in one batch) */
-let LG=null;const DCAP=2500,ECAP=60;
+let LG=null,pulled=0;const DCAP=2500,ECAP=60;
 async function ledgerLoad(uid){const F=fb.F,d=Math.floor(Date.now()/864e5),[a,b]=await Promise.all([F.getDoc(F.doc(fb.db,'daylog',uid+'_'+d)),F.getDoc(F.doc(fb.db,'board',uid))]);
  const da=a.exists()?a.data():null,bd=b.exists()?b.data():{};
  LG={uid,day:d,a:da?da.a:[],dn:da?da.a.length:0,dx:da?da.xp:0,t:(da&&da.t&&da.t.toMillis)?da.t.toMillis():0,exists:!!da,bx:bd.xp||0,bw:bd.wxp||0,ba:bd.att||0,pending:false}}
+function boardNext(now,bx,bw,sx,sum,abs){const cur=now||{};
+ /* v130f: abs = write the student's real total (prog.xp + tpLog, what statsFor returns) instead of
+    a delta on the cached LG.bx. Absolute writes are idempotent, so a stale baseline can no longer
+    freeze or overwrite the row; the row can only move up. */
+ const xp=abs?Math.max(sum.abs||0,cur.xp||0):Math.max(bx||0,cur.xp||0)+sx;
+ const wxp=abs?Math.min(sum.wxp||0,xp):Math.max(cur.wxp||0,Math.min(sum.wxp||0,Math.max(bw||0,cur.wxp||0)+sx,xp));
+ return {xp,wxp,cur:sum.cur||0,best:sum.best||0,ds:sum.ds||0,acc:sum.acc||0,att:Math.max(sum.att||0,cur.att||0),mastered:sum.mastered||0,last:sum.last||0}}
 async function pushBoard(uid,sum,p){
  if(!LG||LG.uid!==uid||LG.day!==Math.floor(Date.now()/864e5))await ledgerLoad(uid);
  const F=fb.F,d0=LG.day*864e5,E=(p.log||[]).filter(e=>e.t>=d0&&e.t<d0+864e5).sort((a,b)=>a.t-b.t);
  const k=E.length-LG.dn,allow=LG.exists?Math.max(0,Math.floor((Date.now()-LG.t)/3000)-1):40,take=Math.max(0,Math.min(k,allow,400-LG.dn)),add=[];let sx=0;
  for(const e of E.slice(LG.dn,LG.dn+take)){const x=Math.max(0,Math.min(Math.round(e.xp||0),ECAP,DCAP-LG.dx-sx));sx+=x;add.push({q:String(e.q==null?'':e.q),ok:e.ok?1:0,x,k:String(e.k||''),t:Math.round(e.t||0)})}
- const xp=LG.bx+sx,wxp=Math.max(0,Math.min(sum.wxp||0,LG.bw+sx,xp)),att=Math.max(sum.att||0,LG.ba),bt=F.writeBatch(fb.db),dref=F.doc(fb.db,'daylog',uid+'_'+LG.day);
- if(add.length)bt.set(dref,{a:LG.a.concat(add),xp:LG.dx+sx,t:F.serverTimestamp()});
- bt.update(F.doc(fb.db,'board',uid),{xp,wxp,cur:sum.cur||0,best:sum.best||0,ds:sum.ds||0,acc:sum.acc||0,att,mastered:sum.mastered||0,last:sum.last||0});
- await bt.commit();
+ /* v130f: the board is read inside the transaction, so a class point awarded while this tab was
+    open is never erased by a stale baseline. boardNext() only lets XP grow.
+    Auto sync: after a successful pull in this session we write the student's real total as an
+    absolute value, so each device corrects its own row on its next sync and the board converges
+    with no manual repair. A device that has not pulled yet keeps the old delta path, and if the
+    published rules refuse the absolute write we fall back to the delta instead of losing the sync. */
+ let written=null;
+ const runBoard=async abs=>{written=null;await F.runTransaction(fb.db,async tx=>{
+   const bref=F.doc(fb.db,'board',uid),bs=await tx.get(bref),now=bs.exists()?bs.data():null;
+   const nx=boardNext(now,LG.bx,LG.bw,sx,sum,abs);
+   if(add.length)tx.set(F.doc(fb.db,'daylog',uid+'_'+LG.day),{a:LG.a.concat(add),xp:LG.dx+sx,t:F.serverTimestamp()});
+   if(now)tx.update(bref,nx);else tx.set(bref,nx);
+   written=nx})};
+ const wantAbs=!!pulled;
+ try{await runBoard(wantAbs)}catch(e){
+   if(wantAbs&&/permission|denied|insufficient/i.test(String((e&&e.code)||(e&&e.message)||e))){LG=LG||{};LG.absDenied=true;try{await runBoard(false)}catch(e2){throw e2}}
+   else throw e}
  if(add.length){LG.a=LG.a.concat(add);LG.dn+=add.length;LG.dx+=sx;LG.t=Date.now();LG.exists=true}
- LG.bx=xp;LG.bw=wxp;LG.ba=att;LG.pending=LG.dn<E.length&&LG.dx<DCAP}
+ if(written){LG.bx=written.xp;LG.bw=written.wxp;LG.ba=written.att}
+ LG.pending=LG.dn<E.length&&LG.dx<DCAP}
+/* v130f: a progress file over 900,000 characters used to stop the whole sync silently, which is the
+   main way a board row freezes. Now only the progress write is skipped; the board number keeps
+   updating, and the student is told once a day that the account copy stopped saving. */
+function bigSyncWarn(uid){try{const k='s3_bigwarn_'+uid,d=Math.floor(Date.now()/864e5);if(S().ls.get(k,0)===d)return;S().ls.set(k,d);
+  const m='\u26a0\ufe0f Your progress file is too big to save (over 900,000 characters). Your XP on the leaderboard keeps updating, but new answers are not being saved to your account. Tell your teacher.';
+  let shown=false;try{if(S().toast){S().toast(m);shown=true}}catch(e){}
+  if(!shown){try{if(window.S3&&S3.toast){S3.toast(m);shown=true}}catch(e){}}
+  if(!shown){try{if(typeof showToast==='function'){showToast(m);shown=true}}catch(e){}}
+  console.warn('progress file too big, board still syncing (notice shown: '+shown+')')}catch(e){}}
 async function flush(){const ss=S().SESS();if(!ss||ss.role!=='student'||!fb||!user||user.uid!==ss.id)return;const uid=ss.id,{p,b,js}=snapshotOf(uid);
- if((js===lastH&&!(LG&&LG.pending))||js.length>900000)return;if(flushing||!navigator.onLine)return;flushing=true;const ts=Date.now(),prev=lastH;lastH=js;
- try{await Promise.race([fb.F.updateDoc(fb.F.doc(fb.db,'students',uid),{prog:JSON.stringify(p),blob:JSON.stringify(b),updated:ts}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);S().ls.set(tk(uid),ts);S().ls.set('s3_cloud_h_'+uid,hs(js));
-  const x=S().statsFor({id:uid}),sum={xp:x.xp,wxp:x.wxp,cur:x.cur,best:x.best,ds:x.ds,acc:x.acc,att:x.att,mastered:x.mastered,last:x.last},sj=JSON.stringify(sum);
-  if(sj!==lastSum||(LG&&LG.pending)){await pushBoard(uid,sum,p);lastSum=(LG&&LG.pending)?'':sj}}catch(e){lastH=prev;LG=null;console.warn('sync failed',e&&e.code)}flushing=false}
+ if(js===lastH&&!(LG&&LG.pending))return;if(flushing||!navigator.onLine)return;flushing=true;const ts=Date.now(),prev=lastH;
+ const big=js.length>900000;
+ try{if(!big){await Promise.race([fb.F.updateDoc(fb.F.doc(fb.db,'students',uid),{prog:JSON.stringify(p),blob:JSON.stringify(b),updated:ts}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);S().ls.set(tk(uid),ts);S().ls.set('s3_cloud_h_'+uid,hs(js))}
+  const x=S().statsFor({id:uid}),sum={xp:x.xp,abs:x.xp,wxp:x.wxp,cur:x.cur,best:x.best,ds:x.ds,acc:x.acc,att:x.att,mastered:x.mastered,last:x.last},sj=JSON.stringify(sum);
+  if(big||sj!==lastSum||(LG&&LG.pending)){await pushBoard(uid,sum,p);lastSum=(LG&&LG.pending)?'':sj}
+  if(big)bigSyncWarn(uid);
+  lastH=js}catch(e){lastH=prev;LG=null;console.warn('sync failed',e&&e.code)}flushing=false}
 C.flush=flush;
 function startSync(){stopSync();syncT=setInterval(flush,90000);addEventListener('online',flush);document.addEventListener('visibilitychange',vis);addEventListener('pagehide',flush)}
 function stopSync(){clearInterval(syncT);syncT=null;document.removeEventListener('visibilitychange',vis)}
@@ -8783,8 +8903,8 @@ C.tp=function(id){const L=(C.mem&&C.mem['t'+id])||S().ls.get('s3_tp_'+id,null)||
 C.award=async function(op){const F=fb.F,sr=F.doc(fb.db,'students',op.uid),br=F.doc(fb.db,'board',op.uid),tt=op.t||Date.now();
  await Promise.race([F.runTransaction(fb.db,async tx=>{const s=await tx.get(sr);if(!s.exists())throw{code:'not-found'};const d=s.data();if((d.tpLog||{})[op.id])return;const b=await tx.get(br);const up={};up['tpLog.'+op.id]={n:op.n||0,t:tt};if(op.wrong&&op.q!=null)up['tmis.'+op.id]={q:op.q,t:tt};if(op.drop)up['tmis.'+op.drop]=F.deleteField();tx.update(sr,up);if(b.exists()&&op.n){const x=b.data();tx.update(br,{xp:Math.max(0,(x.xp||0)+op.n),wxp:Math.max(0,(x.wxp||0)+op.n)})}}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);
  const L=Object.assign({},C.mem['t'+op.uid]||{});L[op.id]={n:op.n||0,t:tt};C.mem['t'+op.uid]=L};
-function applyMis(uid,d){const ent=Object.entries(d.tmis||{});if(!ent.length)return;const ls=S().ls,p=S().getProg(uid),done=new Set(p.tmisApplied||[]),nw=ent.filter(([id])=>!done.has(id));if(!nw.length)return;const b=ls.get(bk(uid),{})||{};b.srsMap=b.srsMap||{};nw.forEach(([id,e])=>{if(e&&e.q!=null)b.srsMap[e.q]={level:0,consecutiveCorrect:0,nextReviewAt:Date.now()};done.add(id)});p.tmisApplied=[...done].slice(-1500);ls.set(bk(uid),b);ls.set(pk(uid),p);lastH=''}
-C.flushNow=function(){return flush()};
+function applyMis(uid,d){const ent=Object.entries(d.tmis||{});if(!ent.length)return;const ls=S().ls,p=S().getProg(uid),done=new Set(p.tmisApplied||[]),nw=ent.filter(([id])=>!done.has(id));if(!nw.length)return;const b=ls.get(bk(uid),{})||{};b.srsMap=b.srsMap||{};nw.forEach(([id,e])=>{if(e&&e.q!=null)b.srsMap[e.q]={level:0,consecutiveCorrect:0,nextReviewAt:Date.now(),o:'w'};done.add(id)});p.tmisApplied=[...done].slice(-1500);ls.set(bk(uid),b);ls.set(pk(uid),p);lastH=''}
+C.flushNow=function(){return flush()};C.boardNext=boardNext;
 C.logDuel=async function(op){await fb.F.setDoc(fb.F.doc(fb.db,'duelLog',op.id),op.log)};
 C.idToken=async function(){return(fb&&fb.auth.currentUser)?fb.auth.currentUser.getIdToken():null};
 C.vTeacher=function(){return !!(fb&&fb.auth&&fb.auth.currentUser&&(fb.auth.currentUser.email||'').toLowerCase()===TEACHER)};
@@ -9681,7 +9801,7 @@ async function finishC(){clearInterval(C.tm);const f=cloud(),m=me(),pts=Math.min
 /* ---------- my plan + mistakes ---------- */
 function examDate(){return window.S3_EXAMDATE||null}
 async function loadExamDate(){const f=cloud();if(!f)return;try{const F=f.F,d=await F.getDoc(F.doc(f.db,'config','exam'));window.S3_EXAMDATE=d.exists()?d.data().date:null}catch(e){}}
-function mistakeList(){return state.displayOrder.filter(q=>validQ(q)&&state.srsMap[q.id]&&state.srsMap[q.id].level<2)}
+function mistakeList(){return state.displayOrder.filter(q=>{const e=state.srsMap[q.id];return validQ(q)&&e&&e.level<2&&(e.o||'w')==='w'})}
 function todayLog(){const m=me();if(!m)return[];const p=S.getProg(m.id),d0=window.s3Cairo.nowStart();return(p.log||[]).filter(e=>e.t>=d0)}
 function weakUnit(p){const un={};(p.log||[]).filter(e=>e.k!=='srs'&&e.k!=='bonus'&&e.u).forEach(e=>{(un[e.u]=un[e.u]||{n:0,ok:0}).n++;if(e.ok)un[e.u].ok++});const w=Object.keys(un).filter(u=>un[u].n>=4).sort((a,b)=>un[a].ok/un[a].n-un[b].ok/un[b].n);return w[0]||null}
 async function renderPlan(){const v=box('playd','pl',0);if(!v)return;loading(v);await loadExamDate();const m=me(),isS=S.isStudent();
@@ -13392,7 +13512,7 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
       if(typeof state==='undefined'||!state) return;
       state.srsMap=state.srsMap||{};
       nw.forEach(function(x){
-        var e=x[1]; if(e&&e.q!=null) state.srsMap[e.q]={level:0,consecutiveCorrect:0,nextReviewAt:Date.now()};
+        var e=x[1]; if(e&&e.q!=null) state.srsMap[e.q]={level:0,consecutiveCorrect:0,nextReviewAt:Date.now(),o:'w'};
         done.add(x[0]);
       });
       p.tmisApplied=Array.from(done).slice(-1500);
