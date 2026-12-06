@@ -689,6 +689,8 @@ window.S3REMAP={V:V,blob:remapBlob};
     <!-- VIEW 1: QUESTION BANK LIST                                            -->
     <!-- ===================================================================== -->
     <section id="view-bank" class="space-y-4">
+      <!-- v134: static loading shell. Renders while the bank is still parsing, removed as soon as the real start screen exists. -->
+      <div id="qb3-early"><div class="qb3-hero qb3-sk"><div class="qb3-ring"><div class="qb3-ringin"><b>&#8212;</b><span>done</span></div></div><div class="qb3-hm"><div class="qb3-hk">Your progress</div><div class="qb3-hn"><b>&#8212;</b> / <b>&#8212;</b></div><div class="qb3-chips"><span>accuracy &#8212;</span><span>streak &#8212;</span></div></div></div><div class="qb3-loadline" role="status">Loading the question bank&#8230;</div></div>
       <div id="questions-container" class="space-y-4"></div>
     </section>
 
@@ -5642,7 +5644,7 @@ window.s3Cairo={key:dayKey,hour:t=>+_czP(_czH,t).hour,dayStart:_czDayStart,nowSt
 const hash=s=>{let h=5381;for(const c of String(s))h=((h<<5)+h+c.charCodeAt(0))>>>0;return h.toString(36)};
 const K_CLASS='s3_class_v1',K_SESS='s3_session_v1',K_THEME='s3_theme',K_VOICE='s3_voice';
 let CLS=ls.get(K_CLASS,{teacher:null,students:[]});let SESS=ls.get(K_SESS,null);
-/* v131: student passwords stay in memory for this session only. Nothing written to localStorage carries pw. */
+/* v144: student passwords stay in memory for this session only. Nothing written to localStorage carries pw. */
 const clsStore=()=>{const o=Object.assign({},CLS);if(Array.isArray(o.students))o.students=o.students.map(s=>{if(s&&Object.prototype.hasOwnProperty.call(s,'pw')){const t=Object.assign({},s);delete t.pw;return t}return s});return o};
 const saveCls=()=>ls.set(K_CLASS,clsStore());
 try{if(Array.isArray(CLS.students)&&CLS.students.some(s=>s&&Object.prototype.hasOwnProperty.call(s,'pw')))ls.set(K_CLASS,clsStore())}catch(e){}
@@ -5841,14 +5843,18 @@ function refreshChip(){try{document.body.classList.toggle('s3-teacher',!!(SESS&&
  const c=$('s3-chip');if(!c)return;if(!SESS){c.innerHTML='';return}
  let xp='';if(isStudent()){const p=getProg(SESS.id);const _tx=(p.xp||0)+((window.S3CLOUD&&S3CLOUD.tp)?S3CLOUD.tp(SESS.id).t:0),rk=rankOf(_tx);xp='<button class="s3pill s3rk" style="cursor:pointer" onclick="s3Ach()">'+(p.avatar||'🙂')+' '+rk.ic+' '+rk.n+' · '+_tx+'</button><span class="s3pill">🔥 '+(state.streak||0)+'</span>'}
  setTimeout(()=>ach.check(),50);if(window.s3Game)xp+='<button class="s3pill" style="cursor:pointer" onclick="s3Game.open()">🎮</button><button class="s3pill" style="cursor:pointer" onclick="s3Game.place()">🧭 Level</button>';c.innerHTML=xp+'<span class="s3pill">'+(isTeacher()?'👩‍🏫 Teacher':'🎓 '+esc(SESS.name))+'</span><button class="s3pill" onclick="s3Logout()" style="cursor:pointer">Log out</button>'}
-const TABS=['bank','quiz','read','write','exam','play','listen','notebook','srs','reference','worksheet','add','board','report','students','attend','track','dash'];
-const LABEL={bank:'📝 Question Bank',quiz:'🎓 Exam practice',read:'📖 Reading',write:'✍️ Writing',exam:'✍️ Rewrite & Translation',play:'🎮 Play',listen:'🎧 Listening',notebook:'📓 Notebook',srs:'🎯 My weak points',reference:'📚 Study Guide',worksheet:'🖨️ Print exam paper',add:'➕ Add Questions',board:'🏆 Leaderboard',report:'📊 Reports',students:'👥 Students',attend:'🏫 Classroom mode',track:'📈 Tracker',dash:'📊 Dashboard'};
-function allowed(t){if(!SESS)return false;if(t==='add'||t==='students'||t==='attend'||t==='track'||t==='dash')return isTeacher();return true}
+/* v131 (batch 1): the single source of tabs. Home is student-only; every nav surface
+   (top strip, drawer, mobile bar) renders from this one list. */
+const TABS=['home','bank','quiz','read','write','exam','play','listen','notebook','srs','reference','worksheet','add','board','report','students','attend','track','dash'];
+const LABEL={home:'🏠 Home',bank:'📝 Question Bank',quiz:'🎓 Exam practice',read:'📖 Reading',write:'✍️ Writing',exam:'✍️ Rewrite & Translation',play:'🎮 Play',listen:'🎧 Listening',notebook:'📓 Notebook',srs:'🎯 My weak points',reference:'📚 Study Guide',worksheet:'🖨️ Print exam paper',add:'➕ Add Questions',board:'🏆 Leaderboard',report:'📊 Reports',students:'👥 Students',attend:'🏫 Classroom mode',track:'📈 Tracker',dash:'📊 Dashboard'};
+function allowed(t){if(!SESS)return false;if(t==='home')return isStudent();if(t==='add'||t==='students'||t==='attend'||t==='track'||t==='dash')return isTeacher();return true}
 window.switchTab=function(tab){if(!allowed(tab))tab='bank';state.currentTab=tab;
  TABS.forEach(t=>{const b=$('tab-'+t);if(b){b.className='tabbtn'+(t===tab?' active':'');b.style.display=allowed(t)?'':'none'}const v=$('view-'+t);if(v)v.classList.toggle('hidden',t!==tab)});
  $('filter-section').classList.toggle('hidden',tab!=='bank');
  if(tab==='quiz'&&window.s3Exam)s3Exam.render();if(tab==='read')s3RW.renderRead();if(tab==='write')s3RW.renderWrite();if(tab==='exam')renderExamDrills();if(tab==='srs')renderSRSDashboard();if(tab==='worksheet')WS.render();if(tab==='add')renderCustomQuestionsList();if(window.s3Engage)s3Engage.render(tab);
  if(tab==='play'&&window.s3Play)s3Play.render();if(tab==='listen'&&window.s3Listen)s3Listen.render();if(tab==='bank'&&window.s3Picker)s3Picker.mount();if(tab==='notebook'&&window.s3Nb)s3Nb.render();if(tab==='reference'){renderReferenceSheets();renderFlashcard()}if(tab==='board')renderBoard();if(tab==='report')renderReport();if(tab==='students')renderStudents();if(tab==='attend'&&window.s3Att)s3Att.render();if(tab==='track'&&window.s3Track)s3Track.render();if(tab==='dash'&&window.s3Dash)s3Dash.render();window.scrollTo({top:0})};
+/* v131: one registry, read by every nav surface. Nothing else keeps its own tab list. */
+window.__S3NAV={list:TABS,label:LABEL,allowed:function(t){try{return allowed(t)}catch(e){return false}},role:function(){try{return isTeacher()?'teacher':(isStudent()?'student':'')}catch(e){return ''}}};
 
 /* ---------- GATE (login) ---------- */
 let gateMode='student';
@@ -5877,7 +5883,7 @@ window.s3Login=function(){
  ls.set(K_SESS,SESS);start()};
 window.s3ClearSession=function(){['s3_class_v1','s3_picker_v1','s3_roster_v1','s3_round_v1'].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});try{const q=JSON.parse(localStorage.getItem('s3_award_q')||'[]');const left=(Array.isArray(q)?q:[]).filter(o=>o&&o.uid&&!o.bad);if(left.length)localStorage.setItem('s3_award_q',JSON.stringify(left));else localStorage.removeItem('s3_award_q')}catch(e){try{localStorage.removeItem('s3_award_q')}catch(x){}}};
 window.s3Logout=function(){if(window.S3CLOUD&&S3CLOUD.on)S3CLOUD.beforeLogout();else window.s3ClearSession();SESS=null;ls.set(K_SESS,null);resetState();if(window.s3Wall)s3Wall.clear();try{refreshChip()}catch(e){}gate()};
-function start(){gate();loadBlob();refreshAll();switchTab('bank');fillVoiceSel();greet();if(window.s3Wall)s3Wall.apply()}
+function start(){gate();loadBlob();refreshAll();switchTab(SESS&&SESS.role==='teacher'?'dash':'bank');fillVoiceSel();greet();if(window.s3Wall)s3Wall.apply()}
 function greet(){try{let n='';if(SESS.role==='teacher')n=(localStorage.getItem('s3_tname')||'').trim();else n=String(SESS.name||'').trim().split(/\s+/)[0];n=n||(SESS.role==='teacher'?'Teacher':'');const t='Welcome back'+(n?', '+n:'')+'!';let g=document.getElementById('s3-greet');if(!g){g=document.createElement('div');g.id='s3-greet';g.setAttribute('role','status');g.style.cssText='position:fixed;left:50%;top:14px;transform:translate(-50%,-12px);max-width:86vw;padding:10px 20px;border-radius:999px;background:#4f46e5;color:#fff;font:700 16px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:99999;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';document.body.appendChild(g)}g.textContent='\uD83D\uDC4B '+t;requestAnimationFrame(()=>{g.style.opacity='1';g.style.transform='translate(-50%,0)'});clearTimeout(window.__s3g);window.__s3g=setTimeout(()=>{g.style.opacity='0';g.style.transform='translate(-50%,-12px)'},2600)}catch(e){}}
 
 /* ---------- TEACHER: STUDENTS ---------- */
@@ -6008,7 +6014,7 @@ function boot(){
  const vr=$('voice-rate');if(vr){const sp=document.createElement('select');sp.id='s3-voice';sp.className='bg-transparent text-indigo-100 font-semibold focus:outline-none cursor-pointer';sp.style.maxWidth='170px';sp.onchange=e=>s3Voice(e.target.value);vr.parentElement.appendChild(sp);const st=document.createElement('span');st.id='s3-vstat';st.style.cssText='flex-basis:100%;font-size:11px;opacity:.9';vr.parentElement.appendChild(st)}
  if(window.__restoreAudUI)window.__restoreAudUI();fillVoiceSel();
  document.title='E-Squad | Mr. Makaryous · Secondary 3';
- if(window.S3CLOUD&&S3CLOUD.on){if(SESS&&SESS.preview){try{if(window.s3Preview&&s3Preview.resume)s3Preview.resume()}catch(e){}}else SESS=null;gate();S3CLOUD.init()}else if(SESS&&((SESS.role==='teacher'&&CLS.teacher)||(SESS.role==='student'&&CLS.students.some(s=>s.id===SESS.id)))){gate();loadBlob();refreshAll();switchTab(state.currentTab||'bank')}else{SESS=null;gate();TABS.forEach(t=>{const b=$('tab-'+t);if(b)b.className='tabbtn'})}
+ if(window.S3CLOUD&&S3CLOUD.on){if(SESS&&SESS.preview){try{if(window.s3Preview&&s3Preview.resume)s3Preview.resume()}catch(e){}}else SESS=null;gate();S3CLOUD.init()}else if(SESS&&((SESS.role==='teacher'&&CLS.teacher)||(SESS.role==='student'&&CLS.students.some(s=>s.id===SESS.id)))){gate();loadBlob();refreshAll();switchTab((SESS&&SESS.role==='teacher')?'dash':(state.currentTab||'bank'))}else{SESS=null;gate();TABS.forEach(t=>{const b=$('tab-'+t);if(b)b.className='tabbtn'})}
 }
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',()=>setTimeout(boot,0));else setTimeout(boot,0);
 })();
@@ -6167,15 +6173,23 @@ function drawMock(){const hist=stu()?(S.getProg(me().id).mocks||[]).slice(-5).re
 function mock(n,mins){const u=($('mock-unit')||{}).value||'all';const pool=state.allQuestions.filter(q=>u==='all'||String(q.unit)===u);if(pool.length<5)return S.toast('Not enough questions');
  const r=rng('mock'+Date.now());start({title:'Mock Exam',kind:'mock',qs:pick(pool,Math.min(n,pool.length),r),limit:mins*60,xpEach:3,bonus:20,save:p=>{(p.mocks=p.mocks||[]).push({t:Date.now(),score:R.score,n:R.qs.length,pct:R.pct,secs:R.secs})}})}
 
+/* Dictation word pool: 386 single words from the app's own curriculum vocabulary (Study Guide word lists, question bank, bilingual dictionary). Meanings copied verbatim. Units 1-12 plus Extra. */
+window.S3_DICT_POOL=[{"u":1,"w":"shift","m":"a set period of time that a person works (especially in hospitals, factories) — AR: نوبة عمل / وردية"},{"u":1,"w":"buzz","m":"the sound of many people talking or machines working — AR: حركة وحيوية أو ضجيج نشط"},{"u":1,"w":"administer","m":"to give medicine or treatment to someone — AR: يُعطي الدواء أو العلاج"},{"u":1,"w":"attention","m":"care or notice given to someone or something — AR: انتباه أو رعاية طبية عاجلة"},{"u":1,"w":"victim","m":"a person who has been hurt, killed, or affected by something bad like an accident or a crime — AR: ضحية أو مصاب في حادث"},{"u":1,"w":"chaos","m":"a state of complete confusion and disorder — AR: فوضى عارمة"},{"u":1,"w":"heartbreaking","m":"very sad or upsetting — AR: مفجع / محزن للغاية"},{"u":1,"w":"rewarding","m":"giving a feeling of satisfaction because you helped someone or achieved something good — AR: مُجزٍ / مُرضٍ نفسياً"},{"u":1,"w":"rollercoaster","m":"a situation or experience with many ups and downs, often emotional — AR: تقلبات عاطفية سريعة وحادة"},{"u":1,"w":"stitch","m":"to sew a cut in the skin closed with a special needle and thread — AR: غرزة جراحية"},{"u":1,"w":"forehead","m":"the part of the face above the eyes — AR: الجبهة / الجبين"},{"u":1,"w":"groaning","m":"making a long, low sound because of pain — AR: يئنّ من الألم"},{"u":1,"w":"moaned","m":"made a low sound of pain or sadness — AR: تأوّه / أنَّ من الألم"},{"u":1,"w":"clutched","m":"held something tightly — AR: أمسك بإحكام / تشبّث بـ"},{"u":1,"w":"swallow","m":"to make food or drink go down the throat — AR: يبتلع"},{"u":1,"w":"scope","m":"a thin medical instrument doctors use to look inside the body — AR: نطاق / مجال"},{"u":1,"w":"urgency","m":"the need to deal with something immediately — AR: حالة طارئة / استعجال"},{"u":2,"w":"dynasty","m":"a ruling family that holds power for several generations — AR: أسرة حاكمة / سلالة"},{"u":2,"w":"sophisticated","m":"complex or advanced in design, understanding, or technology — AR: متطور للغاية / معقد"},{"u":2,"w":"adopt","m":"to accept or support an idea, belief, or way of doing something — AR: يتبنى فكرة أو تقنية"},{"u":2,"w":"initiative","m":"an important first step or plan to achieve a goal — AR: مبادرات أو خطط أولية لتحقيق هدف"},{"u":2,"w":"infrastructure","m":"the basic systems and structures a country or organization needs to operate — AR: البنية التحتية"},{"u":2,"w":"household","m":"related to the home and the family living in it — AR: منزلي / أسري"},{"u":2,"w":"appliances","m":"machines used at home, like a washing machine or a fridge — AR: أجهزة منزلية كهربائية"},{"u":2,"w":"chores","m":"small regular jobs you do at home, like cleaning — AR: أعمال منزلية روتينية"},{"u":2,"w":"automated","m":"done by machines with little human help — AR: آلي / يعمل تلقائياً"},{"u":2,"w":"track","m":"to follow or record something as it changes"},{"u":2,"w":"standstill","m":"a complete stop; when nothing moves"},{"u":2,"w":"efficiency","m":"working well and fast without wasting time or energy — AR: الكفاءة (مرادفاتها: productivity / effectiveness)"},{"u":3,"w":"equity","m":"fairness or equal treatment — AR: الإنصاف والعدالة"},{"u":3,"w":"indicate","m":"to show or point to something"},{"u":3,"w":"approximately","m":"about; almost exactly"},{"u":3,"w":"potential","m":"possible; able to happen"},{"u":3,"w":"accompanied","m":"happened together with something else — AR: رافق أو صحب"},{"u":3,"w":"phenomenon","m":"a fact or event that can be observed, often unusual — AR: ظاهرة"},{"u":3,"w":"expansion","m":"becoming larger in size"},{"u":3,"w":"migration","m":"moving from one place to live in another"},{"u":3,"w":"large-scale","m":"very big; involving a wide area or many people"},{"u":4,"w":"vivid","m":"very bright and strong (colors) — AR: زاهٍ أو واضح ومشرق اللون"},{"u":4,"w":"fragile","m":"easily damaged or broken — AR: هشّ / سريع التأثر والتلف"},{"u":4,"w":"erosion","m":"the slow wearing away of land by wind or water — AR: تآكل التربة أو السواحل"},{"u":4,"w":"thrive","m":"to grow and live well — AR: يزدهر / ينمو بقوة"},{"u":4,"w":"bleached","m":"lost color; became pale or white — AR: مبيّض أو فاقد للونه"},{"u":4,"w":"shelter","m":"a safe place that protects from danger — AR: مأوى / ملجأ"},{"u":4,"w":"mind-blowing","m":"extremely surprising or impressive"},{"u":4,"w":"hatching","m":"coming out of an egg — AR: فقس البيض"},{"u":4,"w":"glow-producing","m":"making its own light — AR: مُنتِج للضوء أو متوهج"},{"u":4,"w":"literally","m":"in the real, exact meaning of the word — AR: حرفياً / بالمعنى الحقيقي"},{"u":4,"w":"figuratively","m":"as an image or idea, not in the exact meaning — AR: مجازياً"},{"u":4,"w":"organized","m":"arranged in a planned, tidy way"},{"u":4,"w":"awe-inspiring","m":"making you feel great respect and wonder"},{"u":4,"w":"detect","m":"to notice or find something that is hard to see — AR: يكتشف / يرصد"},{"u":5,"w":"repetitive","m":"happening again and again in the same way — AR: متكرر / روتيني"},{"u":5,"w":"mindset","m":"way of thinking or attitude about something — AR: عقلية أو طريقة تفكير"},{"u":5,"w":"collaboration","m":"working together with other people to achieve a goal — AR: التعاون والعمل المشترك"},{"u":5,"w":"construction","m":"building or creating structures — AR: البناء والتشييد"},{"u":5,"w":"warmth","m":"a friendly, kind feeling — AR: الدفء / حرارة المشاعر والترحاب"},{"u":5,"w":"advanced","m":"very modern and developed"},{"u":5,"w":"capture","m":"to catch and keep something (an image, a feeling)"},{"u":5,"w":"emotion","m":"a strong feeling like love, fear, or joy"},{"u":5,"w":"curious","m":"wanting to know or learn something"},{"u":5,"w":"magic","m":"a special quality that cannot be explained"},{"u":5,"w":"lonely","m":"sad because of being alone"},{"u":6,"w":"mortifying","m":"extremely embarrassing — AR: مُحرج للغاية"},{"u":6,"w":"promotion","m":"a move to a higher position at work (synonym: advancement) — AR: ترقية وظيفية"},{"u":6,"w":"dull","m":"boring; not interesting — AR: ممل أو رتيب"},{"u":6,"w":"unaware","m":"not knowing or noticing something (synonym: ignorant) — AR: غير مدرك / غافل"},{"u":6,"w":"disaster","m":"a very bad event (synonym: catastrophe) — AR: كارثة / موقف محرج للغاية"},{"u":6,"w":"clumsiness","m":"moving carelessly and dropping or hitting things"},{"u":6,"w":"helpless","m":"unable to do anything to help yourself"},{"u":6,"w":"interaction","m":"communication or involvement between people — AR: تفاعل أو تواصل متبادل بين الأشخاص"},{"u":6,"w":"compromise","m":"an agreement where each side gives up part of what they want — AR: تسوية أو اتفاق يقدّم فيه كل طرف تنازلاً بسيطاً"},{"u":6,"w":"packed","m":"completely full (a packed schedule)"},{"u":6,"w":"destructive","m":"causing damage or harm"},{"u":6,"w":"overwhelming","m":"too much to deal with; very strong"},{"u":6,"w":"entertainment","m":"things that amuse or interest you, like films and games"},{"u":7,"w":"terminal","m":"a building where passengers arrive, depart, or transfer flights — AR: مبنى الركاب بالمطار"},{"u":7,"w":"bustling","m":"full of busy activity — AR: يعج بالحركة"},{"u":7,"w":"souvenirs","m":"things you buy to remember a place — AR: هدايا تذكارية"},{"u":7,"w":"boarded","m":"got on a plane, train, or ship"},{"u":7,"w":"overwhelming","m":"too much or too strong to deal with easily"},{"u":7,"w":"navigate","m":"to find your way around a place — AR: يتنقل / يجد طريقه"},{"u":7,"w":"luggage","m":"the bags you travel with"},{"u":7,"w":"phrases","m":"short groups of words you say in a language"},{"u":8,"w":"geographical","m":"related to the physical features of the earth's surface — AR: جغرافي"},{"u":8,"w":"strategically","m":"in a way that is important for planning and advantage in position — AR: بشكل استراتيجي"},{"u":8,"w":"peninsula","m":"a piece of land almost surrounded by water but connected to the mainland — AR: شبه جزيرة"},{"u":8,"w":"maritime","m":"related to the sea, shipping, or navigation — AR: بحري أو ملاحي"},{"u":8,"w":"confluence","m":"coming together of two rivers or streams — AR: نقطة التقاء (الأنهار أو الطرق أو الثقافات)"},{"u":8,"w":"gateway","m":"an entrance; a way into a place or region — AR: بوابة/مدخل"},{"u":8,"w":"dynasty","m":"a ruler's family line — AR: سلالة حاكمة"},{"u":8,"w":"innovation","m":"the act of creating something new — AR: ابتكار"},{"u":8,"w":"terracotta","m":"a type of baked clay used for sculptures"},{"u":8,"w":"porcelain","m":"fine ceramic material used for art and dishes — AR: خزف صيني دقيق عالي الجودة"},{"u":8,"w":"merchant","m":"a person who buys and sells goods"},{"u":9,"w":"boundary","m":"the edge or limit of an area — AR: حد أو حافة منطقة"},{"u":9,"w":"dimension","m":"a measurement or aspect of something — AR: بُعد"},{"u":9,"w":"opportunity","m":"a chance to do something — AR: فرصة للقيام بشيء"},{"u":9,"w":"curiosity","m":"a strong desire to know or learn something — AR: فضول"},{"u":9,"w":"mystery","m":"something that is difficult to explain or understand — AR: لغز أو أمر غامض يصعب تفسيره"},{"u":9,"w":"guardian","m":"someone or something that protects"},{"u":9,"w":"universe","m":"everything that exists - space, time, matter, and energy — AR: الكون بكل ما يحتويه من فضاء وزمان ومادة وطاقة"},{"u":9,"w":"singularity","m":"the point in a black hole where matter is crushed to infinite density — AR: المتفردة (مركز الثقب الأسود)"},{"u":9,"w":"gravity","m":"the force that pulls objects toward each other, like Earth pulling us down — AR: الجاذبية"},{"u":9,"w":"galaxy","m":"a huge system of stars, gas, and dust held together by gravity — AR: مجرة"},{"u":9,"w":"cosmic","m":"another word for the universe, often used in poetry or science"},{"u":9,"w":"compressed","m":"pressed into a smaller size — AR: مضغوط بشدة"},{"u":10,"w":"politeness","m":"respectful and well-mannered behavior"},{"u":10,"w":"hospitality","m":"friendly and welcoming treatment of guests — AR: كرم الضيافة وحسن الاستقبال"},{"u":10,"w":"gesture","m":"a movement or action that expresses a feeling — AR: إيماءة / بادرة"},{"u":10,"w":"compliment","m":"a positive remark about someone"},{"u":10,"w":"generosity","m":"the quality of giving more than expected — AR: الكرم والسخاء"},{"u":10,"w":"custom","m":"a traditional way of behaving in a culture — AR: عادة"},{"u":10,"w":"individualistic","m":"valuing the individual person more than the group — AR: فردي أو قائم على الفردية"},{"u":10,"w":"collectivist","m":"valuing the group and community more than the individual — AR: جماعي أو قائم على الجماعة والمجتمع"},{"u":10,"w":"spontaneous","m":"done naturally, without planning — AR: تلقائي"},{"u":10,"w":"patronizing","m":"treating someone as if they are less able or important — AR: متعالٍ / متفضل بتكبر"},{"u":10,"w":"extended","m":"given or offered to someone"},{"u":11,"w":"imagery","m":"language that creates pictures in the reader's mind — AR: الصور البلاغية أو الخيالية في الأدب"},{"u":11,"w":"dialog","m":"a conversation between characters in a play"},{"u":11,"w":"morals","m":"lessons about right and wrong — AR: عبرة"},{"u":11,"w":"non-fiction","m":"writing based on facts, not imagination"},{"u":11,"w":"root","m":"the beginning or origin of something"},{"u":11,"w":"prose","m":"ordinary written language, not poetry — AR: نثر"},{"u":11,"w":"rhythm","m":"a regular beat or pattern of sounds — AR: إيقاع شعري أو موسيقي"},{"u":11,"w":"cheerful","m":"happy and full of positive energy"},{"u":11,"w":"daffodils","m":"yellow spring flowers — AR: زهور النرجس البرية الصفراء"},{"u":11,"w":"breeze","m":"a light, gentle wind"},{"u":11,"w":"tone","m":"the feeling or mood of a piece of writing — AR: نبرة"},{"u":11,"w":"flow","m":"to move smoothly, like a river or a song"},{"u":11,"w":"memories","m":"things you remember from the past — AR: ذكريات"},{"u":12,"w":"reputation","m":"the opinion people have about someone or something — AR: السمعة أو المكانة المعروفة"},{"u":12,"w":"independence","m":"the ability to live and decide by yourself — AR: الاستقلالية والاعتماد على النفس"},{"u":12,"w":"facilities","m":"buildings, equipment, or services a place offers"},{"u":12,"w":"counselor","m":"a person trained to give advice and guidance — AR: مرشد أو مستشار أكاديمي ومهني"},{"u":12,"w":"rankings","m":"lists that order universities from best to lower"},{"u":12,"w":"degree","m":"the qualification you get from a university — AR: درجة علمية"},{"u":12,"w":"practical","m":"related to real work, not only theory — AR: عملي"},{"u":12,"w":"specialize","m":"to focus your studies on one subject — AR: يتخصص"},{"u":12,"w":"hieroglyphics","m":"the ancient Egyptian picture-writing system — AR: الهيروغليفية أو الكتابة الهيروغليفية القديمة"},{"u":12,"w":"click","m":"to become friendly immediately — AR: يتوافق فوراً"},{"u":12,"w":"passion","m":"a very strong interest or love for something — AR: شغف"},{"u":3,"w":"marginalized","m":"groups with little power or resources — AR: مُهمَّش أو أقل حظاً في الحماية والموارد"},{"u":4,"w":"haunting","m":"something that stays in your mind, often in a sad or memorable way — AR: مؤثر ويبقى في الذاكرة طويلاً"},{"u":4,"w":"struggle","m":"to try very hard to do something difficult — AR: كفاح أو جهد شاق لمواجهة صعوبة"},{"u":4,"w":"disrupt","m":"to interrupt or break up something, causing disorder — AR: يعطّل أو يشوّش على نشاط طبيعي"},{"u":4,"w":"hazardous","m":"dangerous or risky"},{"u":4,"w":"dedicated","m":"giving a lot of time and effort to something because you care about it — AR: مكرّس أو متفانٍ في هدف"},{"u":4,"w":"non-invasive","m":"not entering the body; procedures that don't involve cuts or instruments going inside — AR: غير جراحي / غير مؤذٍ للكائنات"},{"u":4,"w":"entangled","m":"twisted or scrambled together in a complicated way"},{"u":4,"w":"magnificent","m":"very impressive, beautiful, or splendid"},{"u":5,"w":"flexibility","m":"being able to change and adapt easily — AR: المرونة"},{"u":6,"w":"socializing","m":"the action of participating in social activities or mixing socially with others"},{"u":6,"w":"hormones","m":"chemical messengers that regulate various bodily functions"},{"u":6,"w":"strengthen","m":"to make something stronger"},{"u":6,"w":"maintain","m":"to keep something in good condition"},{"u":6,"w":"depression","m":"a mood disorder characterized by sadness and loss of interest — AR: الاكتئاب أو الحزن العميق المستمر"},{"u":6,"w":"anxiety","m":"a feeling of worry or unease about something with an uncertain outcome — AR: القلق أو التوتر النفسي"},{"u":6,"w":"superficially","m":"as to the outer appearance only"},{"u":6,"w":"well-being","m":"the state of being comfortable, healthy, or happy — AR: الصحة النفسية والرفاهية العامة"},{"u":9,"w":"invisible","m":"something that cannot be seen — AR: غير مرئي"},{"u":9,"w":"trapdoor","m":"a secret or hidden door — AR: باب سري"},{"u":9,"w":"horizon","m":"the line where the earth or the sky seem to meet"},{"u":10,"w":"thoughtful","m":"a kind and caring person, showing you are thinking about what someone else needs — AR: مراعٍ لمشاعر الآخرين"},{"u":10,"w":"backpacking","m":"traveling with your clothes and things in a large backpack, usually on a budget"},{"u":10,"w":"unhesitatingly","m":"without stopping to think; doing something right away because you are happy to help — AR: دون تردد أو إبطاء"},{"u":11,"w":"escape","m":"a way to get free from daily life or problems"},{"u":11,"w":"discipline","m":"control and regular practice — AR: الانضباط والمواظبة المنتظمة"},{"u":11,"w":"isolating","m":"the act of being alone or cut off — AR: يشعرك بالعزلة"},{"u":11,"w":"feedback","m":"a response or opinion given about your work — AR: ملاحظات أو آراء تقويمية حول العمل"},{"u":11,"w":"rejection","m":"the refusal or failure to accept something — AR: الرفض أو عدم القبول"},{"u":11,"w":"helm","m":"the wheel or position used to steer a ship"},{"u":11,"w":"cargo","m":"goods carried by a ship"},{"u":11,"w":"loyal","m":"faithful and true in friendship or duty"},{"u":11,"w":"burden","m":"something difficult that causes worry"},{"u":11,"w":"shore","m":"land at the edge of the sea"},{"u":11,"w":"affection","m":"great liking or love for someone — AR: المودة / الحنان"},{"u":11,"w":"envy","m":"feeling of jealousy about someone else's success"},{"u":11,"w":"betrayal","m":"breaking trust by being disloyal"},{"u":11,"w":"destiny","m":"what is meant to happen in the future"},{"u":11,"w":"ceremony","m":"a formal public event"},{"u":11,"w":"accusation","m":"the act of saying someone did something wrong"},{"u":11,"w":"evidence","m":"information that proves something is true"},{"u":11,"w":"arrest","m":"the act of taking someone by law or force"},{"u":11,"w":"deceit","m":"the act of tricking or lying to others"},{"u":11,"w":"dungeon","m":"a dark underground prison cell"},{"u":11,"w":"despair","m":"great sadness and loss of hope"},{"u":11,"w":"injustice","m":"something unfair or morally wrong"},{"u":11,"w":"endure","m":"to continue through difficulty without giving up"},{"u":11,"w":"companion","m":"a close friend who shares time with you"},{"u":11,"w":"wisdom","m":"knowledge combined with good judgment — AR: حكمة"},{"u":11,"w":"tunnel","m":"a passage dug underground"},{"u":11,"w":"guidance","m":"advice or direction to help someone"},{"u":11,"w":"inheritance","m":"property or money received after someone's death"},{"u":11,"w":"fortune","m":"money, wealth, or valuable possessions"},{"u":11,"w":"reveal","m":"to make something known"},{"u":11,"w":"educate","m":"to teach or train someone"},{"u":1,"w":"CPR","m":"الإنعاش القلبي الرئوي"},{"u":1,"w":"consciousness","m":"الوعي / الإدراك"},{"u":2,"w":"troubleshoot","m":"find and fix a technical problem — AR: يستكشف الأعطال التقنية ويصلحها"},{"u":3,"w":"emissions","m":"انبعاثات غازية"},{"u":3,"w":"meteorologist","m":"عالم أرصاد جوية"},{"u":5,"w":"flawless","m":"خالٍ من العيوب / متقن تماماً"},{"u":6,"w":"clumsy","m":"أخرق / غير متزن الحركة"},{"u":6,"w":"socialize","m":"يختلط اجتماعياً بالآخرين"},{"u":7,"w":"carousel","m":"سير استلام الحقائب بالمطار"},{"u":7,"w":"itinerary","m":"خط سير الرحلة وجدولها"},{"u":9,"w":"misconception","m":"مفهوم خاطئ / اعتقاد شائع غير صحيح"},{"u":9,"w":"phenomenon","m":"ظاهرة (الجمع: phenomena)"},{"u":9,"w":"debunk","m":"يدحض / يكشف زيف خرافة"},{"u":10,"w":"empathy","m":"التعاطف وتفهم مشاعر الآخرين"},{"u":10,"w":"gratitude","m":"الامتنان والشكر"},{"u":11,"w":"personification","m":"التشخيص (إعطاء صفات بشرية لغير العاقل)"},{"u":11,"w":"alliteration","m":"الجناس الاستهلالي (تكرار نفس الصوت الساكن في بداية الكلمات)"},{"u":12,"w":"apprenticeship","m":"تدريب مهني / تلمذة صناعية لاكتساب الخبرة"},{"u":12,"w":"scholarship","m":"منحة دراسية"},{"u":12,"w":"self-reliance","m":"الاعتماد على النفس والاستقلالية"},{"u":1,"w":"medication","m":"medicine given to treat a patient — AR: دواء أو علاج طبي"},{"u":3,"w":"droughts","m":"موجات الجفاف"},{"u":3,"w":"forecast","m":"نشرة أو توقعات الطقس"},{"u":5,"w":"accuracy","m":"الدقة"},{"u":8,"w":"heritage","m":"التراث الثقافي أو التاريخي"},{"u":9,"w":"astronomy","m":"علم الفلك"},{"u":11,"w":"stanzas","m":"مقاطع شعرية"},{"u":2,"w":"drivers","m":"برامج تشغيل الأجهزة (تعريفات)"},{"u":3,"w":"scorching","m":"شديد الحرارة أو حارق"},{"u":4,"w":"bleach","m":"يبيّض ويفقد لونه (ابيضاض المرجان)"},{"u":5,"w":"flawlessness","m":"الإتقان والخلو من العيوب"},{"u":8,"w":"irrigation","m":"الري"},{"u":11,"w":"orally","m":"شفهياً"},{"u":12,"w":"applicants","m":"المتقدمون لوظيفة أو منحة أو برنامج"},{"u":2,"w":"offline","m":"غير متصل بالشبكة أو الإنترنت"},{"u":4,"w":"diverse","m":"متنوع ومتعدد"},{"u":5,"w":"insight","m":"بصيرة أو فهم عميق نابع من الخبرة"},{"u":5,"w":"future-proof","m":"مؤهل ومحصّن لمواكبة المستقبل"},{"u":6,"w":"vibrant","m":"نابض بالحياة ومليء بالحيوية"},{"u":7,"w":"turbulence","m":"مطبات هوائية أثناء الطيران"},{"u":8,"w":"dynasties","m":"أسر حاكمة أو سلالات متعاقبة"},{"u":10,"w":"compassion","m":"الشفقة والتعاطف الإنساني"},{"u":2,"w":"automation","m":"الأتمتة أو التشغيل الآلي"},{"u":2,"w":"partnerships","m":"شراكات أو تعاون مشترك"},{"u":3,"w":"boiling","m":"شديد الحرارة أو يغلي من الحر"},{"u":5,"w":"learning","m":"التعلم واكتساب المهارات"},{"u":6,"w":"forgiveness","m":"التسامح والعفو"},{"u":7,"w":"restrictions","m":"قيود أو قواعد محددة"},{"u":7,"w":"carry-on","m":"حقيبة يد محمولة على متن الطائرة"},{"u":8,"w":"code","m":"مجموعة قوانين أو مدونة قانونية"},{"u":8,"w":"fertile","m":"خصبة وصالحة للزراعة الوفيرة"},{"u":10,"w":"customs","m":"عادات وتقاليد اجتماعية"},{"u":11,"w":"drama","m":"المسرحية أو الفن الدرامي"},{"u":11,"w":"folktales","m":"حكايات شعبية أو فولكلورية"},{"u":1,"w":"collarbone","m":"عظمة الترقوة"},{"u":1,"w":"grabbed","m":"أمسك بإحكام أو بسرعة"},{"u":2,"w":"lever","m":"رافعة أو عتلة لرفع الأشياء الثقيلة"},{"u":2,"w":"mitigate","m":"يخفف من حدة أو يقلل من تأثير"},{"u":4,"w":"breathtaking","m":"خاطف للأنفاس أو مذهل في جماله"},{"u":4,"w":"underestimate","m":"يقلل من شأن أو قيمة"},{"u":5,"w":"monotonous","m":"رتيب وممل لتكراره المستمر"},{"u":7,"w":"gateway","m":"بوابة أو منفذ عبور"},{"u":9,"w":"scholar","m":"عالم أو باحث متعمق في مجال معرفي"},{"u":9,"w":"dimensions","m":"أبعاد أو قياسات"},{"u":12,"w":"career","m":"مسار مهني أو حياة وظيفية"},{"u":1,"w":"emergency","m":"حالة طارئة أو حادث مفاجئ"},{"u":2,"w":"technician","m":"فني متخصص في صيانة الأجهزة والأنظمة"},{"u":10,"w":"shelter","m":"مأوى أو مكان آمن للرعاية"},{"u":12,"w":"clothing","m":"الملابس أو الكسوة"},{"u":1,"w":"pulse","m":"النبض"},{"u":2,"w":"version","m":"إصدار أو نسخة محدّثة من برنامج أو منتج"},{"u":2,"w":"cables","m":"كابلات أو أسلاك توصيل الأجهزة"},{"u":3,"w":"pessimistic","m":"متشائم أو متوقع لنتائج سلبية"},{"u":4,"w":"entangle","m":"يوقع في شباك أو يلتف حوله بشكل معقد"},{"u":5,"w":"judgment","m":"تقدير أو حكم سليم مبني على التفكير"},{"u":5,"w":"adaptability","m":"القدرة على التكيف والتأقلم مع التغيير"},{"u":8,"w":"revenue","m":"إيرادات أو عائدات مالية"},{"u":11,"w":"chronological","m":"زمني أو حسب التسلسل الزمني"},{"u":12,"w":"rehearsal","m":"بروفة أو تدريب مسبق قبل العرض"},{"u":7,"w":"checkpoint","m":"نقطة تفتيش"},{"u":7,"w":"delay","m":"تأخير"},{"u":7,"w":"confident","m":"واثق"},{"u":7,"w":"counter","m":"مكتب / منضدة"},{"u":7,"w":"grab","m":"يتناول بسرعة"},{"u":7,"w":"lounge","m":"صالة انتظار"},{"u":7,"w":"politely","m":"بأدب"},{"u":7,"w":"unexpected","m":"غير متوقع"},{"u":7,"w":"frustrated","m":"محبط"},{"u":7,"w":"gate","m":"بوابة الصعود"},{"u":7,"w":"documents","m":"مستندات / وثائق"},{"u":7,"w":"embassy","m":"سفارة"},{"u":7,"w":"luxury","m":"رفاهية"},{"u":8,"w":"compass","m":"بوصلة"},{"u":8,"w":"craftsmanship","m":"براعة يدوية"},{"u":8,"w":"gunpowder","m":"بارود"},{"u":8,"w":"flood","m":"فيضان"},{"u":8,"w":"productive","m":"منتج"},{"u":8,"w":"vast","m":"واسع / شاسع"},{"u":9,"w":"orbit","m":"مدار / يدور في مدار"},{"u":9,"w":"swallow","m":"يبتلع"},{"u":9,"w":"supermassive","m":"فائق الكتلة"},{"u":9,"w":"predict","m":"يتنبأ"},{"u":9,"w":"telescope","m":"تلسكوب"},{"u":9,"w":"theory","m":"نظرية"},{"u":9,"w":"vacuum","m":"فراغ"},{"u":9,"w":"void","m":"فراغ"},{"u":9,"w":"myth","m":"خرافة"},{"u":10,"w":"generous","m":"كريم"},{"u":10,"w":"grateful","m":"ممتن"},{"u":10,"w":"tradition","m":"تقليد"},{"u":10,"w":"appreciate","m":"يقدر"},{"u":10,"w":"warmth","m":"دفء"},{"u":10,"w":"impolite","m":"غير مهذب"},{"u":10,"w":"hospitable","m":"مضياف"},{"u":10,"w":"curious","m":"فضولي"},{"u":11,"w":"dialogue","m":"حوار"},{"u":11,"w":"fiction","m":"أدب خيالي"},{"u":11,"w":"biography","m":"سيرة ذاتية"},{"u":11,"w":"folktale","m":"حكاية شعبية"},{"u":11,"w":"genre","m":"نوع أدبي"},{"u":11,"w":"rhyme","m":"قافية"},{"u":11,"w":"imagination","m":"خيال (قدرة)"},{"u":11,"w":"struggle","m":"كفاح"},{"u":12,"w":"lecture","m":"محاضرة"},{"u":12,"w":"major","m":"تخصص"},{"u":12,"w":"internship","m":"تدريب عملي"},{"u":12,"w":"graduation","m":"التخرج"},{"u":12,"w":"fascinated","m":"مفتون"},{"u":12,"w":"memories","m":"ذكريات"},{"u":12,"w":"touching","m":"مؤثر"},{"u":12,"w":"scrolling","m":"يتصفح بالتمرير"},{"u":12,"w":"independent","m":"مستقل"},{"u":1,"w":"beep","m":"a short, high sound made by an alarm"},{"u":1,"w":"collapsed","m":"fell down suddenly because of illness or weakness"},{"u":8,"w":"scribe","m":"a professional writer/record keeper — AR: الكتبة في الحضارات القديمة"},{"u":9,"w":"cosmos","m":"everything that exists in space, made up of stars and galaxies, which astronomers study with telescopes"},{"u":9,"w":"theories","m":"ideas that try to explain facts"},{"u":9,"w":"bend","m":"to curve something away from its straight path"},{"u":3,"w":"baking","m":"مشمس وحار جداً"},{"u":3,"w":"chilly","m":"مائل للبرودة"},{"u":3,"w":"humid","m":"رطب (حار ورطب)"},{"u":3,"w":"stormy","m":"عاصف"},{"u":3,"w":"foggy","m":"ضبابي"},{"u":3,"w":"overcast","m":"ملبد بالغيوم"},{"u":"Extra","w":"paramedics","m":"المسعفون"},{"u":"Extra","w":"revolutionized","m":"أحدث ثورة وتغييراً جذرياً"},{"u":"Extra","w":"artifacts","m":"قطع أثرية"},{"u":"Extra","w":"profound","m":"عميق / بالغ الأثر"},{"u":"Extra","w":"pose","m":"يشكّل (تهديداً أو خطراً)"},{"u":"Extra","w":"coordinated","m":"منسّق / متناغم"},{"u":"Extra","w":"conservation","m":"الحفاظ على البيئة والحياة البرية"},{"u":"Extra","w":"diagnosed","m":"شخّص المرض"},{"u":"Extra","w":"glamorous","m":"ساحر / فاتن"},{"u":"Extra","w":"situated","m":"يقع في / كائن في"},{"u":"Extra","w":"bordered","m":"يحده من الجهات"},{"u":"Extra","w":"ziggurats","m":"الزقورات (معابد مدرجة في بلاد الرافدين)"},{"u":"Extra","w":"postpone","m":"يؤجل"},{"u":"Extra","w":"feast","m":"وليمة / مأدبة"},{"u":"Extra","w":"perspective","m":"وجهة نظر / منظور"},{"u":"Extra","w":"simile","m":"التشبيه (باستخدام like أو as)"},{"u":"Extra","w":"metaphor","m":"الاستعارة / التشبيه البليغ"},{"u":"Extra","w":"intangible","m":"غير ملموس / معنوي"},{"u":"Extra","w":"terrified","m":"مرعوب / خائف بشدة"},{"u":"Extra","w":"inspiring","m":"مُلهِم"},{"u":"Extra","w":"legacy","m":"إرث / أثر باقٍ"},{"u":"Extra","w":"pale","m":"شاحب الوجه"},{"u":"Extra","w":"relaxed","m":"مسترخٍ / هادئ البال"},{"u":"Extra","w":"fulfilling","m":"مُرضٍ ومُشبع للنفس (مرادف rewarding)"},{"u":"Extra","w":"satisfying","m":"مُرضٍ / مُشبِع (مرادف rewarding)"},{"u":"Extra","w":"productivity","m":"الإنتاجية (مرادف efficiency)"},{"u":"Extra","w":"effectiveness","m":"الفاعلية / الفعالية (مرادف efficiency)"},{"u":"Extra","w":"manual","m":"يدوي (عكس آلي)"},{"u":"Extra","w":"hand-operated","m":"يعمل يدويًا"},{"u":"Extra","w":"lessen","m":"يقلّل / يخفّف"},{"u":"Extra","w":"reduce","m":"يقلّل / يخفّض"},{"u":"Extra","w":"frail","m":"هشّ / ضعيف (مرادف fragile)"},{"u":"Extra","w":"delicate","m":"رقيق / هشّ سهل التلف (مرادف fragile)"},{"u":"Extra","w":"overfishing","m":"الصيد الجائر"},{"u":"Extra","w":"bioluminescent","m":"مُضيء حيويًا (يُنتج الضوء بنفسه كبعض أسماك الأعماق)"},{"u":"Extra","w":"self-awareness","m":"الوعي الذاتي (فهم مشاعرك وتصرفاتك)"},{"u":"Extra","w":"preservation","m":"الحفاظ على الشيء وصونه"},{"u":"Extra","w":"astrophysicist","m":"عالم فيزياء فلكية"},{"u":"Extra","w":"etiquette","m":"آداب السلوك / الإتيكيت"},{"u":"Extra","w":"welcoming","m":"مُرحِّب / مضياف"},{"u":"Extra","w":"diary","m":"مذكرات يومية"},{"u":"Extra","w":"tuition","m":"المصروفات الدراسية"},{"u":"Extra","w":"vocational","m":"مهني / حرفي (تدريب لوظيفة محددة)"},{"u":"Extra","w":"mentor","m":"مرشد / موجّه ذو خبرة"},{"u":"Extra","w":"campus","m":"الحرم الجامعي"}];
 /* ---- Dictation ---- */
-function drawDict(){if(!D){return card('<div class="s3h" style="font-size:16px">✍️ Spelling Dictation</div><div class="s3sub">Listen to a curriculum word and type it. +8 XP per correct word. Press 🐢 to hear it slowly.</div><label class="s3lbl" style="margin-top:12px">Units</label><select id="dict-unit" class="s3in" style="max-width:260px"><option value="all">All units</option>'+[...Array(12)].map((_,i)=>'<option value="'+(i+1)+'">Unit '+(i+1)+'</option>').join('')+'</select><button class="s3btn" style="margin-top:12px" onclick="s3Play.dictStart()">Start 10 words</button>')}
+function drawDict(){if(!D){return card('<div class="s3h" style="font-size:16px">✍️ Spelling Dictation</div><div class="s3sub">Listen to a curriculum word and type it. +8 XP per correct word. Press 🐢 to hear it slowly.</div><label class="s3lbl" style="margin-top:12px">Units</label><select id="dict-unit" class="s3in" style="max-width:260px"><option value="all">All units</option>'+[...Array(12)].map((_,i)=>'<option value="'+(i+1)+'">Unit '+(i+1)+'</option>').join('')+'<option value="extra">Extra</option></select><button class="s3btn" style="margin-top:12px" onclick="s3Play.dictStart()">Start 10 words</button>')}
  if(D.i>=D.w.length)return card('<div style="text-align:center"><div style="font-size:44px">✍️</div><div class="s3h">Dictation finished</div><div style="font-size:30px;font-weight:800;color:var(--ac)">'+D.score+' / '+D.w.length+'</div><button class="s3btn" style="margin-top:12px" onclick="s3Play.go(\'dict\')">Again</button></div>');
- const w=D.w[D.i];card('<div class="s3sub">Word '+(D.i+1)+' / '+D.w.length+' · Unit '+w.unit+'</div><div style="display:flex;gap:8px;margin:12px 0"><button class="s3btn" onclick="s3Play.say(1)">🔊 Hear</button><button class="s3btn ghost" onclick="s3Play.say(.7)">🐢 Slow</button></div><input id="dict-in" class="s3in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type the word…" onkeydown="if(event.key===\'Enter\')s3Play.dictCheck()" '+(D.res?'disabled':'')+'>'+(D.res?'<div style="margin-top:10px;font-size:14px">'+(D.res.ok?'✅ Correct!':'❌ Correct spelling: <b>'+esc(w.term)+'</b>')+'<br><span class="s3sub">Meaning: '+esc(w.def)+'</span></div><button class="s3btn" style="margin-top:10px" onclick="s3Play.dictNext()">Next →</button>':'<button class="s3btn" style="margin-top:10px" onclick="s3Play.dictCheck()">Check</button>'));
+ const w=D.w[D.i];card('<div class="s3sub">Word '+(D.i+1)+' / '+D.w.length+' · '+(String(w.unit)==='Extra'?'Extra words':'Unit '+w.unit)+'</div><div style="display:flex;gap:8px;margin:12px 0"><button class="s3btn" onclick="s3Play.say(1)">🔊 Hear</button><button class="s3btn ghost" onclick="s3Play.say(.7)">🐢 Slow</button></div><input id="dict-in" class="s3in" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type the word…" onkeydown="if(event.key===\'Enter\')s3Play.dictCheck()" '+(D.res?'disabled':'')+'>'+(D.res?'<div style="margin-top:10px;font-size:14px">'+(D.res.ok?'✅ Correct!':'❌ Correct spelling: <b>'+esc(w.term)+'</b>')+'<br><span class="s3sub">Meaning: '+esc(w.def)+'</span></div><button class="s3btn" style="margin-top:10px" onclick="s3Play.dictNext()">Next →</button>':'<button class="s3btn" style="margin-top:10px" onclick="s3Play.dictCheck()">Check</button>'));
  setTimeout(()=>{const e=$('dict-in');if(e&&!D.res)e.focus()},50);if(!D.res&&!D.said){D.said=1;setTimeout(()=>say(1),300)}}
-function dictStart(){const u=$('dict-unit').value;const words=window.S3_NEW_QUESTIONS.filter(q=>q.question.startsWith('What does \u201C')&&(u==='all'||String(q.unit)===u)).map(q=>({unit:q.unit,term:q.question.replace(/^What does \u201C|\u201D mean\?$/g,''),def:q.options[q.answer]})).filter(w=>/^[A-Za-z-]+$/.test(w.term));
+function dictStart(){const u=$('dict-unit').value;let words=(window.S3_DICT_POOL||[]).map(x=>({unit:x.u,term:x.w,def:x.m})).filter(w=>u==='all'||(u==='extra'?String(w.unit)==='Extra':String(w.unit)===u));
+ if(u==='all'){const seen={};words=words.filter(w=>{const k=w.term.toLowerCase();if(seen[k])return false;seen[k]=1;return true})}
  if(!words.length)return S.toast('No single words for this unit');D={w:pick(words,10,rng('d'+Date.now())),i:0,score:0,res:null};render()}
 function say(rate){const old=state.voiceRate;state.voiceRate=(old||1)*rate;speakText(D.w[D.i].term);state.voiceRate=old}
-function dictCheck(){const e=$('dict-in'),w=D.w[D.i];if(!e||!e.value.trim()||D.res)return;const ok=e.value.trim().toLowerCase()===w.term.toLowerCase();D.res={ok};if(ok)D.score++;
+/* v143: the audio never says a hyphen, so hyphens and spaces are ignored when comparing - but only
+   for a word that actually contains one. A word with no hyphen and no space is compared exactly
+   as before v142, so "sh ift" is still a misspelling of "shift".
+   The word shown, the revealed spelling, the meaning, the XP and the scoring path are untouched. */
+function dictNorm(s){return String(s==null?'':s).toLowerCase().replace(/[-\s]+/g,'')}
+function dictCheck(){const e=$('dict-in'),w=D.w[D.i];if(!e||!e.value.trim()||D.res)return;const ok=/[-\s]/.test(w.term)?dictNorm(e.value)===dictNorm(w.term):e.value.trim().toLowerCase()===w.term.toLowerCase();D.res={ok};if(ok)D.score++;
  S.logEv({id:'dc'+w.term,unit:w.unit,category:'Spelling'},ok,ok?8:0,'dict');render()}
 function dictNext(){D.i++;D.res=null;D.said=0;render()}
 
@@ -6235,7 +6249,7 @@ const $=id=>document.getElementById(id);
 /* 1) paginated question bank (20 cards at a time, auto-loads on scroll) */
 const PAGE=20;let curList=[],shown=PAGE,key='',io=null;
 const fkey=()=>['filter-unit','filter-lesson','filter-category','filter-level','filter-status','filter-search'].map(i=>$(i).value).join('|')+'|'+state.allQuestions.length;
-function sentinel(n,total){return n<total?'<div id="q-more" class="text-center py-4"><button class="s3btn ghost" onclick="s3More()">Show more ('+(total-n)+' left)</button></div>':''}
+function sentinel(n,total){return n<total?'<div id="q-more" class="text-center py-4"><button class="s3btn ghost" onclick="s3More()">Show more ('+(total-n)+' left)</button></div>':'<div class="qb3-end">That\u2019s all '+total+'</div>'}
 function watch(){if(io)io.disconnect();const m=$('q-more');if(!m||!('IntersectionObserver' in window))return;io=new IntersectionObserver(es=>{if(es[0].isIntersecting)s3More()},{rootMargin:'600px'});io.observe(m)}
 window.renderQuestionList=function(list){const c=$('questions-container'),k=fkey();if(k!==key){key=k;shown=PAGE}curList=list;
  if(!list.length){c.innerHTML='<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center"><div class="text-3xl mb-2">🔍</div><h3 class="text-base font-bold">No matching questions found</h3><p class="text-sm text-slate-500 mt-1">Try adjusting your filters.</p><button onclick="resetFilters()" class="mt-4 s3btn">Reset Filters</button></div>';return}
@@ -7161,16 +7175,26 @@ const D={read:null,write:null,err:{}};let cur=null,filt={unit:'all',type:'all',l
 const UT={1:"Inside the World of Care",2:"The Power of Machines",3:"Protect Nature, Protect Future",4:"Marine Life",5:"From Muscles to Mindset",6:"Let's Hang Out!",7:"At the Airport",8:"A Journey Through Time",9:"The Universe's Mysteries",10:"People's Hospitality & Kindness",11:"Literature",12:"University Life & Career Choices"};
 const uid=()=>{const s=S.SESS();return s?(s.id||'teacher'):'guest'};
 const key=()=>'s3rw_'+uid();
+/* batch 4: a quiet line so the student can see how many coach tries they have used today.
+   The Apps Script does not send a remaining count, so this counts the calls made from this device. */
+function coachUse(){try{return S.ls.get('s3coach_'+uid()+'_'+S.dayKey(),0)||0}catch(e){return 0}}
+function coachBump(){try{const k='s3coach_'+uid()+'_'+S.dayKey(),v=coachUse()+1;S.ls.set(k,v);return v}catch(e){return 0}}
+function coachLine(){const v=coachUse();return '<div class="s3sub" id="s3-coach-tries" style="margin-top:2px">Coach tries today: '+v+'</div>'}
 const store=()=>S.ls.get(key(),{read:{},write:{},draft:{}});
 const save=o=>S.ls.set(key(),o);
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function load(kind){if(D[kind])return Promise.resolve(D[kind]);
- return fetch(kind==='read'?'reading.json':'writing.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{D[kind]=j.items;delete D.err[kind];return D[kind]}).catch(()=>{D.err[kind]=1;return null})}
+ /* batch 4: one automatic retry, then the student gets a Try again button */
+ const url=kind==='read'?'reading.json':'writing.json';
+ const once=()=>fetch(url).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{if(!j||!j.items)throw 0;D[kind]=j.items;delete D.err[kind];return D[kind]});
+ return once().catch(()=>new Promise(r=>setTimeout(r,800)).then(once)).catch(()=>{D.err[kind]=1;return null})}
 function say(t){try{speakText(t)}catch(e){}}
 const sp=(kind,id,i)=>'<button class="s3btn ghost" style="padding:3px 9px;flex:none" onclick="s3RW.say(\''+kind+'\',\''+id+'\','+i+')">🔊</button>';
 function head(t,sub){return '<div class="bg-white rounded-2xl border p-4" style="margin-bottom:14px"><div class="s3h" style="font-size:16px">'+t+'</div><div class="s3sub">'+sub+'</div></div>'}
 function unitSel(){return '<select class="s3in" style="max-width:260px" onchange="s3RW.setUnit(this.value)"><option value="all">All units</option>'+Object.keys(UT).map(n=>'<option value="'+n+'"'+(String(filt.unit)===n?' selected':'')+'>Unit '+n+': '+esc(UT[n])+'</option>').join('')+'</select>'}
-function notLoaded(kind){return '<div class="bg-white rounded-2xl border p-5">'+(D.err[kind]?'Could not load the '+(kind==='read'?'reading passages':'writing tasks')+'. Make sure '+(kind==='read'?'reading.json':'writing.json')+' is uploaded next to index.html, and open the site from its web address.':'Loading…')+'</div>'}
+function notLoaded(kind){const nm=kind==='read'?'reading passages':'writing tasks';
+ if(!D.err[kind]){const sk='<div class="bg-white rounded-2xl border p-4" style="margin-bottom:10px"><div style="height:18px;width:55%;border-radius:8px;background:var(--surf2);margin-bottom:10px"></div><div style="height:12px;width:88%;border-radius:8px;background:var(--surf2);margin-bottom:8px"></div><div style="height:12px;width:42%;border-radius:8px;background:var(--surf2)"></div></div>';return sk+sk+sk}
+ return '<div class="bg-white rounded-2xl border p-5" style="text-align:center"><div style="font-size:30px">📡</div><div class="s3h" style="font-size:16px;margin-top:4px">Couldn\'t load the '+nm+'.</div><div class="s3sub" style="margin:6px 0 14px">Check your connection, then try again. Nothing you have done is lost.</div><button class="s3btn" onclick="s3RW.retry(\''+kind+'\')">Try again</button> <button class="s3btn ghost" onclick="switchTab(\'home\')">Back to Home</button></div>'}
 
 /* ---------- Reading ---------- */
 function renderRead(){const v=$('view-read');cur='read';if(!D.read){v.innerHTML=head('📖 Reading','Read a passage, then answer the questions.')+notLoaded('read');load('read').then(()=>{if(cur==='read')renderRead()});return}
@@ -7222,14 +7246,14 @@ function backWrite(){open=null;renderWrite()}
 /* ===== WRITING COACH (Gemini, optional; the normal model-answer flow is unchanged) ===== */
 const WC={url:'https://script.google.com/macros/s/AKfycbybb3qX3KLFUr_uaxt0jhYy-WZErn2E4DWeNCoyqdgGOort6SUVFz7-j3IpjnXcCs75/exec',busy:false,
  key(){return 's3wc_'+uid()},
- async ask(t,text){if(!WC.url||!navigator.onLine||!window.S3CLOUD||!S3CLOUD.idToken)return{ok:false,error:'off'};
+ async ask(t,text){if(!WC.url)return{ok:false,error:'off'};if(!navigator.onLine)return{ok:false,error:'offline'};if(!window.S3CLOUD||!S3CLOUD.idToken)return{ok:false,error:'auth'};coachBump();
   try{const idToken=await S3CLOUD.idToken();if(!idToken)return{ok:false,error:'auth'};const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),40000);
    const r=await fetch(WC.url,{method:'POST',body:JSON.stringify({idToken,mode:'writing',kind:t.type,prompt:t.prompt,points:t.points||[],range:t.range||'',text}),signal:ctl.signal});clearTimeout(tm);const j=await r.json();
    if(!j||!j.ok)return{ok:false,error:(j&&j.error)||'bad'};const x=j.result||{};if(typeof x.grammar!=='number'||typeof x.content!=='number')return{ok:false,error:'old'};return{ok:true,r:x}}catch(e){return{ok:false,error:'net'}}},
- why(e){return e==='student_limit'?'You used all your coach tries for today. Come back tomorrow.':e==='auth'?'Please log in again to use the coach.':e==='old'?'The coach is not ready yet. Ask your teacher.':'The coach is not available now. You can still compare with the model answer.'},
+ why(e){return e==='student_limit'?'You used all your coach tries for today. Come back tomorrow, or compare your answer with the model answer.':e==='auth'?'Log in again to use the coach.':e==='offline'?'You are offline. Connect to the internet to use the writing coach.':e==='off'?'The writing coach is off right now. Ask your teacher.':e==='old'?'The coach is not ready yet. Ask your teacher.':'The coach is not available right now. Try again in a moment, or compare your answer with the model answer.'},
  stars(n){n=Math.max(0,Math.min(5,Math.round(+n||0)));return '<span style="color:#f59e0b;letter-spacing:1px">'+'★'.repeat(n)+'</span><span style="opacity:.25;letter-spacing:1px">'+'★'.repeat(5-n)+'</span>'},
  card(){if(!open||!open.t||open.t.type==='Dialogue')return '';if(!WC.url)return '';
-  return '<div class="bg-white rounded-2xl border p-5" style="margin-top:14px"><div class="s3h" style="font-size:15px">🤖 Writing Coach</div><div class="s3sub" style="margin-bottom:8px">Write at least 25 words, then get stars and tips like in the exam. The coach shows your mistakes. Your answer stays yours.</div><button class="s3btn" id="wc-go" onclick="s3WC.go()">Check my writing</button><div id="wc-box" style="margin-top:10px">'+(open.wc?WC.draw(open.wc):'')+'</div></div>'},
+  return '<div class="bg-white rounded-2xl border p-5" style="margin-top:14px"><div class="s3h" style="font-size:15px">🤖 Writing Coach</div><div class="s3sub" style="margin-bottom:8px">Write at least 25 words, then get stars and tips like in the exam. The coach shows your mistakes. Your answer stays yours.</div>'+coachLine()+'<button class="s3btn" id="wc-go" onclick="s3WC.go()">Check my writing</button><div id="wc-box" style="margin-top:10px">'+(open.wc?WC.draw(open.wc):'')+'</div></div>'},
  draw(x){const tot=x.content+x.organisation+x.grammar+x.vocabulary,st=Math.round(tot/4);
   const row=(n,v)=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:14px"><span>'+n+'</span><span>'+WC.stars(v)+'</span></div>';
   const mis=(x.mistakes||[]).slice(0,8).map(m=>'<div style="padding:8px 0;border-top:1px solid var(--bd);font-size:14px;line-height:1.5"><span style="color:#e11d48;text-decoration:line-through">'+esc(m.wrong||'')+'</span> → <b style="color:var(--ok)">'+esc(m.right||'')+'</b><div class="s3sub">'+esc(m.why||'')+'</div></div>').join('');
@@ -7238,10 +7262,12 @@ const WC={url:'https://script.google.com/macros/s/AKfycbybb3qX3KLFUr_uaxt0jhYy-W
   (mis?'<div class="s3lbl" style="margin-top:10px">Mistakes to fix</div>'+mis:'<div style="margin-top:10px;font-size:14px">No clear mistakes. Well done!</div>')+
   (x.tip?'<div style="margin-top:10px;padding:8px 10px;background:var(--surf2);border-radius:10px;font-size:14px">💡 '+esc(x.tip)+'</div>':'')+
   '<div class="s3sub" style="margin-top:8px">The coach is an AI and can make mistakes. Your teacher has the last word.</div></div>'},
- async go(){if(WC.busy||!open)return;const e=$('w-text'),b=$('wc-box'),btn=$('wc-go');const text=e?e.value.trim():'';
+ async go(){if(!open)return;if(WC.busy){const bx=$('wc-box');if(bx)bx.innerHTML='<div class=\'s3sub\'>The coach is still reading your writing. Usually 10 to 20 seconds.</div>';return}
+  const e=$('w-text'),b=$('wc-box'),btn=$('wc-go');const text=e?e.value.trim():'';
   if(wc(text)<25){b.innerHTML='<div class="s3sub">Write at least 25 words first.</div>';return}
-  WC.busy=true;btn.disabled=true;btn.textContent='Reading your writing… ⏳';b.innerHTML='';
+  WC.busy=true;btn.disabled=true;btn.textContent='Reading your writing… ⏳';b.innerHTML='<div class=\'s3sub\'>Usually 10 to 20 seconds. You can keep reading your text.</div>';
   const j=await WC.ask(open.t,text.slice(0,2500));WC.busy=false;const b2=$('wc-box'),btn2=$('wc-go');if(btn2){btn2.disabled=false;btn2.textContent='Check my writing again'}
+ try{const tl=document.getElementById('s3-coach-tries');if(tl)tl.textContent='Coach tries today: '+coachUse()}catch(e){}
   if(!b2)return;if(!j.ok){b2.innerHTML='<div class="s3sub" style="color:#e11d48">'+esc(WC.why(j.error))+'</div>';return}
   const x=j.r;['content','organisation','grammar','vocabulary'].forEach(k=>x[k]=Math.max(0,Math.min(5,Math.round(+x[k]||0))));open.wc=x;b2.innerHTML=WC.draw(x);
   try{const o=S.ls.get(WC.key(),{}),old=o[open.t.id];o[open.t.id]={tot:x.content+x.organisation+x.grammar+x.vocabulary,t:Date.now()};S.ls.set(WC.key(),o);
@@ -7276,7 +7302,8 @@ function dsave(){const t=open.t,A=dAns();let sc=0;t.turns.forEach((r,i)=>{if(r.b
 function examSet(units){if(!D.read)return[];const pool=D.read.filter(p=>!units||!units.length||units.includes(Number(p.unit)));if(!pool.length)return[];const p=shuffle(pool)[0];
  return shuffle(p.qs.map((q,i)=>q)).map((q,i)=>{const idx=shuffle(q.o.map((_,j)=>j));return{id:p.id+'-'+(p.qs.indexOf(q)+1),question:q.q,options:idx.map(j=>q.o[j]),answer:idx.indexOf(q.a),explanation:q.e,category:'Reading',unit:p.unit,passage:p.text,passageTitle:p.title}})}
 
-window.s3RW={renderRead,renderWrite,openRead,pickRead,backRead,openWrite,backWrite,typing,reveal,finishWrite,examSet,load,ready:()=>!!D.read,
+window.s3RW={renderRead,renderWrite,openRead,pickRead,backRead,openWrite,backWrite,typing,reveal,finishWrite,examSet,load,
+ retry(kind){delete D.err[kind];D[kind]=null;if(kind==='read')renderRead();else renderWrite()},ready:()=>!!D.read,
  setUnit:v=>{filt.unit=v;cur==='read'?renderRead():renderWrite()},setType:t=>{filt.type=t;renderWrite()},setLv:l=>{filt.lv=l;renderWrite()},dtype,dcheck,dman,dretry,dsave,
  say:(k,id,i)=>{if(k==='p')say(D.read.find(x=>x.id===id).text[i]);else if(k==='q')say(open.qs[i].q);else if(k==='d'){const t=D.write.find(x=>x.id===id).turns[i];say(t.blank?t.model:t.text)}else if(k==='m')say(D.write.find(x=>x.id===id).model.split(/\n\n/)[i])}};
 })();
@@ -7462,10 +7489,10 @@ window.s3PlBox=P=>{if(!P)return '';return '<div style="margin:12px 0;padding:10p
 
 /* ===== GEMINI COACH (optional; falls back to local scoring) ===== */
 const GEM={topic:'',url:'https://script.google.com/macros/s/AKfycbybb3qX3KLFUr_uaxt0jhYy-WZErn2E4DWeNCoyqdgGOort6SUVFz7-j3IpjnXcCs75/exec',lim:30,
- async ask(p){if(!GEM.url||!navigator.onLine||!window.S3CLOUD||!S3CLOUD.idToken)return{ok:false,error:'disabled'};
+ async ask(p){if(!GEM.url)return{ok:false,error:'off'};if(!navigator.onLine)return{ok:false,error:'offline'};if(!window.S3CLOUD||!S3CLOUD.idToken)return{ok:false,error:'auth'};if(p&&p.mode&&p.mode!=='tts')coachBump();
   try{const idToken=await S3CLOUD.idToken();if(!idToken)return{ok:false,error:'auth'};const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),p.audio?45000:20000);
-   const r=await fetch(GEM.url,{method:'POST',body:JSON.stringify(Object.assign({idToken},p)),signal:ctl.signal});clearTimeout(t);const j=await r.json();return j&&j.ok?j:{ok:false,error:(j&&j.error)||'bad'}}catch(e){return{ok:false,error:'network'}}},
- why(e){return e==='student_limit'?'You used all your coach tries for today. Come back tomorrow.':e==='auth'?'Please log in again to use the coach.':e==='disabled'?'The coach needs internet and a student login. Check your connection and log in again.':'The coach is not available now. Your normal score above still counts. (code: '+String(e||'unknown').slice(0,40)+')'},
+   const r=await fetch(GEM.url,{method:'POST',body:JSON.stringify(Object.assign({idToken},p)),signal:ctl.signal});clearTimeout(t);const j=await r.json();return j&&j.ok?j:{ok:false,error:(j&&j.error)||'bad'}}catch(e){return{ok:false,error:'net'}}},
+ why(e){return e==='student_limit'?'You used all your coach tries for today. Come back tomorrow, or keep practising without the coach.':e==='auth'?'Log in again to use the coach.':e==='offline'?'You are offline. Connect to the internet to talk to the coach.':e==='off'?'The coach is off right now. Ask your teacher.':e==='old'?'The coach is not ready yet. Ask your teacher.':'The coach is not available right now. Try again in a moment. Your normal score above still counts.'},
  rec(ms){return new Promise((res,rej)=>{const AC=window.AudioContext||window.webkitAudioContext;if(!navigator.mediaDevices||!AC)return rej(new Error('nomic'));
   const get=n=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).catch(e=>{if(n>0&&e&&e.name!=='NotAllowedError'&&e.name!=='SecurityError')return new Promise(r=>setTimeout(r,700)).then(()=>get(n-1));throw e});
   get(3).then(st=>{const ctx=new AC(),src=ctx.createMediaStreamSource(st),pr=ctx.createScriptProcessor(4096,1,1),mute=ctx.createGain(),buf=[];let done=false;mute.gain.value=0;try{ctx.resume()}catch(e){}
@@ -7524,14 +7551,17 @@ window.s3dgPick=function(v){try{if(v==='phone'){localStorage.setItem('s3dgOff','
  try{S3DG.stop();coachSay('Hi! I am your English coach. Let us practice together.')}catch(e){}};
 
 function spCoachStop(){if(GEM.recStop)GEM.recStop()}
-function spCoach(){if(!SP)return;const it=SP.items[SP.i],m=$('sp-m'),a=$('sp-a');if(!GEM.url||SP.coachBusy)return;SP.coachBusy=1;const keep=a.innerHTML,sp=SP,idx=SP.i;
+function spCoach(){if(!SP)return;const it=SP.items[SP.i],m=$('sp-m'),a=$('sp-a');
+ if(!GEM.url){if(m)m.innerHTML='The coach is off right now. Ask your teacher.';return}
+ if(SP.coachBusy){if(m)m.innerHTML='The coach is still listening to you. Give it a few more seconds.';return}
+ SP.coachBusy=1;const keep=a.innerHTML,sp=SP,idx=SP.i;
  try{if(rec)rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
  m.innerHTML='🎙️ Recording… say the sentence now, then press Done.';a.innerHTML=btn('⏹ Done speaking','s3Game.spCoachStop()');
  GEM.rec(12000).then(async au=>{if(SP!==sp||SP.i!==idx)return;a.innerHTML='';m.innerHTML='🤖 The coach is listening… this can take up to 20 seconds.';
   const r=await GEM.ask({mode:'feedback',question:'Repeat this sentence clearly: '+it.t,transcript:SP.heard||'',words:spWords(it.t).slice(0,20),audio:au.data,mime:au.mime});
   if(SP!==sp||SP.i!==idx)return;SP.coachBusy=0;a.innerHTML=keep;
   if(!r.ok){m.innerHTML=esc(GEM.why(r.error));return}
-  const x=r.result||{};try{if(S.isStudent()&&x.score!=null){const p=S.getProg(uid()),o=p.spk||{n:0,sum:0,sets:0,self:0,best:0},c=o.cf||{n:0,p:0,g:0,v:0,f:0,s:0};c.n++;c.p+=+x.pronunciation||0;c.g+=+x.grammar||0;c.v+=+x.vocabulary||0;c.f+=+x.fluency||0;c.s+=+x.score||0;c.last=Date.now();o.cf=c;p.spk=o;S.saveProg(p)}}catch(e){}m.innerHTML='<b style="font-size:16px">🤖 Coach: '+esc(String(x.score!=null?x.score:'?'))+'/10</b><div style="font-size:13px;margin:4px 0">Pronunciation <b style="color:#f59e0b">'+rpStars(x.pronunciation)+'</b><br>Grammar <b style="color:#f59e0b">'+rpStars(x.grammar)+'</b><br>Vocabulary <b style="color:#f59e0b">'+rpStars(x.vocabulary)+'</b><br>Fluency <b style="color:#f59e0b">'+rpStars(x.fluency)+'</b></div>'+(x.good?'👍 '+esc(x.good)+'<br>':'')+(x.fix?'✏️ '+esc(x.fix)+'<br>':'')+(x.better?'💬 '+esc(x.better):'')+'<div class="s3sub" style="margin-top:4px">AI feedback can make mistakes.</div>'
+  const x=r.result||{};try{if(S.isStudent()&&x.score!=null){const p=S.getProg(uid()),o=p.spk||{n:0,sum:0,sets:0,self:0,best:0},c=o.cf||{n:0,p:0,g:0,v:0,f:0,s:0};c.n++;c.p+=+x.pronunciation||0;c.g+=+x.grammar||0;c.v+=+x.vocabulary||0;c.f+=+x.fluency||0;c.s+=+x.score||0;c.last=Date.now();o.cf=c;p.spk=o;S.saveProg(p)}}catch(e){}m.innerHTML='<b style="font-size:16px">🤖 Coach: '+esc(String(x.score!=null?x.score:'?'))+'/10</b><div style="font-size:13px;margin:4px 0">Pronunciation <b style="color:#f59e0b">'+rpStars(x.pronunciation)+'</b><br>Grammar <b style="color:#f59e0b">'+rpStars(x.grammar)+'</b><br>Vocabulary <b style="color:#f59e0b">'+rpStars(x.vocabulary)+'</b><br>Fluency <b style="color:#f59e0b">'+rpStars(x.fluency)+'</b></div>'+(x.good?'👍 '+esc(x.good)+'<br>':'')+(x.fix?'✏️ '+esc(x.fix)+'<br>':'')+(x.better?'💬 '+esc(x.better):'')+'<div class="s3sub" style="margin-top:4px">AI feedback can make mistakes.</div><div class="s3sub" style="margin-top:2px">Coach tries today: '+coachUse()+'</div>'
  }).catch(e=>{if(SP!==sp||SP.i!==idx)return;SP.coachBusy=0;a.innerHTML=keep;const n=e&&e.name,msg=e&&e.message;m.innerHTML=msg==='silent'?'I could not hear any sound. Move the phone closer, speak louder, and press Coach feedback again.':(n==='NotAllowedError'||n==='SecurityError')?'The microphone is blocked. Allow the microphone for this site in the browser settings, then try again.':(n==='NotReadableError'||n==='AbortError')?'The microphone is busy. Wait a second and press Coach feedback again.':'The microphone is not available. Allow it for this site and try again.'})}
 
 const RPU=['Inside the World of Care','The Power of Machines','Protect Nature, Protect Future','Marine Life','Smart Choices','Our Heritage','Health and Lifestyle','Technology and Communication','Travel and Culture','Work and Careers','Science and Discovery','Global Issues'];
@@ -7740,12 +7770,20 @@ function spDraw(){if(GEM.recStop)GEM.recStop();clean();const it=SP.items[SP.i];S
  '<div style="display:flex;gap:10px"><button class="s3btn ghost" style="flex:1;padding:15px 8px;font-size:15px;border-radius:16px" onclick="s3Game.spHear()">🔊 Hear it</button>'+(SP.can?'<button class="s3btn" id="sp-b" style="flex:1;padding:15px 8px;font-size:15px;border-radius:16px" onclick="s3Game.spRec()">🎤 Say it</button>':'')+'</div>'+
  '<div id="sp-m" class="s3sub" style="margin-top:12px;line-height:1.6">'+(SP.can?'Listen first, then press Say it and repeat the sentence.':'')+'</div><div id="sp-a" style="margin-top:10px"></div>';
  ov('🗣️ Speaking practice',card(head+body)+'<div style="text-align:center">'+btn('Stop and exit','s3Game.close()',1)+'</div>');
- if(!SP.can)spManual(!(window.SpeechRecognition||window.webkitSpeechRecognition)?'This browser cannot listen to you (for example Safari on iPhone). Use Chrome on Android for scoring. You can still practise:':'You are offline, so scoring is off. You can still practise:');
+ if(!SP.can)spManual(!(window.SpeechRecognition||window.webkitSpeechRecognition)?'Scoring needs Chrome on Android. On this phone you can still practise: say the sentence, then check yourself.':'You are offline, so scoring is off. Connect to the internet for a score, or say the sentence and check yourself.');
  }
 function spHear(){if(SP)say(SP.items[SP.i].t)}
-function spManual(msg){const m=$('sp-m'),a=$('sp-a');if(!m||!a)return;m.innerHTML=msg+'<br>Listen, say the sentence aloud 2 times, then check yourself.';a.innerHTML=btn('✅ I said it clearly','s3Game.spSelf(1)')+btn('Again','s3Game.spHear()',1)}
+function spManual(msg){const m=$('sp-m'),a=$('sp-a');if(!m||!a)return;m.innerHTML=msg+'<div class="s3sub" style="margin-top:6px">Listen, say the sentence aloud twice, then check yourself. There is no score here, so nothing can be marked wrong.</div>';a.innerHTML=btn('✅ I said it clearly','s3Game.spSelf(1)')+btn('🔁 Again','s3Game.spHear()',1)+btn('Next ▶','s3Game.spSkip()',1)}
 function spSelf(){if(!SP)return;SP.res.push({pct:-1,self:1});spAdvance()}
-function spRec(){if(!SP)return;if(window.s3RecStop&&s3RecStop())return;const R=window.SpeechRecognition||window.webkitSpeechRecognition,m=$('sp-m'),a=$('sp-a'),b=$('sp-b');
+function spSkip(){if(!SP)return;SP.res.push({pct:-1,self:1});spAdvance()}
+function spAllow(){try{localStorage.setItem('s3mic_ok','1')}catch(e){}if(SP)SP.micNo=0;spRec()}
+function spNoMic(){try{localStorage.setItem('s3mic_ok','0')}catch(e){}if(!SP)return;SP.micNo=1;const m=$('sp-m'),a=$('sp-a');if(m)m.innerHTML='No problem. You can practise without the microphone and check yourself.';if(a)a.innerHTML=btn('✅ I said it clearly','s3Game.spSelf(1)')+btn('🔁 Again','s3Game.spHear()',1)+btn('Next ▶','s3Game.spSkip()',1)}
+function spHow(){const m=$('sp-m'),a=$('sp-a');if(!m||!a)return;m.innerHTML='<b>Allow the microphone in 3 steps</b><div style="margin-top:6px;line-height:1.7">1. Tap the lock or the site icon in the address bar.<br>2. Open Permissions (or Site settings) and set Microphone to Allow.<br>3. Reload the page, then press Say it again.</div>';a.innerHTML=btn('🎤 I did it, try again','s3Game.spRec()')+btn('Skip self-check ✅','s3Game.spSelf()',1)}
+function spRec(){if(!SP)return;if(window.s3RecStop&&s3RecStop())return;
+ /* batch 4: explain before the browser asks, once per device */
+ let micOk=false;try{micOk=localStorage.getItem('s3mic_ok')==='1'}catch(e){}
+ if(!micOk&&!SP.micNo){const m0=$('sp-m'),a0=$('sp-a');if(m0&&a0){m0.innerHTML='We will listen while you speak to check your pronunciation. <b>Your voice is not saved.</b>';a0.innerHTML=btn('🎤 Allow microphone','s3Game.spAllow()')+btn('Not now','s3Game.spNoMic()',1)}return}
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition,m=$('sp-m'),a=$('sp-a'),b=$('sp-b');
  try{speechSynthesis.cancel()}catch(e){}
  try{rec=s3Rec(R,{m:m,lang:(typeof state!=='undefined'&&state.voiceAccent==='en-GB')?'en-GB':'en-US'});let got=false;
   if(b)b.textContent='⏹ Tap when done';m.textContent='Speak now…';
@@ -7754,8 +7792,8 @@ function spRec(){if(!SP)return;if(window.s3RecStop&&s3RecStop())return;const R=w
    $('sp-t').innerHTML=spHtml(t,best.hit);const ok=best.pct>=70;
    m.innerHTML='I heard: <b>'+esc(bh)+'</b><br><b style="font-size:16px;color:'+(ok?'var(--ok,#16a34a)':'#e11d48')+'">'+best.pct+'%</b> '+(best.pct>=90?'Excellent! 🌟':ok?'Good job! ✅':'Try again. Red words were missing or unclear.')+'<div class="s3sub" style="margin-top:4px">Approximate score. The app can mishear you even when you spoke well.</div>';
    a.innerHTML=btn('🎤 Try again','s3Game.spRec()',ok)+btn(SP.i>=7?'Finish ▶':'Next ▶','s3Game.spNext()',!ok)+btn('🔊 Hear it','s3Game.spHear()',1)+(GEM.url?btn('🤖 Coach feedback','s3Game.spCoach()',1):'')};
-  rec.onerror=ev=>{got=true;const c=ev&&ev.error;if(c==='not-allowed'||c==='service-not-allowed')m.innerHTML='The microphone is blocked. Allow the microphone for this site in the browser settings, then try again.';else if(c==='no-speech')m.innerHTML='I did not hear anything. Press Say it and speak louder.';else if(c==='network')m.innerHTML='No internet for speech recognition. Check your connection.';else m.innerHTML='I could not hear you. Try again.';
-   a.innerHTML=btn('🎤 Try again','s3Game.spRec()')+btn('Skip self-check ✅','s3Game.spSelf()',1)};
+  rec.onerror=ev=>{got=true;const c=ev&&ev.error;if(c==='not-allowed'||c==='service-not-allowed')m.innerHTML='The microphone is blocked, so the app cannot hear you. Allow the microphone for this site, then press Try again.';else if(c==='no-speech')m.innerHTML='I did not hear anything. Press Say it and speak louder.';else if(c==='network')m.innerHTML='No internet for speech recognition. Check your connection.';else m.innerHTML='I could not hear you. Try again.';
+   a.innerHTML=btn('🎤 Try again','s3Game.spRec()')+btn('How to allow','s3Game.spHow()',1)+btn('Skip self-check ✅','s3Game.spSelf()',1)};
   rec.onnomatch=()=>{got=true;m.innerHTML='I could not understand. Try again, a little slower.'};
   rec.onend=()=>{const b2=$('sp-b');if(b2)b2.textContent='🎤 Say it';if(!got&&m&&m.textContent==='Speak now…')m.innerHTML='I did not hear anything. Press Say it and try again.'};rec.start()}
  catch(e){m.innerHTML='The microphone is not available.';a.innerHTML=btn('✅ I said it (self-check)','s3Game.spSelf()')}}
@@ -7784,7 +7822,7 @@ function s3AiBox(K){let h='';const q=K.rp,c=K.cf,f=(a,n)=>{const x=a/n;return is
  const d=K.dl,o=K.oc;if(d&&d.n)h+='<div style="margin-top:8px;font-size:13px"><b>🎭 Dialogues</b> ('+d.n+' done)<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><span class="s3pill">Average '+t10(d.s,d.n)+'</span></div>'+(d.u?'<div class="s3sub" style="margin-top:4px">Units: '+Object.keys(d.u).sort((a,b)=>a-b).map(u=>'U'+u).join(', ')+'</div>':'')+'</div>';
  if(o&&o.n)h+='<div style="margin-top:8px;font-size:13px"><b>🗨️ Open conversations</b> ('+o.n+' done, '+o.t+' turns)<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><span class="s3pill">Grammar '+f(o.g,o.n)+'</span><span class="s3pill">Vocabulary '+f(o.v,o.n)+'</span></div></div>';
  return h?h+'<div class="s3sub" style="margin-top:4px">AI scores are approximate and only a guide.'+(q&&q.last?' Last role-play '+new Date(q.last).toLocaleDateString()+'.':'')+'</div>':''}
-window.s3Game={drawMenu,gtab,menuGroups,spProg,spCoachStop,voiceMenu,dlMenu,dlListen,dlPlay,dlHide,dlRole,dlSay,dlHint,dlSkip,dlNext,dlEnd,ocMenu,ocStart,ocRetry,ocRec,ocHear,ocEnd,spCoach,rpRetry,rpMenu,rpStart,rpRec,rpHear,rpEnd,spk:spMenu,spStart,spHear,spRec,spNext,spSelf,rec:recStart,open:menu,menu,close,back:function(){ovBackStep(false)},speed,lives,match,ans:gans,mpick,place:placeStart,placeGo,pans,hear,speak,spDone,retake,placeInfo:()=>readPlace()};
+window.s3Game={drawMenu,gtab,menuGroups,spProg,spCoachStop,voiceMenu,spSkip,spAllow,spNoMic,spHow,dlMenu,dlListen,dlPlay,dlHide,dlRole,dlSay,dlHint,dlSkip,dlNext,dlEnd,ocMenu,ocStart,ocRetry,ocRec,ocHear,ocEnd,spCoach,rpRetry,rpMenu,rpStart,rpRec,rpHear,rpEnd,spk:spMenu,spStart,spHear,spRec,spNext,spSelf,rec:recStart,open:menu,menu,close,back:function(){ovBackStep(false)},speed,lives,match,ans:gans,mpick,place:placeStart,placeGo,pans,hear,speak,spDone,retake,placeInfo:()=>readPlace()};
 })();
 
 </script>
@@ -8718,11 +8756,11 @@ C.login=async function(){const u=$('g-u').value,p=$('g-p').value;if(!u.trim()||!
  gerr='';const isT=emailOf(u)===TEACHER;const rem=isT&&!!(remPref||($('g-remember')&&$('g-remember').checked));
  busy=true;S().gate();
  try{await sdk();
-  /* v131: a teacher session is session-only unless "Remember this device" is ticked. Set BEFORE sign-in. */
+  /* v144: a teacher session is session-only unless "Remember this device" is ticked. Set BEFORE sign-in. */
   if(isT){await fb.Au.setPersistence(fb.auth,rem?fb.Au.browserLocalPersistence:fb.Au.browserSessionPersistence);setTrusted(rem);tabAuth(!rem)}
   authAttempt=true;await fb.Au.signInWithEmailAndPassword(fb.auth,emailOf(u),p)}catch(e){authAttempt=false;busy=false;gerr=msg(e);S().gate()}};
 const LAST='s3_cloud_last';
-/* ---------- v131: teacher session trust + idle sign-out ---------- */
+/* ---------- v144: teacher session trust + idle sign-out ---------- */
 const TRUST='s3_trusted_v1',TABFLAG='s3_tab_auth';
 function trusted(){try{return localStorage.getItem(TRUST)==='1'}catch(e){return false}}
 function setTrusted(v){try{if(v)localStorage.setItem(TRUST,'1');else localStorage.removeItem(TRUST)}catch(e){}}
@@ -8762,7 +8800,7 @@ async function onUser(u){const CLS=S().CLS();const deliberate=authAttempt;authAt
  if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&(u.email||'').toLowerCase()===TEACHER))){if(cur.role==='teacher')idleStart();if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}if((d.updated||0)>S().ls.get(tk(u.uid),0))pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
  try{
   if((u.email||'').toLowerCase()===TEACHER){
-  /* v131: a persistent session from before this update (no marker, not this tab) is not trusted: sign in again. */
+  /* v144: a persistent session from before this update (no marker, not this tab) is not trusted: sign in again. */
   if(!deliberate&&!trusted()&&!tabAuth()){gerr='Please sign in again: this device is not marked as trusted.';busy=false;try{await fb.Au.signOut(fb.auth)}catch(e){}S().gate();return}
   if(trusted())S().ls.set(LAST,{uid:u.uid,teacher:1});else S().ls.set(LAST,null);
   CLS.teacher={name:CFG.teacherName||'Teacher'};busy=false;S().setSESS({role:'teacher',name:CLS.teacher.name});S().start();idleStart();C.loadTeacher().catch(()=>{});return}
@@ -9410,9 +9448,22 @@ window.s3Rpt={open,close,pick,send,btn,tOpen,tClose,mark,setTab:t=>{tab=t;tDraw(
 #guide-root{font-family:inherit;color:var(--tx)}
 #guide-root .g-head h2{font-size:20px;font-weight:800;margin:0}
 #guide-root .g-head p{color:var(--mu);font-size:13px;margin:4px 0 0}
-#g-units{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#g-units{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px}
+@media(min-width:720px){#g-units{grid-template-columns:repeat(3,1fr)}}
 #g-units button{padding:8px 12px;border-radius:999px;border:1.5px solid var(--bd);background:var(--surf);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer}
 #g-units button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+#g-units .g-uc{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px 12px 11px;border-radius:16px;border:1.5px solid var(--bd);background:var(--surf);text-align:left;height:124px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+#g-units .g-uc:active{transform:scale(.985)}
+#g-units .g-ucn{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--acink)}
+#g-units .g-uct{font-size:12.5px;font-weight:800;color:var(--tx);line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#g-units .g-ucm{font-size:11.5px;color:var(--mu);font-weight:600;margin-top:auto}
+.g-search{display:flex;align-items:center;gap:10px;margin:12px 0 0}
+.g-search input{flex:1 1 auto;min-width:0;min-height:44px;padding:0 14px;border-radius:14px;border:1.5px solid var(--bd);background:var(--surf);color:var(--tx);font:600 14px/1.2 inherit}
+.g-search input:focus{outline:none;border-color:var(--acb);box-shadow:0 0 0 3px var(--acs)}
+.g-search .g-cnt{font-size:12px;font-weight:700;color:var(--mu);white-space:nowrap}
+.g-back{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.g-back .g-btn{min-height:40px}
+.g-ubadge{font-size:12px;font-weight:800;color:var(--mu)}
 .g-card{background:var(--surf);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .g-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--acink);background:var(--acs);border:1px solid var(--acb);border-radius:999px;padding:3px 10px;margin-bottom:8px}
 .g-card h3{font-size:18px;font-weight:800;margin:0 0 4px}
@@ -9502,9 +9553,57 @@ function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').repl
 function enc(s){return encodeURIComponent(s);}
 function unit(n){return D.units.filter(function(u){return u.n===n})[0];}
 
+/* batch3: the Study Guide opens on a 12-unit index; a unit is one page with a back button */
+var gView = 'index', gQ = '';
 window.guideSel = function(n){
-  curU = n;
+  curU = n; gView = 'unit'; gQ = '';
   renderGuide();
+  try{ window.scrollTo({top:0}); }catch(e){}
+};
+window.guideHome = function(){
+  gView = 'index'; gQ = '';
+  renderGuide();
+  try{ window.scrollTo({top:0}); }catch(e){}
+};
+function gHay(u){
+  var t = 'unit '+u.n+' u'+u.n+' '+u.grammar.title+' ';
+  u.reading.forEach(function(r){ t += r.title+' lesson '+r.lesson+' '; });
+  t += u.writing.title+' writing lesson '+u.writing.lesson;
+  return t.toLowerCase();
+}
+function gIndexHtml(){
+  var h = '<div class="g-head"><h2>\ud83d\udcda Study Guide</h2><p>12 units. Open a unit for grammar slides, reading lessons 1 &amp; 4, and writing lesson 5.</p></div>'
+    + '<div class="g-search"><input id="g-idx-q" type="search" placeholder="Search units, grammar or reading titles" oninput="gIdxQ(this.value)"><span class="g-cnt" id="g-idx-n">'+D.units.length+' of '+D.units.length+'</span></div>'
+    + '<div id="g-units">';
+  D.units.forEach(function(u){
+    h += '<button type="button" class="g-uc" data-k="'+enc(gHay(u))+'" onclick="guideSel('+u.n+')">'
+      + '<span class="g-ucn">Unit '+u.n+'</span>'
+      + '<span class="g-uct">'+esc(u.grammar.title)+'</span>'
+      + '<span class="g-ucm">'+u.grammar.slides.length+' slides \u00b7 '+u.reading.length+' reading</span></button>';
+  });
+  h += '</div><div class="g-card" id="g-idx-empty" style="display:none;text-align:center">No unit matches that search. <button class="g-btn sec" onclick="gClearIdx()">Clear search</button></div>';
+  return h;
+}
+window.gIdxQ = function(v){
+  var q = (v||'').trim().toLowerCase(), n = 0, all = 0;
+  [].forEach.call(document.querySelectorAll('#g-units .g-uc'), function(c){
+    all++; var m = !q || decodeURIComponent(c.getAttribute('data-k')||'').indexOf(q) > -1;
+    c.style.display = m ? '' : 'none'; if(m) n++;
+  });
+  var cnt = document.getElementById('g-idx-n'); if(cnt) cnt.textContent = n+' of '+all;
+  var emp = document.getElementById('g-idx-empty'); if(emp) emp.style.display = n ? 'none' : 'block';
+};
+window.gClearIdx = function(){
+  var i = document.getElementById('g-idx-q'); if(i){ i.value=''; }
+  window.gIdxQ('');
+};
+window.gUnitQ = function(v){
+  var q = (v||'').trim().toLowerCase(), n = 0, all = 0;
+  [].forEach.call(document.querySelectorAll('#g-body > .g-card'), function(c){
+    all++; var m = !q || (c.textContent||'').toLowerCase().indexOf(q) > -1;
+    c.style.display = m ? '' : 'none'; if(m) n++;
+  });
+  var cnt = document.getElementById('g-uq-n'); if(cnt) cnt.textContent = q ? (n+' of '+all) : '';
 };
 
 function vocabBlock(r){
@@ -9667,12 +9766,12 @@ function fcCard(){
 function renderGuide(){
   var root = document.getElementById('guide-root'); if(!root) return;
   try{ window.gReadStop(); }catch(e){}
-  var pills = '<div class="g-head"><h2>📚 Study Guide</h2><p>Pick your unit: grammar slides, reading lessons 1 &amp; 4, and writing lesson 5.</p></div><div id="g-units">';
-  D.units.forEach(function(u){
-    pills += '<button class="'+(u.n===curU?'on':'')+'" onclick="guideSel('+u.n+')">U'+u.n+'</button>';
-  });
-  pills += '</div><div id="g-body"></div>';
-  root.innerHTML = pills;
+  if(gView !== 'unit'){ root.innerHTML = gIndexHtml(); return; }
+  root.innerHTML = '<div class="g-back"><button class="g-btn sec" onclick="guideHome()">\u2039 All units</button>'
+    + '<span class="g-ubadge">Unit '+curU+' of '+D.units.length+'</span></div>'
+    + '<div class="g-head"><h2>Unit '+curU+'</h2><p>Grammar slides, reading lessons 1 &amp; 4, and writing lesson 5.</p></div>'
+    + '<div class="g-search"><input id="g-unit-q" type="search" placeholder="Search inside Unit '+curU+'" oninput="gUnitQ(this.value)"><span class="g-cnt" id="g-uq-n"></span></div>'
+    + '<div id="g-body"></div>';
   var u = unit(curU);
   var g = u.grammar;
   var h = '<div class="g-card" style="border-width:2px;border-color:var(--acb)"><span class="g-tag">Grammar</span>'+
@@ -9789,6 +9888,8 @@ window.gAns = function(btn, picked, correct){
 
 /* --- take over the old reference tab --- */
 window.renderReferenceSheets = function(){ renderGuide(); };
+/* batch3: opening the Guide tab always starts at the unit index */
+(function(){ try{ var sw=window.switchTab; if(sw&&!sw.__gidx){ var w=function(t){ var r=sw.apply(this,arguments); try{ if(t==='reference'){ gView='index'; gQ=''; renderGuide(); } }catch(e){} return r; }; w.__gidx=1; window.switchTab=w; } }catch(e){} })();
 window.renderFlashcard = function(){};
 if (document.readyState === 'loading'){
   document.addEventListener('DOMContentLoaded', function(){ renderGuide(); });
@@ -9805,7 +9906,7 @@ function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a
 const cloud=()=>window.S3CLOUD&&S3CLOUD.on&&S3CLOUD.fbx&&S3CLOUD.fbx();
 const me=()=>S.SESS();
 const MOUNT={};
-function place(host){const here=Object.keys(MOUNT).map(k=>MOUNT[k]).filter(n=>n.dataset.host===host.id).sort((a,b)=>a.dataset.o-b.dataset.o);const tops=here.filter(n=>+n.dataset.o<90),ends=here.filter(n=>+n.dataset.o>=90);let i=0;tops.forEach(n=>{if(host.children[i]!==n)host.insertBefore(n,host.children[i]||null);i++});if(ends.length){const ch=[...host.children],tail=ch.slice(-ends.length);if(tail.length!==ends.length||ends.some((n,j)=>tail[j]!==n))ends.forEach(n=>host.appendChild(n))}}
+function place(host){const here=Object.keys(MOUNT).map(k=>MOUNT[k]).filter(n=>n.dataset.host===host.id).sort((a,b)=>a.dataset.o-b.dataset.o);const tops=here.filter(n=>+n.dataset.o<90),ends=here.filter(n=>+n.dataset.o>=90);let i=Array.prototype.filter.call(host.children,function(c){return c.dataset&&c.dataset.s3pin==="1"}).length;tops.forEach(n=>{if(host.children[i]!==n)host.insertBefore(n,host.children[i]||null);i++});if(ends.length){const ch=[...host.children],tail=ch.slice(-ends.length);if(tail.length!==ends.length||ends.some((n,j)=>tail[j]!==n))ends.forEach(n=>host.appendChild(n))}}
 function box(view,id,order){const host=$('view-'+view);if(!host)return null;let n=MOUNT[id];if(!n){n=document.createElement('div');n.id='s3e-'+id;n.style.cssText='margin-bottom:14px';n.dataset.o=order||0;n.dataset.host=host.id;MOUNT[id]=n;new MutationObserver(()=>place(host)).observe(host,{childList:true})}place(host);return n}
 const loading=v=>{v.innerHTML='<div class="s3sub" style="padding:20px">Loading... ⏳</div>'};
 const card=(h,st)=>'<div class="bg-white rounded-2xl border p-5" style="'+(st||'')+'">'+h+'</div>';
@@ -12231,7 +12332,7 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
 .qb3-fnav .qb3-fnext{background:var(--ac);border-color:var(--ac);color:#fff}
 .qb3-fnav .qb3-fnext:hover:not(:disabled){background:var(--ac2);color:#fff}
 .qb3-vt{display:inline-flex;gap:3px;padding:4px;border-radius:999px;background:var(--surf2);border:1px solid var(--bd)}
-.qb3-vt button{appearance:none;border:0;background:transparent;color:var(--mu);font:600 12.5px/1 'Inter',system-ui,sans-serif;padding:8px 14px;border-radius:999px;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.qb3-vt button{appearance:none;border:0;background:transparent;color:var(--mu);font:600 12.5px/1 'Inter',system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border-radius:999px;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
 .qb3-vt button.on{background:var(--surf);color:var(--acink);box-shadow:0 1px 2px rgba(15,23,42,.12)}
 html[data-theme=dark] .qb3-vt button.on{color:#fff}
 @media (max-width:639px){.qb3-fnav button{flex:1;padding:12px 8px;font-size:13px}}
@@ -13013,14 +13114,40 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     chev:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>'
   };
   function fmt(n){ try{ return Number(n).toLocaleString('en-US'); }catch(e){ return String(n); } }
+  /* nothing on this screen may show a number before the pool is final: a zero is information, waiting is not */
+  var qb3Start=Date.now();
+  /* the pool arrives in packs (base questions, then passage questions). Hold the total, never let it jump back,
+     and adopt a new one only after it has stopped moving, so the ring and the /total never flicker mid-load. */
+  var heldTotal=0,candTotal=0,candAt=0;
+  function settle(t){
+    if(!t) return heldTotal;
+    if(!heldTotal){ heldTotal=t; return heldTotal }
+    if(t===heldTotal){ candTotal=0; return heldTotal }
+    if(t<heldTotal) return heldTotal;
+    if(candTotal!==t){ candTotal=t; candAt=Date.now(); return heldTotal }
+    if(Date.now()-candAt>=1200){ heldTotal=t; candTotal=0; return heldTotal }
+    return heldTotal;
+  }
+  function poolReady(){ try{ if(window.S3_PASSQ) return true; }catch(e){} return (Date.now()-qb3Start)>6000; }
+  function skelHtml(){
+    return '<div class="qb3-hero qb3-sk"><div class="qb3-ring"><div class="qb3-ringin"><b>\u2014</b><span>done</span></div></div>'
+        +'<div class="qb3-hm"><div class="qb3-hk">Your progress</div><div class="qb3-hn"><b>\u2014</b> / <b>\u2014</b></div>'
+        +'<div class="qb3-chips"><span>accuracy \u2014</span><span>streak \u2014</span></div></div></div>'
+        +'<div class="qb3-loadline" role="status">Loading the question bank\u2026</div>'
+        +'<div class="qb3-cards">'
+        +'<button type="button" id="qb3-st-cont" class="qb3-sc pri" disabled><span class="qb3-sci"></span><span class="qb3-sct"><b>Continue where I stopped</b><span>Loading your questions\u2026</span></span></button>'
+        +'<button type="button" id="qb3-st-units" class="qb3-sc" disabled><span class="qb3-sci"></span><span class="qb3-sct"><b>Browse by unit</b><span>Loading\u2026</span></span></button>'
+        +'</div>';
+  }
   function html(p){
-    var pct=p.t?Math.round(p.a*100/p.t):0, acc=p.a?Math.round(p.ok*100/p.a):0, st=0;
+    if(!poolReady()) return skelHtml();
+    var T=settle(p.t), pct=T?Math.round(p.a*100/T):0, acc=p.a?Math.round(p.ok*100/p.a):0, st=0;
     try{ st=state.streak||0; }catch(e){}
     var nextT=p.n?('Question #'+fmt(p.n)+(p.unit?' \u00b7 Unit '+p.unit:'')):'Start from question #1';
     var cont='<button type="button" class="qb3-sc pri" id="qb3-st-cont"><span class="qb3-sci">'+IC.play+'</span><span class="qb3-sct"><b>Continue where I stopped</b><span>'+nextT+'</span></span><span class="qb3-scc">'+IC.chev+'</span></button>';
-    var units='<button type="button" class="qb3-sc" id="qb3-st-units"><span class="qb3-sci">'+IC.grid+'</span><span class="qb3-sct"><b>Browse by unit</b><span>'+p.units+' units \u00b7 '+fmt(p.t)+' questions</span></span><span class="qb3-scc">'+IC.chev+'</span></button>';
+    var units='<button type="button" class="qb3-sc" id="qb3-st-units"><span class="qb3-sci">'+IC.grid+'</span><span class="qb3-sct"><b>Browse by unit</b><span>'+p.units+' units \u00b7 '+fmt(T)+' questions</span></span><span class="qb3-scc">'+IC.chev+'</span></button>';
     return '<div class="qb3-hero"><div class="qb3-ring" style="--p:'+pct+'"><div class="qb3-ringin"><b>'+pct+'%</b><span>done</span></div></div>'
-        +'<div class="qb3-hm"><div class="qb3-hk">Your progress</div><div class="qb3-hn"><b>'+fmt(p.a)+'</b> / '+fmt(p.t)+'</div>'
+        +'<div class="qb3-hm"><div class="qb3-hk">Your progress</div><div class="qb3-hn"><b>'+fmt(p.a)+'</b> / '+fmt(T)+'</div>'
         +'<div class="qb3-chips"><span>\ud83c\udfaf '+acc+'% accuracy</span><span>\ud83d\udd25 '+st+' streak</span></div></div></div>'
         +'<div class="qb3-cards">'+cont+units+'</div>';
   }
@@ -13031,10 +13158,10 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     var el=$('qb3-start');
     if(!el){ el=document.createElement('div'); el.id='qb3-start'; v.insertBefore(el,v.firstChild); }
     var p=pos();
-    el.innerHTML=html(p); lastT=p.t;
+    el.innerHTML=html(p); lastT=p.t; lastRdy=poolReady();
     armSync();
-    $('qb3-st-units').onclick=function(){ var b=$('qb3-units-btn'); if(b) b.click(); };
-    $('qb3-st-cont').onclick=function(){
+    if($('qb3-st-units'))$('qb3-st-units').onclick=function(){ var b=$('qb3-units-btn'); if(b) b.click(); };
+    if($('qb3-st-cont'))$('qb3-st-cont').onclick=function(){
       try{ if(typeof unitMsSet==='function') unitMsSet('all'); }catch(e){}
       try{ var l=$('filter-lesson'); if(l) l.value='all'; }catch(e){}
       leave();
@@ -13046,11 +13173,13 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   }
   function show(){ if(left) return; try{ if(localStorage.getItem('qb3_view_v1')==='focus') return; }catch(e){} if(!isDefault()){ left=true; return; } if(build()) document.body.classList.add('qb3-home'); }
   function hideHome(){ document.body.classList.remove('qb3-home'); }
+  /* v136: the Start segment must be able to build the screen even when show() refused to (a stored Focus view) */
+  window.s3Home={build:build,show:show,has:function(){var e=$('qb3-start');return !!(e&&e.innerHTML)} };
   /* v56 count-sync: when the question bank finishes loading, refresh the start screen once so its totals match the final pool */
-  var syncIv=0;
+  var syncIv=0,lastRdy=null;
   function armSync(){ if(syncIv) return; var n=0; syncIv=setInterval(function(){
     if(left||!document.body.classList.contains('qb3-home')||++n>30){ clearInterval(syncIv); syncIv=0; return; }
-    var p=pos(); if(p.t!==lastT) build();
+    var p=pos(); if(p.t!==lastT||poolReady()!==lastRdy||(candTotal&&Date.now()-candAt>=1200)) build();
   },500); }
   document.addEventListener('s3-bank-loaded',function(){ armSync(); });
   /* student start/login: always land on this start screen (teacher unchanged) */
@@ -14001,27 +14130,27 @@ function renderHome(){
  /* B0. Core Skills (cards to the existing Speaking / Listening / Reading / Writing sections) */
  var skIc=function(e){return '<span style="font-size:24px;line-height:1">'+e+'</span>'};
  var skills='<div class="s3h-sec"><h2>Core Skills</h2></div><div class="s3h-actgrid">'
-  +actBtn('s3h-sk-spk','#DB2777','#F472B6',skIc('🎤'),'Speaking','Listen, repeat and talk')
-  +actBtn('s3h-sk-lis','#0891B2','#22D3EE',skIc('🎧'),'Listening','Texts, audio and games')
-  +actBtn('s3h-sk-rea','#2563EB','#60A5FA',skIc('📖'),'Reading','Passages and questions')
-  +actBtn('s3h-sk-wri','#7C3AED','#C084FC',skIc('✍️'),'Writing','Tasks, model answers, coach')
+  +actBtn('s3h-sk-spk','var(--ac)','var(--ac2)',skIc('🎤'),'Speaking','Listen, repeat and talk')
+  +actBtn('s3h-sk-lis','var(--cy)','var(--ac)',skIc('🎧'),'Listening','Texts, audio and games')
+  +actBtn('s3h-sk-rea','var(--ac)','var(--cy)',skIc('📖'),'Reading','Passages and questions')
+  +actBtn('s3h-sk-wri','var(--acd)','var(--ac)',skIc('✍️'),'Writing','Tasks, model answers, coach')
   +'</div>';
 
  /* B. Choose Your Activity */
  var acts='<div class="s3h-sec"><h2>Choose Your Activity</h2></div><div class="s3h-actgrid">'
-  +actBtn('s3h-q-bank','#2563EB','#22D3EE',IC.bank,'Question Bank','Browse and answer all '+fmt(d.total||2665)+' questions')
-  +actBtn('s3h-q-quiz','#7C3AED','#C084FC',IC.exam,'Exam Practice','Test yourself like the real exam')
-  +actBtn('s3h-q-play','#059669','#34D399',IC.play,'Play &amp; Learn','Games, daily cards and challenges')
-  +actBtn('s3h-q-srs','#D97706','#FBBF24',IC.review,'Daily Review','Repeat your weak points until they stick')
+  +actBtn('s3h-q-bank','var(--ac)','var(--ac2)',IC.bank,'Question Bank','Browse and answer all '+fmt(d.total||2665)+' questions')
+  +actBtn('s3h-q-quiz','var(--acd)','var(--ac)',IC.exam,'Exam Practice','Test yourself like the real exam')
+  +actBtn('s3h-q-play','var(--ok)','var(--cy)',IC.play,'Play &amp; Learn','Games, daily cards and challenges')
+  +actBtn('s3h-q-srs','var(--wn)','var(--ac)',IC.review,'Daily Review','Repeat your weak points until they stick')
   +'</div>';
 
  /* C. Learning Progress */
  var prog='<div class="s3h-sec"><h2>Learning Progress</h2></div>'
   +'<div class="s3h-statgrid">'
-  +statCard('#2563EB','#22D3EE',IC.target,d.acc+'%','Accuracy')
-  +statCard('#059669','#34D399',IC.check,fmt(d.answered),'Completed')
-  +statCard('#7C3AED','#C084FC',IC.bolt,fmt(d.mastered),'Mastered')
-  +statCard('#D97706','#FBBF24',IC.book,fmt(d.bookmarks),'Saved')
+  +statCard('var(--ac)','var(--cy)',IC.target,d.acc+'%','Accuracy')
+  +statCard('var(--ok)','var(--cy)',IC.check,fmt(d.answered),'Completed')
+  +statCard('var(--acd)','var(--ac)',IC.bolt,fmt(d.mastered),'Mastered')
+  +statCard('var(--wn)','var(--ac)',IC.book,fmt(d.bookmarks),'Saved')
   +'</div>'
   +'<div class="s3h-card" style="margin-top:10px;padding:12px 16px"><div class="s3h-row">'
   +'<div style="flex:1;min-width:150px"><div class="s3h-bar"><i style="width:'+pct+'%"></i></div></div>'
@@ -14069,14 +14198,15 @@ function renderHome(){
  }else{
   cards='<div class="s3h-card"><h3>Today\'s Cards</h3><div class="s3h-muted">Cards are not available right now.</div></div>';
  }
- var contSec='<div class="s3h-split">'+cont+cards+'</div>';
 
  v.innerHTML='<div class="s3h-wrap">'
   +'<div class="s3h-welcome">'+hero+'</div>'
-  +'<div class="s3h-acts">'+skills+acts+'</div>'
-  +'<div class="s3h-prog">'+prog+'</div>'
+  +'<div class="s3h-cont">'+cont+'</div>'
+  +'<div class="s3h-skills">'+skills+'</div>'
+  +'<div class="s3h-acts">'+acts+'</div>'
   +'<div class="s3h-chal">'+chal+'</div>'
-  +'<div class="s3h-cont">'+contSec+'</div>'
+  +'<div class="s3h-prog">'+prog+'</div>'
+  +'<div class="s3h-cards">'+cards+'</div>'
   +'</div>';
 
  var bc=$('s3h-cont'); if(bc)bc.onclick=goContinue;
@@ -14136,7 +14266,7 @@ function leaveHome(){
    var _sw=window.switchTab;
    if(_sw.__s3home)return;
    var w=function(tab){
-    if(tab==='home'){ if(!stu())return _sw.call(this,'bank'); enterHome(); return; }
+    if(tab==='home'){ if(!stu())return _sw.call(this,'dash'); enterHome(); return; }
     leaveHome();
     return _sw.apply(this,arguments);
    };
@@ -14913,5 +15043,874 @@ body.qb3-home #view-bank>#s3-bk-strip{display:flex!important}body.qb3-home #s3-b
 <script id="s3-v83-js">(function(){function hook(){var d=document.getElementById('s3-drawer');if(!d){return setTimeout(hook,300)}
  new MutationObserver(function(){if(!d.classList.contains('open'))return;setTimeout(function(){try{var ct=(typeof state!=='undefined'&&state.currentTab)||'';if(ct)d.querySelectorAll('button.it').forEach(function(b){var o=b.getAttribute('onclick')||'';if(o.indexOf("s3Shell.go('"+ct+"')")>-1)b.classList.add('on')});var a=d.querySelector('button.it.on,button.ccit.on');if(a)a.scrollIntoView({block:'center'})}catch(e){}},30)}).observe(d,{attributes:true,attributeFilter:['class']})}
  hook()})();</script>
+<script id="s3-batch1">
+/* ===== BATCH 1 (v131): design tokens v2 + one nav source + Home reskin =====
+   Additive only. No view-* id, print class or storage key is touched.
+   Tokens never rename an existing variable, so the 11 theme presets keep working.
+   Nav: the top strip, the drawer and the new mobile bar all read window.__S3NAV
+   (defined in the core script) and every button goes through switchTab, so the
+   allowed(tab) gate can never be bypassed. */
+(function(){
+'use strict';
+function $(i){return document.getElementById(i)}
+function sess(){try{return !!(window.S3&&S3.SESS&&S3.SESS())}catch(e){return false}}
+function role(){try{return (window.__S3NAV&&__S3NAV.role)?__S3NAV.role():''}catch(e){return ''}}
+
+var CSS=[
+/* ---------- 1. brand core ---------- */
+':root{--brand-navy:#0B1F52;--brand-electric:#1D4ED8;--brand-cyan:#06B6D4;--brand-white:#FFFFFF}',
+/* ---------- 2. default theme, brand-tuned (same variable names, later block wins) ---------- */
+'html{--bg:#F4F6FB;--surf:#FFFFFF;--surf2:#F1F4F9;--bd:#E3E8F0;--tx:#0F172A;--mu:#64748B;',
+'--ac:#1D4ED8;--ac2:#0B1F52;--acmid:#3B82F6;--acs:#EAF1FF;--acb:#C3D7FB;--acink:#12308F;--acd:#0B1F52;--acfg:#FFFFFF;--glow:rgba(29,78,216,.18);',
+'--cy:#06B6D4;--cybg:#E6FBFF;--cyink:#0E7490;',
+'--ok:#059669;--okbg:#D1FAE5;--okink:#064E3B;--no:#E11D48;--nobg:#FFE4E6;--noink:#881337;--wn:#D97706;--wnbg:#FEF3C7;--wnink:#78350F}',
+/* ---------- 3. dark theme aligned to the same brand ---------- */
+'html[data-theme=dark]{--ac:#22D3EE;--ac2:#3B82F6;--acmid:#06B6D4;--acs:#0F2440;--acb:#1E4A73;--acink:#A5E8F7;--acd:#081226;--glow:rgba(34,211,238,.20)}',
+/* ---------- 4. shape, elevation, type, spacing, motion, touch ---------- */
+':root{--r-sm:10px;--r-md:12px;--r-lg:16px;--r-xl:20px;--r-2xl:24px;--r-pill:999px;',
+'--sh-1:0 1px 2px rgba(15,23,42,.06);--sh-2:0 1px 2px rgba(15,23,42,.06),0 14px 34px -18px rgba(15,23,42,.22);--sh-3:0 24px 60px -30px rgba(11,31,82,.45);--sh-ac:0 8px 18px -8px var(--ac);',
+'--f-en:Inter,system-ui,sans-serif;--f-ar:Cairo,sans-serif;--fs-11:11px;--fs-12:12px;--fs-13:13px;--fs-14:14px;--fs-16:16px;--fs-18:18px;--fs-22:22px;--fs-28:28px;--lh-tight:1.25;--lh-body:1.55;--fw-body:600;--fw-strong:800;',
+'--s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:20px;--s-6:24px;--s-8:32px;',
+'--t-fast:120ms;--t-mid:180ms;--t-slow:350ms;--ease:cubic-bezier(.2,.7,.2,1);--tap:44px}',
+/* ---------- 5. components (same class names as the current markup) ---------- */
+'.s3btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);min-height:var(--tap);padding:0 var(--s-5);border:0;border-radius:var(--r-md);cursor:pointer;font-weight:var(--fw-strong);font-size:var(--fs-13);line-height:1;color:var(--acfg,#fff);background:linear-gradient(135deg,var(--ac),var(--ac2));box-shadow:var(--sh-ac);transition:transform var(--t-fast) var(--ease),box-shadow var(--t-mid) var(--ease),filter var(--t-mid)}',
+'.s3btn:hover{transform:translateY(-1px)}.s3btn:active{transform:scale(.97)}',
+'.s3btn:disabled,.s3btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}',
+'.s3btn.ghost{background:var(--surf2);color:var(--tx);border:1px solid var(--bd);box-shadow:none}',
+'.s3btn.ghost:hover{background:var(--surf);border-color:var(--acb)}',
+'.s3btn.danger{background:linear-gradient(135deg,var(--no),#BE123C);box-shadow:0 8px 18px -8px var(--no)}',
+'.s3btn.sm{min-height:36px;padding:0 var(--s-4);font-size:var(--fs-12)}',
+'.s3btn.lg{min-height:52px;padding:0 var(--s-6);font-size:var(--fs-14)}',
+'.s3card{background:var(--surf);border:1px solid var(--bd);border-radius:var(--r-xl);padding:var(--s-4);box-shadow:var(--sh-2)}',
+'@media (hover:hover){.s3card:hover{transform:translateY(-2px)}}',
+'.s3in{width:100%;min-height:var(--tap);padding:0 var(--s-3);border:1px solid var(--bd);border-radius:var(--r-md);background:var(--surf2);color:var(--tx);font-size:var(--fs-14);font-weight:var(--fw-body);line-height:var(--lh-body)}',
+'.s3in::placeholder{color:var(--mu)}','textarea.s3in{padding:9px var(--s-3);min-height:auto}','select.s3in{padding:0 var(--s-3)}',
+':where(button,a,[role=button],input,select,textarea,summary):focus-visible{outline:none;box-shadow:0 0 0 3px var(--glow),0 0 0 1px var(--ac)}',
+'.s3pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);background:var(--surf2);color:var(--tx);border-radius:var(--r-pill);padding:5px 11px;font-weight:var(--fw-strong);font-size:var(--fs-12);line-height:1}',
+'.s3pill.ac{background:var(--acs);border-color:var(--acb);color:var(--acink)}',
+'.s3pill.ok{background:var(--okbg);border-color:transparent;color:var(--okink)}',
+'.s3pill.no{background:var(--nobg);border-color:transparent;color:var(--noink)}',
+'.s3pill.wn{background:var(--wnbg);border-color:transparent;color:var(--wnink)}',
+'.s3pill.cy{background:var(--cybg);border-color:transparent;color:var(--cyink)}',
+'.kpi{border:1px solid var(--bd);background:var(--surf);border-radius:var(--r-lg);padding:var(--s-3);text-align:center}',
+'.kpi b{display:block;font-size:var(--fs-22);color:var(--ac);line-height:var(--lh-tight)}',
+'.kpi span{font-size:var(--fs-11);color:var(--mu);font-weight:var(--fw-strong);text-transform:uppercase;letter-spacing:.05em}',
+'.s3bar{height:10px;background:var(--surf2);border:1px solid var(--bd);border-radius:var(--r-pill);overflow:hidden}',
+'.s3bar i{display:block;height:100%;border-radius:var(--r-pill);background:linear-gradient(90deg,var(--ac),var(--cy));transition:width var(--t-slow) var(--ease)}',
+'.s3tbl{width:100%;border-collapse:collapse;font-size:var(--fs-13)}',
+'.s3tbl th{text-align:left;font-size:var(--fs-11);text-transform:uppercase;letter-spacing:.05em;color:var(--mu);padding:var(--s-2);border-bottom:1px solid var(--bd)}',
+'.s3tbl td{padding:9px var(--s-2);border-bottom:1px solid var(--bd);color:var(--tx)}',
+/* ---------- 6. Home reskin (blocks stay the same, order follows the mobile spec) ---------- */
+'#view-home{--s3h-r:var(--r-xl);--s3h-gap:var(--s-4)}',
+'#view-home .s3h-wrap{grid-template-areas:"welcome" "cont" "skills" "chal" "prog" "acts" "cards"}',
+'@media(min-width:760px){#view-home .s3h-wrap{grid-template-columns:1fr 1fr;grid-template-areas:"welcome welcome" "skills skills" "acts acts" "prog prog" "chal chal" "cont cont" "cards cards"}}',
+'#view-home .s3h-welcome{grid-area:welcome}#view-home .s3h-cont{grid-area:cont}#view-home .s3h-skills{grid-area:skills}',
+'#view-home .s3h-acts{grid-area:acts}#view-home .s3h-chal{grid-area:chal}#view-home .s3h-prog{grid-area:prog}#view-home .s3h-cards{grid-area:cards}',
+'#view-home .s3h-hero{--s3h-hero-bg:linear-gradient(135deg,var(--acd) 0%,var(--ac) 100%);border-radius:var(--r-2xl);box-shadow:var(--sh-3)}',
+'#view-home .s3h-card{border-radius:var(--r-xl);box-shadow:var(--sh-2);border-color:var(--bd)}',
+'#view-home .s3h-act{border-radius:var(--r-xl);box-shadow:var(--sh-1);min-height:var(--tap)}',
+'#view-home .s3h-stat{border-radius:var(--r-lg);box-shadow:var(--sh-1)}',
+'#view-home .s3h-sec>h2:before{background:linear-gradient(90deg,var(--ac),var(--cy))}',
+'#view-home .s3h-bar{height:10px;border-radius:var(--r-pill)}',
+'#view-home .s3h-btn{min-height:var(--tap);border-radius:var(--r-md);box-shadow:var(--sh-ac)}',
+'#view-home .s3h-btn.ghost{box-shadow:none}',
+'#view-home .s3h-chip{border-radius:var(--r-pill)}',
+/* ---------- 7. nav: one source, one bar ---------- */
+'#s3bar-nav{display:none}',
+'@media (max-width:759px){',
+'#s3bar-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surf);border-top:1px solid var(--bd);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px -18px rgba(11,31,82,.5)}',
+'#s3bar-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:var(--tap);border:0;background:transparent;cursor:pointer;font-weight:var(--fw-strong);font-size:10.5px;line-height:1.2;color:var(--mu);padding:0 2px;border-radius:var(--r-md);transition:color var(--t-mid),background-color var(--t-mid)}',
+'#s3bar-nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
+'#s3bar-nav button.active{color:var(--ac)}',
+'#s3bar-nav button.active svg{stroke:var(--ac)}',
+'#s3bar-nav button:active{background:var(--surf2)}',
+'body{padding-bottom:calc(var(--tap) + 18px)}',
+'#s3-drawer button.it,#s3-drawer button.ccit{min-height:var(--tap)}',
+'.s3ib{width:var(--tap);height:var(--tap)}',
+'#view-attend [style*="position:sticky"]{bottom:calc(var(--tap) + 22px)!important;z-index:41}',
+'#s3-chip .s3pill{min-height:var(--tap)}',
+'#s3-rpt-fab{bottom:calc(var(--tap) + 22px);min-height:var(--tap)}',
+'}',
+'@media (max-width:759px) and (prefers-reduced-motion:reduce){#s3bar-nav button{transition:none}}',
+/* ---------- 8. motion: transform + opacity only, one shot ---------- */
+'@keyframes s3in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
+'section[id^=view-]:not(.hidden){animation:s3in var(--t-mid) var(--ease) both}',
+'@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}',
+/* ---------- 9. print is untouched ---------- */
+'@media print{#s3bar-nav{display:none!important}section[id^=view-]{animation:none!important}body{padding-bottom:0!important}}'
+].join('\n');
+
+var ICON={
+ home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+ bank:'<svg viewBox="0 0 24 24"><path d="M4 5h13a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3z"/><path d="M4 5v11"/><path d="M8 9h8M8 13h6"/></svg>',
+ srs:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>',
+ reference:'<svg viewBox="0 0 24 24"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2z"/><path d="M12 6.5v13"/></svg>',
+ dash:'<svg viewBox="0 0 24 24"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 8h6V4h-6z"/></svg>',
+ students:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.5a3 3 0 0 1 0 5.6M17.5 20c0-2.3-.8-4-2-5"/></svg>',
+ attend:'<svg viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/></svg>',
+ track:'<svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/><path d="M4 20h16"/></svg>',
+ more:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
+};
+/* The 5 slots are presentation only: every one calls switchTab with a real tab id. */
+var SLOTS={
+ student:[['home','Home'],['bank','Practice'],['srs','Mastery'],['reference','Guide'],['__more','More']],
+ teacher:[['dash','Dashboard'],['students','Students'],['attend','Classroom'],['track','Track'],['__more','More']]
+};
+var GROUP={bank:['bank','quiz','exam','read','write','listen','notebook','play']};
+
+function injectCss(){
+ if($('s3-batch1-css'))return;
+ var st=document.createElement('style');st.id='s3-batch1-css';st.textContent=CSS;
+ document.head.appendChild(st);
+}
+
+var bar=null,lastRole='',cur='';
+function curTab(){try{var v=document.querySelector('section[id^=view-]:not(.hidden)');if(v)return v.id.slice(5)}catch(e){}return cur}
+function build(r){
+ if(!bar){bar=document.createElement('nav');bar.id='s3bar-nav';bar.setAttribute('aria-label','Main navigation');document.body.appendChild(bar)}
+ var list=SLOTS[r]||SLOTS.student;
+ bar.innerHTML=list.map(function(s){
+  var id=s[0],lab=s[1];
+  return '<button type="button" data-tab="'+id+'" aria-label="'+lab+'">'+ICON[id==='__more'?'more':id]+'<span>'+lab+'</span></button>';
+ }).join('');
+ [].forEach.call(bar.querySelectorAll('button'),function(b){
+  b.onclick=function(){
+   var t=b.getAttribute('data-tab');
+   if(t==='__more'){try{if(window.s3Shell&&s3Shell.openS){var h0=document.querySelector('header button.s3ib');if(h0){h0.click();return}}}catch(e){}
+    var h=document.querySelector('header button.s3ib');if(h)h.click();return}
+   try{window.switchTab(t)}catch(e){}
+  };
+ });
+}
+function paint(){
+ if(!bar)return;
+ var act=curTab();
+ [].forEach.call(bar.querySelectorAll('button'),function(b){
+  var t=b.getAttribute('data-tab'),on=(t===act)||(!!GROUP[t]&&GROUP[t].indexOf(act)>-1);
+  b.classList.toggle('active',on);
+ });
+}
+function sync(){
+ if(!sess()){if(bar)bar.style.display='none';return}
+ var r=role();
+ if(!bar||r!==lastRole){build(r||'student');lastRole=r}
+ bar.style.display='';
+ paint();
+}
+/* outermost wrapper: every switchTab call (drawer, strip, bar, code) lands here */
+function wrap(){
+ var sw=window.switchTab;
+ if(!sw||sw.__s3bar)return;
+ var w=function(t){
+  var r=sw.apply(this,arguments);
+  try{cur=(t==='__more')?cur:t;sync()}catch(e){}
+  return r;
+ };
+ w.__s3bar=1;
+ window.switchTab=w;
+}
+
+injectCss();
+/* any path that changes which view is visible updates the bar, not only switchTab */
+var raf=0;
+function watch(){
+ var m=document.querySelector('main');
+ if(!m)return setTimeout(watch,300);
+ if(m.__s3barWatch)return; m.__s3barWatch=1;
+ new MutationObserver(function(){
+  if(raf)return;
+  raf=requestAnimationFrame(function(){raf=0;try{sync()}catch(e){}});
+ }).observe(m,{subtree:true,attributes:true,attributeFilter:['class']});
+}
+(function boot(){
+ if(!(window.__S3NAV&&document.querySelector('header')))return setTimeout(boot,150);
+ wrap();sync();watch();
+})();
+})();
+</script>
+<script id="s3-batch2">
+/* ===== BATCH 2 (v132): teacher screens on the batch-1 tokens =====
+   Additive. No view-* id, print class, storage key, question or delete behaviour is changed.
+   Everything here decorates the markup the existing render functions already produce. */
+(function(){
+'use strict';
+function $(i){return document.getElementById(i)}
+function q(s,r){try{return (r||document).querySelector(s)}catch(e){return null}}
+function qa(s,r){try{return [].slice.call((r||document).querySelectorAll(s))}catch(e){return []}}
+
+var CSS=[
+/* ---- shared: thin-data and empty states ---- */
+'#view-dash .s3thin,#view-track .s3thin,#view-report .s3thin{border:1px dashed var(--bd);border-radius:var(--r-md);padding:10px 12px;color:var(--mu);font-size:12px;font-weight:600;background:var(--surf2)}',
+/* ---- dashboard: advanced block ---- */
+'details.s3adv{margin:6px 0 2px;border:1px solid var(--bd);border-radius:var(--r-lg);background:var(--surf2);padding:0 12px}',
+'details.s3adv>summary{cursor:pointer;list-style:none;min-height:var(--tap);display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}',
+'details.s3adv>summary::-webkit-details-marker{display:none}',
+'details.s3adv>summary:after{content:"▾";margin-left:auto;font-size:12px}',
+'details.s3adv[open]>summary:after{content:"▴"}',
+'details.s3adv .s3adv-body{padding:4px 0 12px}',
+/* ---- students: mobile cards + pin ---- */
+'#view-students td.s3pin{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;cursor:pointer}',
+'#view-students td.s3pin:after{content:"⧉";font-size:10px;opacity:.45;margin-left:6px}',
+'@media (max-width:759px){',
+'#view-students table.s3tbl{display:block}',
+'#view-students table.s3tbl tr{display:block;border:1px solid var(--bd);border-radius:var(--r-lg);background:var(--surf);padding:10px 12px;margin-bottom:10px;box-shadow:var(--sh-1)}',
+'#view-students table.s3tbl tr:first-child{display:none}',
+'#view-students table.s3tbl td{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;padding:3px 0;font-size:13px}',
+'#view-students table.s3tbl td:before{content:attr(data-label);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--mu);font-weight:800}',
+'#view-students table.s3tbl td.s3act{justify-content:flex-start;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);flex-wrap:wrap}',
+'#view-students table.s3tbl td.s3act:before{content:none}',
+'}',
+/* ---- classroom: session chips + sticky actions ---- */
+'#view-attend button[onclick*="s3Att.tog"]{min-height:56px!important;border-radius:var(--r-md)!important}',
+'@media (max-width:759px){#view-attend button[onclick*="s3Att.tog"]{min-height:56px!important}}',
+/* ---- tracker + report: level chips ---- */
+'.s3lv{display:inline-flex;align-items:center;border-radius:var(--r-pill);padding:4px 10px;font-size:11px;font-weight:800}',
+'.s3lv.ok{background:var(--okbg);color:var(--okink)}.s3lv.wn{background:var(--wnbg);color:var(--wnink)}.s3lv.no{background:var(--nobg);color:var(--noink)}',
+'.s3lv.na{background:transparent;border:1px dashed var(--bd);color:var(--mu)}',
+/* ---- reports: segmented control ---- */
+'.s3seg{display:flex;gap:4px;background:var(--surf2);border:1px solid var(--bd);border-radius:var(--r-pill);padding:4px;margin:0 0 12px}',
+'.s3seg button{flex:1;min-height:40px;border:0;background:transparent;border-radius:var(--r-pill);font:800 12px/1 var(--f-en);color:var(--mu);cursor:pointer;transition:background-color var(--t-mid),color var(--t-mid)}',
+'.s3seg button.on{background:var(--surf);color:var(--ac);box-shadow:var(--sh-1)}',
+'#view-add input:not([type=checkbox]):not([type=radio]),#view-add select,#view-add button{min-height:var(--tap)}',
+'#view-add textarea{min-height:88px}',
+'.s3seg button{min-height:var(--tap)}',
+'@keyframes s3stag{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}',
+'.s3stag>div:nth-child(-n+4),.s3stag>button:nth-child(-n+4){animation:s3stag var(--t-mid) var(--ease) both}',
+'.s3stag>div:nth-child(1),.s3stag>button:nth-child(1){animation-delay:0ms}',
+'.s3stag>div:nth-child(2),.s3stag>button:nth-child(2){animation-delay:40ms}',
+'.s3stag>div:nth-child(3),.s3stag>button:nth-child(3){animation-delay:80ms}',
+'.s3stag>div:nth-child(4),.s3stag>button:nth-child(4){animation-delay:120ms}',
+'@media (prefers-reduced-motion:reduce){.s3stag>div,.s3stag>button{animation:none!important}}',
+'@media print{.s3seg,details.s3adv:not(.s3snap){display:none!important}}'
+].join('\n');
+
+function injectCss(){
+ if($('s3-batch2-css'))return;
+ var st=document.createElement('style');st.id='s3-batch2-css';st.textContent=CSS;
+ document.head.appendChild(st);
+}
+
+/* ---------- dashboard: SYNC BOARD lives under Advanced, closed ---------- */
+function dashAdvanced(){
+ var host=$('cc-home');if(!host)return;
+ var sync=$('cc-sync');if(!sync)return;
+ if(sync.closest('details.s3adv'))return;
+ var head=sync.previousElementSibling;
+ var det=document.createElement('details');det.className='s3adv';
+ var sum=document.createElement('summary');sum.textContent='Advanced';
+ var body=document.createElement('div');body.className='s3adv-body';
+ var start=(head&&head.classList&&head.classList.contains('cc-h'))?head:sync;
+ det.appendChild(sum);det.appendChild(body);
+ host.insertBefore(det,start);
+ if(head)body.appendChild(head);
+ body.appendChild(sync);
+}
+
+/* ---------- students: labels for the mobile cards, copy the PIN ---------- */
+function studentsDecorate(){
+ var v=$('view-students');if(!v)return;
+ var tbl=q('table.s3tbl',v);if(!tbl)return;
+ var heads=qa('th',tbl).map(function(th){return (th.textContent||'').trim()});
+ qa('tr',tbl).forEach(function(tr,i){
+  if(i===0)return;
+  qa('td',tr).forEach(function(td,j){
+   if(!td.getAttribute('data-label')&&heads[j])td.setAttribute('data-label',heads[j]);
+   if(heads[j]&&/^pin$/i.test(heads[j])){
+    td.classList.add('s3pin');
+    if(!td.dataset.copy){td.dataset.copy='1';td.title='Tap to copy';
+     td.onclick=function(){var t=(td.textContent||'').trim();
+      try{navigator.clipboard.writeText(t)}catch(e){}
+      try{S3.toast('PIN copied')}catch(e){}};}
+   }
+   if(!heads[j]||j===qa('th',tbl).length-1)td.classList.add('s3act');
+  });
+ });
+}
+
+/* ---------- reports: Class | Student segmented control ---------- */
+var repMode='class';
+function reportsDecorate(){
+ var v=$('view-report');if(!v)return;
+ /* Class | Student is a teacher control: a student's own report never shows it */
+ var stu=false;try{stu=!!(window.S3&&S3.isStudent&&S3.isStudent())}catch(e){}
+ if(stu){var own=q('.s3seg',v);if(own)own.style.display='none';return}
+ /* Idempotent: once the switch is in the view, only refresh its state. Re-inserting it on
+    every pass fought the card ordering in place() and looped forever (v138). */
+ if(q('.s3seg',v)){paintSeg();return}
+ var seg=document.createElement('div');seg.className='s3seg';seg.setAttribute('data-s3pin','1');seg.setAttribute('data-s3dec','1');
+ seg.innerHTML='<button type="button" data-m="class">Class</button><button type="button" data-m="student">Student</button>';
+ qa('button',seg).forEach(function(b){
+  b.onclick=function(){var m=b.getAttribute('data-m');if(m===repMode)return;repMode=m;
+   if(m==='class'){try{window.s3Overview&&s3Overview()}catch(e){}}
+   else{try{window.switchTab("report")}catch(e){}}
+   paintSeg();};
+ });
+ v.insertBefore(seg,v.firstChild);
+ paintSeg();
+}
+function paintSeg(){
+ var v=$('view-report');if(!v)return;
+ qa('.s3seg button',v).forEach(function(b){b.classList.toggle('on',b.getAttribute('data-m')===repMode)});
+ /* the weak-topics box is class-level: it belongs to Class, not to one student's card */
+ var wk=$('s3e-wk');
+ if(wk)wk.style.display=(repMode==='class')?'':'none';
+}
+
+/* ---------- run a decorator after every render of a teacher view ---------- */
+var HOOKS={dash:dashAdvanced,students:studentsDecorate,report:reportsDecorate};window.__s3Hooks=HOOKS;window.__s3Decorate=decorate;
+var __decBusy=0;
+function decorate(id){
+ var f=HOOKS[id];if(!f)return;
+ if(__decBusy)return;                 /* a decorator must never re-enter itself */
+ __decBusy=1;
+ try{f()}catch(e){}finally{__decBusy=0}
+}
+function watch(){
+ var main=q('main');if(!main)return setTimeout(watch,300);
+ if(main.__s3b2)return;main.__s3b2=1;
+ new MutationObserver(function(muts){
+  for(var i=0;i<muts.length;i++){
+   var t=muts[i].target;
+   if(t&&t.closest&&t.closest('[data-s3dec]'))continue;   /* our own decoration markup: never a reason for another pass */
+   var sec=t&&t.closest?t.closest('section[id^=view-]'):null;
+   if(sec&&HOOKS[sec.id.slice(5)]){decorate(sec.id.slice(5));continue}
+   if(t&&t.id&&t.id.indexOf('view-')===0&&HOOKS[t.id.slice(5)])decorate(t.id.slice(5));
+  }
+ }).observe(main,{childList:true,subtree:true});
+}
+injectCss();
+(function boot(){
+ if(!document.querySelector('main'))return setTimeout(boot,200);
+ watch();
+ ['dash','students','report'].forEach(function(id){if($('view-'+id))decorate(id)});
+ /* one-shot stagger on the first four blocks of a teacher screen; class is removed when done */
+ var _sw=window.switchTab;
+ if(_sw&&!_sw.__s3stag){var w=function(t){var r=_sw.apply(this,arguments);try{stagger(t)}catch(e){}return r};w.__s3stag=1;window.switchTab=w}
+ function stagger(t){var v=$('view-'+t);if(!v)return;if(!/^(dash|students|attend|track|report|add)$/.test(t))return;v.classList.remove('s3stag');void v.offsetWidth;v.classList.add('s3stag');setTimeout(function(){v.classList.remove('s3stag')},600)}
+})();
+})();
+</script>
+<script id="s3-batch3">
+/* ===== S3 BATCH 3: Tracker sub-tabs, Student Profile, Add Questions ===== */
+(function(){
+var S=window.S3;if(!S)return;
+var $=function(id){return document.getElementById(id)};
+var qa=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+var q=function(s,r){return (r||document).querySelector(s)};
+
+var CSS=[
+/* ---- tracker: the three sub-tabs become one segmented control ---- */
+'#view-track .s3seg{display:flex;gap:3px;width:100%;margin-top:10px;padding:3px;border:1px solid var(--bd);border-radius:999px;background:var(--surf2)}',
+'#view-track .s3seg button{flex:1 1 0;min-width:0;min-height:44px;padding:0 6px;border:0;border-radius:999px;background:transparent;color:var(--mu);font:800 13px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+'#view-track>div,#view-track>div>div{min-width:0}',
+'#view-track [style*="overflow-x"]{min-width:0;max-width:100%}',
+'#view-track .s3seg button:not(.ghost){background:var(--surf);color:var(--ac);box-shadow:var(--sh-1)}',
+'#view-track .s3seg button.ghost:hover{color:var(--tx)}',
+/* ---- tracker: student profile ---- */
+'#trk-sheet{padding:16px!important}',
+'#trk-sheet>.s3h{font-size:21px;letter-spacing:-.01em;line-height:1.2}',
+'#trk-sheet .kpi{display:flex;flex-direction:column;justify-content:center;min-height:64px;padding:10px 8px;border:1px solid var(--bd);border-radius:var(--r-md);background:var(--surf2);text-align:center}',
+'#trk-sheet .kpi b{font:800 18px/1.1 inherit;color:var(--tx)}',
+'#trk-sheet .kpi span{margin-top:3px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)}',
+'#trk-sheet .s3lbl{margin-top:16px}',
+'#trk-ctl{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}',
+'#trk-ctl .s3btn{width:100%;margin:0}',
+'@media(max-width:420px){#trk-ctl .s3btn{font-size:13px;padding:0 8px}}',
+/* ---- add questions: numbered groups, bigger fields ---- */
+'#view-add .s3grp{display:flex;align-items:center;gap:8px;margin:20px 0 10px;font:800 11px/1 inherit;font-family:inherit;letter-spacing:.07em;text-transform:uppercase;color:var(--ac)}',
+'#view-add .s3grp:first-child{margin-top:2px}',
+'#view-add .s3grp b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--ac);color:#fff;font:800 11px/1 inherit;letter-spacing:0}',
+'#view-add .s3grp:after{content:"";flex:1 1 auto;height:1px;background:var(--bd)}',
+'@media print{#view-add .s3grp,#view-track .s3seg{display:none!important}}',
+'#view-add select,#view-add input:not([type=checkbox]):not([type=radio]),#view-add textarea{font-size:16px}',
+'@media(min-width:360px){#view-add #cq-unit,#view-add #cq-lesson{grid-column:auto}#view-add .cq-3up{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}#view-add .cq-3up>div:last-child{grid-column:1/-1}}'
+].join('\n');
+
+function injectCss(){
+ if($('s3-batch3-css'))return;
+ var st=document.createElement('style');st.id='s3-batch3-css';st.textContent=CSS;
+ document.head.appendChild(st);
+}
+
+/* ---------- tracker: Students | Classes | Activity as a segmented control ---------- */
+function trackDecorate(){
+ var v=$('view-track');if(!v)return;
+ var h2=q('h2',v);
+ if(h2&&h2.parentNode){
+  var box=h2.nextElementSibling;
+  if(box&&box.tagName==='DIV'&&!box.classList.contains('s3seg')&&qa('button',box).length===3){
+   box.classList.add('s3seg','s3seg3');
+  }
+ }
+ var sheet=$('trk-sheet');
+ if(sheet&&!sheet.classList.contains('s3prof'))sheet.classList.add('s3prof');
+}
+
+/* ---------- add questions: numbered groups + a 2-up unit/lesson row ---------- */
+function addDecorate(){
+ var f=$('custom-question-form');if(!f)return;
+ var three=q('.grid.grid-cols-1.sm\\:grid-cols-3',f)||qa('.grid',f).filter(function(g){return qa(':scope>div',g).length===3&&q('#cq-unit',g)})[0];
+ if(three&&!three.classList.contains('cq-3up'))three.classList.add('cq-3up');
+ var marks=[
+  ['Where it goes',three],
+  ['The question',$('cq-question')],
+  ['The answer',$('cq-answer')],
+  ['Idiom and explanation',$('cq-is-idiom')]
+ ];
+ marks.forEach(function(m,i){
+  var node=m[1];if(!node)return;
+  var top=node;while(top&&top.parentNode!==f)top=top.parentNode;
+  if(!top||top.parentNode!==f)return;
+  if(top.previousElementSibling&&top.previousElementSibling.classList&&top.previousElementSibling.classList.contains('s3grp'))return;
+  var g=document.createElement('div');g.className='s3grp';
+  g.innerHTML='<b>'+(i+1)+'</b>'+m[0];
+  f.insertBefore(g,top);
+ });
+}
+
+injectCss();
+(function boot(n){
+ var H=window.__s3Hooks;
+ if(!H){if((n||0)<40)setTimeout(function(){boot((n||0)+1)},150);return}
+ H.track=trackDecorate;H.add=addDecorate;
+ ['track','add'].forEach(function(id){if($('view-'+id)){try{window.__s3Decorate(id)}catch(e){}}});
+})(0);
+})();
+</script>
+<script id="s3-batch4">
+/* ===== S3 BATCH 4: CLASS SNAPSHOT collapsed by default (master's choice 2) ===== */
+(function(){
+var S=window.S3;if(!S)return;
+var $=function(id){return document.getElementById(id)};
+var qa=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+var q=function(s,r){return (r||document).querySelector(s)};
+var KEY='s3_snap_open';
+
+var CSS=[
+'details.s3snap{margin:10px 0 4px;padding:0 14px;border:1px solid var(--bd);border-radius:var(--r-lg);background:var(--surf)}',
+'details.s3snap>summary{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:60px;padding:8px 0;cursor:pointer;list-style:none}',
+'details.s3snap>summary::-webkit-details-marker{display:none}',
+'details.s3snap .s3snap-t{font:800 12.5px/1.1 inherit;font-family:inherit;letter-spacing:.06em;text-transform:uppercase;color:var(--tx)}',
+'details.s3snap .s3snap-h{font-size:12px;font-weight:600;color:var(--mu);line-height:1.35;text-transform:none;letter-spacing:0}',
+'details.s3snap>summary:after{content:"▾";position:absolute;right:14px;font-size:13px;color:var(--mu)}',
+'details.s3snap>summary{position:relative;padding-right:26px}',
+'details.s3snap[open]>summary:after{content:"▴"}',
+'details.s3snap[open]>summary{border-bottom:1px solid var(--bd);margin-bottom:10px}',
+'details.s3snap .s3adv-body{padding:0 0 12px}',
+'@media print{details.s3snap{display:block!important;border:0;padding:0}details.s3snap>summary{display:none!important}details.s3snap>.s3adv-body{display:block!important}}'
+].join('\n');
+
+function injectCss(){
+ if($('s3-batch4-css'))return;
+ var st=document.createElement('style');st.id='s3-batch4-css';st.textContent=CSS;
+ document.head.appendChild(st);
+}
+
+function dashSnapshot(){
+ var host=$('view-dash');if(!host)return;
+ var cc=$('cc-home');if(!cc)return;
+ var det=$('s3-snap');
+ /* the header the app prints above the class cards; the summary carries the same words */
+ var hdr=null;qa('#cc-home>.cc-h').forEach(function(h){if(!hdr&&/^CLASS SNAPSHOT/i.test((h.textContent||'').trim()))hdr=h});
+ /* the class cards container: a sibling of the command center, not inside any details */
+ var conts=qa('#view-dash>div').filter(function(d){
+  if(d===cc||d.id==='tdash-hero'||d.closest('details'))return false;
+  return !!q('.dcard',d);
+ });
+ if(!det){
+  if(!conts.length)return;
+  det=document.createElement('details');det.className='s3adv s3snap';det.id='s3-snap';
+  var sum=document.createElement('summary');
+  sum.innerHTML='<span class="s3snap-t">Class snapshot</span><span class="s3snap-h">Numbers, attendance and who has not practised · tap to open</span>';
+  var body=document.createElement('div');body.className='s3adv-body';
+  det.appendChild(sum);det.appendChild(body);
+  host.insertBefore(det,cc.nextElementSibling);
+  try{if(localStorage.getItem(KEY)==='1')det.open=true}catch(e){}
+  det.addEventListener('toggle',function(){try{localStorage.setItem(KEY,det.open?'1':'0')}catch(e){}});
+ }
+ var body=q('.s3adv-body',det);
+ if(body)conts.forEach(function(c){if(c.parentNode!==body)body.appendChild(c)});
+ if(hdr&&hdr.style.display!=='none')hdr.style.display='none';
+}
+
+/* printing: the section prints open, then goes back to whatever the teacher had */
+var wasOpen=null;
+window.addEventListener('beforeprint',function(){
+ var det=$('s3-snap');if(!det)return;
+ wasOpen=det.open;det.open=true;
+});
+window.addEventListener('afterprint',function(){
+ var det=$('s3-snap');if(!det||wasOpen===null)return;
+ det.open=wasOpen;wasOpen=null;
+});
+
+injectCss();
+(function boot(n){
+ var H=window.__s3Hooks;
+ if(!H){if((n||0)<40)setTimeout(function(){boot((n||0)+1)},150);return}
+ if(H.dash&&!H.dash.__s3snap){var prev=H.dash;var w=function(){prev();try{dashSnapshot()}catch(e){}};w.__s3snap=1;H.dash=w}
+ try{dashSnapshot()}catch(e){}
+})(0);
+})();
+</script>
+<script id="s3-batch5">
+/* ===== S3 BATCH 5: bank loading state + end of list (no numbers before the pool is final) ===== */
+(function(){
+var CSS=[
+'.qb3-sk .qb3-ring{border-color:var(--bd)!important;background:var(--surf2)}',
+'.qb3-sk .qb3-hn b{color:var(--mu)}',
+'.qb3-sk .qb3-sc[disabled]{opacity:.7;cursor:default}',
+'.qb3-loadline{margin:10px 2px 2px;font-size:12.5px;font-weight:700;letter-spacing:.01em;color:var(--mu)}',
+'.qb3-end{padding:16px 0 8px;text-align:center;font-size:12.5px;font-weight:700;color:var(--mu)}'
+].join('\n');
+if(!document.getElementById('s3-batch5-css')){var st=document.createElement('style');st.id='s3-batch5-css';st.textContent=CSS+'.qb3-early-only{display:block}\n#view-bank:has(#qb3-start) #qb3-early,#view-bank:has(#questions-container article) #qb3-early{display:none}';document.head.appendChild(st)}
+/* the static shell goes away the moment the real screen is there */
+(function(){var n=0;var iv=setInterval(function(){var e=document.getElementById('qb3-early');if(!e){clearInterval(iv);return}
+ if(document.getElementById('qb3-start')||document.querySelector('#questions-container article')||++n>200){e.remove();clearInterval(iv)}},150)})();
+})();
+</script>
+<script id="s3-batch6">
+/* ===== S3 BATCH 6: a Start segment beside the existing Focus | List toggle ===== */
+(function(){
+var $=function(i){return document.getElementById(i)};
+var CSS=[
+'.qb3-vt button[data-v="start"]{font-weight:700}',
+'.qb3-vt-start{display:flex;margin:0 0 12px}',
+'.qb3-vt-start button{flex:1 1 0;min-height:44px;padding:0 10px;font-size:13px}',
+'.qb3-vt button[data-v="start"].on{background:var(--surf);color:var(--ac);box-shadow:0 1px 2px rgba(15,23,42,.12)}'
+].join('\n');
+if(!$('s3-batch6-css')){var st=document.createElement('style');st.id='s3-batch6-css';st.textContent=CSS;document.head.appendChild(st)}
+
+function isStart(){ return document.body.classList.contains('qb3-home') }
+function paint(){
+ var home=isStart();
+ [].forEach.call(document.querySelectorAll('.qb3-vt'),function(seg){
+  var b=seg.querySelector('button[data-v="start"]');
+  if(b&&b.classList.contains('on')!==home) b.classList.toggle('on',home);
+  if(home) [].forEach.call(seg.querySelectorAll('button:not([data-v="start"])'),function(o){ if(o.classList.contains('on')) o.classList.remove('on') });
+ });
+}
+var mo=null;
+/* in Start mode the app hides the whole top bar, so the toggle needs a copy inside the start screen itself */
+function injectStart(){
+ var st=$('qb3-start'); if(!st) return;
+ if(st.querySelector('.qb3-vt-start')) return;
+ var seg=document.createElement('div'); seg.className='qb3-vt qb3-vt-start';
+ seg.innerHTML='<button type="button" data-v="start" class="on">Start</button><button type="button" data-v="focus">Focus</button><button type="button" data-v="list">List</button>';
+ [].forEach.call(seg.querySelectorAll('button'),function(b){
+  b.onclick=function(ev){
+   ev.preventDefault();ev.stopPropagation();
+   var v=b.getAttribute('data-v'); if(v==='start'){paint();return}
+   var real=null;
+   [].forEach.call(document.querySelectorAll('.qb3-vt:not(.qb3-vt-start) button[data-v="'+v+'"]'),function(x){if(!real)real=x});
+   document.body.classList.remove('qb3-home');
+   if(real)real.click();
+   paint();
+  };
+ });
+ st.insertBefore(seg,st.firstChild);
+ paint();
+}
+function inject(){
+ injectStart();
+ if(!mo)mo=new MutationObserver(function(){ if(isStart()) paint(); });
+ [].forEach.call(document.querySelectorAll('.qb3-vt'),function(seg){
+  if(!seg.querySelector('button[data-v="start"]')){
+   var b=document.createElement('button');
+   b.type='button';b.setAttribute('data-v','start');b.textContent='Start';
+   seg.insertBefore(b,seg.firstChild);
+  }
+  if(!seg.__s3b6){seg.__s3b6=1;mo.observe(seg,{attributes:true,attributeFilter:['class'],subtree:true})}
+ });
+ paint();
+}
+/* Start is a screen, not a stored view mode: it never writes qb3_view_v1, so Focus and List keep their own state */
+document.addEventListener('click',function(e){
+ var b=e.target&&e.target.closest?e.target.closest('.qb3-vt button[data-v="start"]'):null;
+ if(!b)return;
+ e.preventDefault();e.stopPropagation();
+ /* v136 fix: a student whose last view was Focus has no start screen built yet, so build it before showing it */
+ try{ if(window.s3Home&&!window.s3Home.has()){ window.s3Home.build(); } }catch(err){}
+ document.body.classList.add('qb3-home');
+ try{ window.scrollTo(0,0); }catch(err){}
+ paint();
+},true);
+/* leaving the start screen any other way (Continue, Browse, a tab change) must clear the Start light */
+document.addEventListener('click',function(e){
+ if(!isStart())return;
+ var t=e.target;
+ if(t&&t.closest&&(t.closest('#qb3-st-cont')||t.closest('#qb3-st-units')||t.closest('.qb3-vt button:not([data-v="start"])')))setTimeout(paint,0);
+},true);
+(function boot(n){
+ var main=document.querySelector('main');
+ if(!main){ if((n||0)<50)setTimeout(function(){boot((n||0)+1)},150); return }
+ inject();
+ if(!main.__s3b6){main.__s3b6=1;new MutationObserver(function(){inject()}).observe(main,{childList:true,subtree:true})}
+})(0);
+})();
+</script>
+<script id="s3-batch7">
+/* ===== S3 BATCH 7: a sticky "N of M" count while the List is scrolled ===== */
+(function(){
+var $=function(i){return document.getElementById(i)};
+var CSS=[
+'#qb3-cnt{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9000;display:none;align-items:center;gap:5px;padding:3px 4px 3px 12px;border-radius:999px;background:var(--surf);border:1.5px solid var(--bd);box-shadow:0 4px 14px rgba(15,23,42,.12);font:700 12px/1 system-ui,sans-serif;color:var(--tx);max-width:92vw;opacity:.97}',
+'#qb3-cnt.on{display:inline-flex}',
+'#qb3-cnt #qb3-cnt-t{white-space:nowrap}',
+'#qb3-cnt #qb3-cnt-t b{font-weight:800}',
+'#qb3-cnt button{appearance:none;border:0;background:var(--acs);color:var(--acink);font:700 11.5px/1 system-ui,sans-serif;padding:6px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}',
+'html[data-theme=dark] #qb3-cnt{box-shadow:0 6px 20px rgba(0,0,0,.5)}'
+].join('\n');
+if(!$('s3-batch7-css')){var st=document.createElement('style');st.id='s3-batch7-css';st.textContent=CSS;document.head.appendChild(st)}
+var el=null, raf=0;
+function mk(){
+  if(el&&document.body.contains(el)) return el;
+  el=document.createElement('div'); el.id='qb3-cnt'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite');
+  el.innerHTML='<span id="qb3-cnt-t">0 of 0</span><button type="button" id="qb3-cnt-f">Filters</button>';
+  document.body.appendChild(el);
+  el.querySelector('#qb3-cnt-f').onclick=function(e){
+    e.preventDefault(); e.stopPropagation();
+    var f=$('filter-section');
+    if(f){ try{ f.scrollIntoView({behavior:'smooth',block:'start'}); }catch(err){ f.scrollIntoView(); } }
+  };
+  return el;
+}
+function listMode(){
+  if(!document.body.classList.contains('s3-stu')) return false;
+  try{ if(((typeof state!=='undefined'&&state.currentTab)||'')!=='bank') return false; }catch(e){ return false }
+  if(document.body.classList.contains('qb3-home')) return false;
+  if(document.body.classList.contains('qb3-fm')) return false;
+  var c=$('questions-container'); if(!c||!c.querySelector('article')) return false;
+  return true;
+}
+function paint(){
+  raf=0;
+  var b=mk();
+  if(!listMode()){ b.classList.remove('on'); return }
+  var f=$('filter-section');
+  if(!f||f.getBoundingClientRect().bottom>8){ b.classList.remove('on'); return }
+  /* sit just under the app's sticky header instead of covering it */
+  var hd=document.querySelector('header'), top=8;
+  if(hd){ var hb2=hd.getBoundingClientRect().bottom; if(hb2>0&&hb2<220) top=Math.round(hb2)+6; }
+  if(b.style.top!==top+'px') b.style.top=top+'px';
+  var txt=(($('filter-summary')||{}).textContent||'').replace(/\s+/g,' ').trim();
+  var m=txt.match(/([\d,]+)\s+of\s+([\d,]+)/);
+  var t=$('qb3-cnt-t');
+  if(m){ var n1=Number(String(m[1]).replace(/,/g,''))||0, n2=Number(String(m[2]).replace(/,/g,''))||0, h='<b>'+n1.toLocaleString('en-US')+'</b> of '+n2.toLocaleString('en-US'); if(t.innerHTML!==h) t.innerHTML=h; }
+  else if(txt&&t.textContent!==txt) t.textContent=txt;
+  b.classList.add('on');
+}
+function kick(){ if(!raf) raf=requestAnimationFrame(paint) }
+window.addEventListener('scroll',kick,{passive:true});
+window.addEventListener('resize',kick);
+document.addEventListener('click',function(){ setTimeout(kick,80) },true);
+setInterval(kick,700);
+(function(){ var s=$('filter-summary'); if(s&&window.MutationObserver) new MutationObserver(kick).observe(s,{childList:true,characterData:true,subtree:true});
+ var c=$('questions-container'); if(c&&window.MutationObserver) new MutationObserver(kick).observe(c,{childList:true}); })();
+kick();
+})();
+</script>
+<script id="s3-batch8">
+/* ===== S3 BATCH 8: one clear action at the top of Mastery ===== */
+(function(){
+var $=function(i){return document.getElementById(i)};
+var CSS=[
+'#srs-cta-wrap{margin-top:14px;display:flex}',
+'#srs-cta{appearance:none;border:0;width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:14px;background:#fff;color:#312e81;font:800 15px/1.1 system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}',
+'#srs-cta:active{transform:scale(.99)}',
+'#srs-cta.idle{background:rgba(255,255,255,.16);color:#fff;box-shadow:none;border:1.5px solid rgba(255,255,255,.35)}',
+'#srs-cta b{font-weight:800}'
+].join('\n');
+if(!$('s3-batch8-css')){var st=document.createElement('style');st.id='s3-batch8-css';st.textContent=CSS;document.head.appendChild(st)}
+function counts(){
+  var now=Date.now(), due=0, cool=0, all=0;
+  try{
+    var m=(typeof state!=='undefined'&&state.srsMap)||{}, force=!!(typeof state!=='undefined'&&state.srsForceAll);
+    Object.keys(m).forEach(function(k){ var e=m[k]; if(!e||e.level>=2) return; all++;
+      if(force||!e.nextReviewAt||e.nextReviewAt<=now) due++; else cool++; });
+  }catch(e){}
+  return {due:due,cool:cool,all:all};
+}
+function build(){
+  var banner=$('srs-stat-due')&&$('srs-stat-due').closest('.bg-gradient-to-r');
+  if(!banner||$('srs-cta-wrap')) return;
+  var w=document.createElement('div'); w.id='srs-cta-wrap';
+  var b=document.createElement('button'); b.type='button'; b.id='srs-cta';
+  b.innerHTML='<span id="srs-cta-t"></span>';
+  w.appendChild(b); banner.appendChild(w);
+  b.onclick=function(){
+    var c=counts();
+    if(c.due>0){
+      var d=$('srs-drill-container');
+      if(d){ try{ d.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){ d.scrollIntoView(); }
+        var q=d.querySelector('button, [role="button"]'); if(q){ try{ q.focus({preventScroll:true}); }catch(e){} } }
+      return;
+    }
+    if(c.cool>0){ try{ forceReviewAllQueued(); }catch(e){} var d2=$('srs-drill-container'); if(d2){ try{ d2.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){} } return; }
+    try{ switchTab('bank'); }catch(e){}
+  };
+  paint();
+}
+function paint(){
+  var t=$('srs-cta-t'), b=$('srs-cta'); if(!t||!b) return;
+  var c=counts(), txt, idle=false;
+  if(c.due>0){ txt='\u25b6 Review <b>'+c.due+'</b> due now'; }
+  else if(c.cool>0){ txt='\u23f3 <b>'+c.cool+'</b> in cooldown \u00b7 review now'; idle=true; }
+  else { txt='Nothing due \u00b7 practise in the bank'; idle=true; }
+  if(t.innerHTML!==txt) t.innerHTML=txt;
+  b.classList.toggle('idle',idle);
+}
+function kick(){ build(); paint(); }
+window.addEventListener('load',function(){ setTimeout(kick,600) });
+document.addEventListener('click',function(){ setTimeout(kick,120) },true);
+setInterval(function(){ if(!document.getElementById('view-srs')||document.getElementById('view-srs').classList.contains('hidden')) return; kick(); },2000);
+(function boot(n){
+  if(!$('srs-stat-due')){ if((n||0)<60) setTimeout(function(){ boot((n||0)+1) },250); return }
+  build();
+  var d=$('srs-drill-container'); if(d&&window.MutationObserver) new MutationObserver(function(){ paint() }).observe(d,{childList:true,subtree:true});
+  var sd=$('srs-stat-due'); if(sd&&window.MutationObserver) new MutationObserver(function(){ paint() }).observe(sd,{childList:true,characterData:true,subtree:true});
+})(0);
+})();
+</script>
+<style id="s3-qc-css">
+/* v145 · compact top on the phone Focus practice screen.
+   The bank strip (Back + streak), the "Question N of M" line, the two duplicate
+   progress lines and the Filters/Class/⭐ row become ONE row. Every control and
+   every number stays: Back, streak, counter, progress bar + %, Class, ⭐, Filters,
+   End, the save chip and (in a live class) the class strip. */
+  body.qb3-fm.s3-qc:not(.qb3-fopen) #view-bank.qb3-focus #qb3-prog,
+  body.qb3-fm.s3-qc:not(.qb3-fopen) #view-bank.qb3-focus .qb3-fhead,
+  body.qb3-fm.s3-qc:not(.qb3-fopen) #view-bank.qb3-focus #s3-bk-strip{display:none!important}
+  body.qb3-fm.s3-qc:not(.qb3-fopen) #qb3-fbar{
+    display:flex!important;align-items:center;flex-wrap:nowrap!important;gap:5px!important;
+    margin:0 0 6px!important;padding:0 2px 3px!important;background:none!important;
+    border:0!important;border-radius:0!important;min-height:0!important}
+  body.s3-qc #qb3-fbar>*{order:5}
+  body.s3-qc #qb3-fbar>#s3-bk-back{order:1;min-height:30px;padding:5px 10px!important;font-size:12px!important;line-height:1;flex:none}
+  body.s3-qc #qb3-fbar>#s3-bk-streak{order:2;padding:4px 8px!important;font-size:11.5px!important;line-height:1.1;flex:none}
+  body.s3-qc #qb3-fbar>#qb3-fcount{order:3;font-size:11.5px!important;font-weight:700;color:var(--mu);white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
+  body.s3-qc #qb3-fbar>.qb3-ftrack{order:4;flex:1 1 24px;min-width:14px;height:5px}
+  body.s3-qc #qb3-fbar>b{order:5;font-size:10.5px!important;min-width:0!important;flex:none}
+  body.s3-qc #qb3-fbar>#cm-tg{order:6;padding:5px 9px!important;font-size:12px!important;min-height:30px;flex:none}
+  body.s3-qc #qb3-fbar>#cm-st{order:7;padding:5px 9px!important;font-size:12px!important;min-height:30px;flex:none}
+  body.s3-qc #qb3-fbar>#qb3-fflt{order:8;margin-left:auto;padding:5px 9px!important;font-size:12px!important;min-height:30px;flex:none}
+  body.s3-qc #qb3-fbar>#s3-srvchip{order:9;padding:1px 5px!important;font-size:10px!important;flex:none}
+  body.s3-qc #qb3-fbar>#s3-endq{order:10;padding:2px 8px!important;font-size:11.5px!important;min-height:24px;flex:none}
+  body.s3-qc #qb3-fbar>#cm-live{order:11;flex:1 1 auto;min-width:0}
+  /* live class mode hides every child of the bar except the class strip; the
+     controls that lived on the old rows are re-shown at a higher specificity */
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar>#s3-bk-back,
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar>#qb3-fcount,
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar>#cm-tg,
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar>#cm-st,
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar>#qb3-fflt{display:inline-flex!important}
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar>.qb3-ftrack{display:none!important}
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar>b{display:inline!important;order:5}
+  /* class mode: the streak pill rides on the class strip line, after the timer,
+     so it stays visible without adding a line */
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar>#s3-bk-streak{display:inline-flex!important;order:13;align-self:center}
+  /* the class strip takes its own second line so the student's name is never cut */
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar{flex-wrap:wrap!important;row-gap:4px!important}
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar>#cm-live{display:contents!important}
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar .cm-n{order:11}
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar .cm-t{order:12}
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar .cm-trk{order:14}
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar .cm-res{order:15}
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar .cm-s{order:15}
+  body.qb3-fm.s3-qc.cm-act #qb3-fbar .cm-go{order:16;margin-left:0}
+  /* the header's own Back duplicated the row's Back while the row is on screen */
+  body.qb3-fm.s3-qc #s3-back{display:none!important}
+  /* the app header itself: same row, less padding above and below */
+  body.qb3-fm.s3-qc header .py-3{padding-top:4px!important;padding-bottom:4px!important}
+  /* part of the freed space goes to the question itself */
+  body.s3-qc #qb3-focus-card article{padding-top:2px!important}
+  body.s3-qc #qb3-focus-card article>div:first-child{margin-bottom:4px!important}
+  body.s3-qc #qb3-focus-card article h3{font-size:17.5px!important;line-height:1.38!important;margin-bottom:8px!important}
+/* landscape phone (he holds the phone sideways): same single row, the card and
+   the Previous/Next bar stack under it instead of the old 2-column grid */
+@media (max-height:520px) and (min-aspect-ratio:1/1){
+  body.qb3-fm.s3-qc:not(.qb3-fopen) #view-bank.qb3-focus:not(.hidden){display:flex!important;flex-direction:column;gap:5px}
+  body.qb3-fm.s3-qc:not(.qb3-fopen) #view-bank.qb3-focus #qb3-focus{display:contents!important}
+  body.qb3-fm.s3-qc #qb3-focus #qb3-focus-card{flex:1 1 auto;min-height:0;overflow-y:auto}
+  body.qb3-fm.s3-qc #qb3-focus .qb3-fnav{flex:none}
+}
+</style>
+<script id="s3-qc-js">
+/* v145 · moves the strip's Back/streak, the counter and the whole
+   Class/⭐/Filters group into the single progress row, and puts them back when
+   Focus mode, the phone width or the filters sheet ends. Only DOM positions
+   change: no control, listener, id or value is replaced. */
+(function(){
+  'use strict';
+  var SEL=['s3-bk-back','s3-bk-streak','qb3-fcount','cm-tg','cm-st','qb3-fflt'];
+  var home={}, on=false, mo=null;
+  function $(i){return document.getElementById(i)}
+  function node(s){ return document.getElementById(s) }
+  function phone(){
+    try{
+      return window.matchMedia('(max-width:639px)').matches
+          || window.matchMedia('(max-height:520px) and (min-aspect-ratio:1/1)').matches;
+    }catch(e){ return innerWidth<=639 || (innerHeight<=520 && innerWidth>innerHeight) }
+  }
+  function want(){
+    try{
+      var b=document.body;
+      return b.classList.contains('qb3-fm') && !b.classList.contains('qb3-fopen') && phone()
+        && !!document.querySelector('#view-bank.qb3-focus:not(.hidden)');
+    }catch(e){ return false }
+  }
+  /* the counter reads "Question 1 of 3697" on its own line; in the merged row it
+     is shortened to "1 / 3697" (same information, fits beside the bar) */
+  function count(){ var c=$('qb3-fcount'); if(!c) return;
+    var t=(c.textContent||'').trim(), m=/^Question\s+(\d+)\s+of\s+([\d,]+)$/.exec(t);
+    if(m && on){ var n=m[1]+' / '+m[2]; if(t!==n) c.textContent=n; }
+    else { var r=/^(\d+)\s*\/\s*([\d,]+)$/.exec(t); if(r && !on) c.textContent='Question '+r[1]+' of '+r[2]; }
+  }
+  function apply(){
+    var w=want(), bar=$('qb3-fbar');
+    if(w&&!bar) w=false;
+    if(w){
+      if(!on){ on=true; document.body.classList.add('s3-qc') }
+      for(var i=0;i<SEL.length;i++){
+        var n=node(SEL[i]); if(!n) continue;
+        if(!document.body.contains(n) || n.parentNode!==bar){
+          if(!home[SEL[i]]) home[SEL[i]]={p:n.parentNode,n:n.nextSibling};
+          bar.appendChild(n);
+        }
+      }
+      count();
+    } else if(on){
+      on=false; document.body.classList.remove('s3-qc');
+      for(var k=0;k<SEL.length;k++){
+        var e=node(SEL[k]), o=home[SEL[k]];
+        if(e&&o&&o.p&&o.p.isConnected&&e.parentNode!==o.p){ try{ o.p.insertBefore(e,o.n&&o.n.parentNode===o.p?o.n:null); }catch(x){ o.p.appendChild(e); } }
+      }
+      count();
+    }
+  }
+  function watch(){
+    var c=$('qb3-fcount');
+    if(c&&!mo&&window.MutationObserver){ mo=new MutationObserver(function(){ count() }); mo.observe(c,{childList:true,characterData:true,subtree:true}) }
+  }
+  var moB=null, moV=null, vbEl=null;
+  function bind(){
+    var vb=$('view-bank');
+    if(vb!==vbEl&&window.MutationObserver){
+      vbEl=vb;
+      if(vb&&!moV){ moV=new MutationObserver(function(){ apply(); watch() }); moV.observe(vb,{childList:true}) }
+      else if(vb&&moV){ moV.disconnect(); moV.observe(vb,{childList:true}) }
+    }
+    if(!moB&&window.MutationObserver&&document.body){
+      moB=new MutationObserver(function(){ bind(); apply(); watch() }); moB.observe(document.body,{attributes:true,attributeFilter:['class']});
+    }
+  }
+  function boot(){
+    bind(); apply(); watch();
+    setTimeout(function(){ bind(); apply(); watch() },1200);   /* one-shot: late async nodes */
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(boot,0)}); else setTimeout(boot,0);
+  window.addEventListener('resize',apply); window.addEventListener('orientationchange',function(){setTimeout(apply,250)});
+})();
+</script>
 </body>
 </html>
