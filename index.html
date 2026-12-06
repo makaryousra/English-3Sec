@@ -5642,7 +5642,10 @@ window.s3Cairo={key:dayKey,hour:t=>+_czP(_czH,t).hour,dayStart:_czDayStart,nowSt
 const hash=s=>{let h=5381;for(const c of String(s))h=((h<<5)+h+c.charCodeAt(0))>>>0;return h.toString(36)};
 const K_CLASS='s3_class_v1',K_SESS='s3_session_v1',K_THEME='s3_theme',K_VOICE='s3_voice';
 let CLS=ls.get(K_CLASS,{teacher:null,students:[]});let SESS=ls.get(K_SESS,null);
-const saveCls=()=>ls.set(K_CLASS,CLS);
+/* v131: student passwords stay in memory for this session only. Nothing written to localStorage carries pw. */
+const clsStore=()=>{const o=Object.assign({},CLS);if(Array.isArray(o.students))o.students=o.students.map(s=>{if(s&&Object.prototype.hasOwnProperty.call(s,'pw')){const t=Object.assign({},s);delete t.pw;return t}return s});return o};
+const saveCls=()=>ls.set(K_CLASS,clsStore());
+try{if(Array.isArray(CLS.students)&&CLS.students.some(s=>s&&Object.prototype.hasOwnProperty.call(s,'pw')))ls.set(K_CLASS,clsStore())}catch(e){}
 const blobKey=()=>SESS&&SESS.role==='student'?'sec3_qbank_v2_'+SESS.id:'sec3_qbank_v2_teacher';
 const progKey=id=>'s3_prog_'+id;
 const getProg=id=>(window.S3CLOUD&&S3CLOUD.mem['p'+id])||ls.get(progKey(id),{log:[],xp:0,best:0,cur:0,days:{},last:0,note:''});
@@ -5872,7 +5875,8 @@ window.s3Login=function(){
  if(gateMode==='teacher'){if(hash($('g-tp').value)!==CLS.teacher.pass)return err('Wrong passcode.');SESS={role:'teacher',name:CLS.teacher.name}}
  else{const s=CLS.students.find(x=>x.id===$('g-sn').value);if(!s||hash($('g-sp').value)!==s.pin)return err('Wrong PIN. Ask your teacher if you forgot it.');SESS={role:'student',id:s.id,name:s.name};const p=getProg(s.id);p.last=Date.now();ls.set(progKey(s.id),p)}
  ls.set(K_SESS,SESS);start()};
-window.s3Logout=function(){if(window.S3CLOUD&&S3CLOUD.on)S3CLOUD.beforeLogout();SESS=null;ls.set(K_SESS,null);resetState();if(window.s3Wall)s3Wall.clear();gate()};
+window.s3ClearSession=function(){['s3_class_v1','s3_picker_v1','s3_roster_v1','s3_round_v1'].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});try{const q=JSON.parse(localStorage.getItem('s3_award_q')||'[]');const left=(Array.isArray(q)?q:[]).filter(o=>o&&o.uid&&!o.bad);if(left.length)localStorage.setItem('s3_award_q',JSON.stringify(left));else localStorage.removeItem('s3_award_q')}catch(e){try{localStorage.removeItem('s3_award_q')}catch(x){}}};
+window.s3Logout=function(){if(window.S3CLOUD&&S3CLOUD.on)S3CLOUD.beforeLogout();else window.s3ClearSession();SESS=null;ls.set(K_SESS,null);resetState();if(window.s3Wall)s3Wall.clear();try{refreshChip()}catch(e){}gate()};
 function start(){gate();loadBlob();refreshAll();switchTab('bank');fillVoiceSel();greet();if(window.s3Wall)s3Wall.apply()}
 function greet(){try{let n='';if(SESS.role==='teacher')n=(localStorage.getItem('s3_tname')||'').trim();else n=String(SESS.name||'').trim().split(/\s+/)[0];n=n||(SESS.role==='teacher'?'Teacher':'');const t='Welcome back'+(n?', '+n:'')+'!';let g=document.getElementById('s3-greet');if(!g){g=document.createElement('div');g.id='s3-greet';g.setAttribute('role','status');g.style.cssText='position:fixed;left:50%;top:14px;transform:translate(-50%,-12px);max-width:86vw;padding:10px 20px;border-radius:999px;background:#4f46e5;color:#fff;font:700 16px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:99999;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';document.body.appendChild(g)}g.textContent='\uD83D\uDC4B '+t;requestAnimationFrame(()=>{g.style.opacity='1';g.style.transform='translate(-50%,0)'});clearTimeout(window.__s3g);window.__s3g=setTimeout(()=>{g.style.opacity='0';g.style.transform='translate(-50%,-12px)'},2600)}catch(e){}}
 
@@ -6681,6 +6685,7 @@ window.s3Picker={
   if(S.cur&&S.cur.c!==S.cls){S.cur=null;clearInterval(tick)}if(rev&&rev.c!==S.cls)rev=null;
   v.innerHTML=mainUI(cl);tickStart()},
  retry(){AQ.forEach(o=>{if(o)delete o.bad});flushQ()},
+ flushAwards(){AQ.forEach(o=>{if(o)delete o.bad});return flushQ()},
  jr(kind){if(!S.cur)return;s3Picker.judge(kind,-2)},
  type(k){S.types[k]=S.types[k]?0:1;if(!Object.values(S.types).some(Boolean))S.types[k]=1;save();s3Picker.render()},
  proj(){S.proj=!S.proj;save();s3Picker.render()},
@@ -8586,6 +8591,8 @@ header h1{font-size:15px!important;white-space:nowrap}
 #s3-chip .s3pill:not(.s3rk){display:none!important}
 #s3-chip .s3pill.s3rk{display:inline-flex!important;white-space:nowrap}
 #s3-chip button[onclick*="s3Logout"],#s3-chip button[onclick*="s3Game"]{display:none!important}
+#s3-hdr-lo{display:none!important}
+body.s3-teacher #s3-hdr-lo{display:inline-flex!important}
 .s3ib{border:1px solid var(--bd,#e2e8f0);background:var(--surf2,#f1f5f9);color:var(--tx,#0f172a);border-radius:12px;width:40px;height:40px;font-size:20px;cursor:pointer;flex:none;display:inline-flex;align-items:center;justify-content:center}
 #s3-drawer-bg,#s3-set-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99980;display:none}
 #s3-drawer{position:fixed;top:0;bottom:0;left:0;width:min(86vw,320px);background:var(--surf,#fff);color:var(--tx,#0f172a);z-index:99981;transform:translateX(-102%);transition:transform .25s;overflow:auto;padding:14px;box-sizing:border-box}
@@ -8605,7 +8612,7 @@ const hdr=document.querySelector('header'),brand=hdr.querySelector('h1').parentN
 const ham=document.createElement('button');ham.className='s3ib';ham.textContent='☰';ham.setAttribute('aria-label','Menu');ham.onclick=()=>openD();
 const gear=document.createElement('button');gear.className='s3ib';gear.textContent='⚙️';gear.setAttribute('aria-label','Settings');gear.onclick=()=>openS();
 brand.insertBefore(ham,brand.firstChild);brand.style.cssText+=';display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto';
-const chip=$('s3-chip'),row=brand.parentNode,ctl=chip.parentNode;const right=document.createElement('div');right.style.cssText='display:flex;align-items:center;gap:6px;margin-left:auto';right.append(chip,gear);row.appendChild(right);ctl.style.display='none';row.style.cssText+=';display:flex;align-items:center;gap:8px;width:100%';
+const chip=$('s3-chip'),row=brand.parentNode,ctl=chip.parentNode;const right=document.createElement('div');right.style.cssText='display:flex;align-items:center;gap:6px;margin-left:auto';right.append(chip,gear);const lo=document.createElement('button');lo.className='s3ib';lo.id='s3-hdr-lo';lo.textContent='🚪';lo.title='Log out';lo.setAttribute('aria-label','Log out');lo.onclick=function(){try{s3Logout()}catch(e){}};right.insertBefore(lo,gear);row.appendChild(right);ctl.style.display='none';row.style.cssText+=';display:flex;align-items:center;gap:8px;width:100%';
 const dbg=document.createElement('div');dbg.id='s3-drawer-bg';const dr=document.createElement('div');dr.id='s3-drawer';
 const sbg=document.createElement('div');sbg.id='s3-set-bg';const sh=document.createElement('div');sh.id='s3-sheet';
 document.body.append(dbg,dr,sbg,sh);dbg.onclick=closeD;sbg.onclick=closeS;
@@ -8696,31 +8703,69 @@ let second=null;
 async function creator(){if(second)return second;await sdk();const app2=fb.A.initializeApp(CFG,'creator'),auth2=fb.Au.getAuth(app2);if(window.S3_EMU)fb.Au.connectAuthEmulator(auth2,window.S3_EMU.auth,{disableWarnings:true});second={app2,auth2};return second}
 const msg=e=>{const c=(e&&e.code)||'';if(/invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c))return 'Wrong username or password';if(/too-many/.test(c))return 'Too many tries, wait a few minutes';if(/network/.test(c))return 'No internet connection';if(/permission/.test(c))return 'Permission denied';return 'Error: '+(c||e&&e.message||e)};
 /* ---------- gate ---------- */
+let remPref=false;
 C.gate=function(g){
  const themes=''; 
  g.innerHTML='<div class="box"><div style="text-align:center;margin-bottom:14px"><div style="font-size:38px">🎓</div><div class="s3h">E-Squad | Mr. Makaryous</div><div class="s3sub" style="font-weight:700">Secondary 3</div><div class="s3sub">Sign in with the account your teacher gave you</div></div>'+
  (fbFail?'<p class="s3sub" style="text-align:center;color:#e11d48">'+esc(fbFail)+'</p><button class="s3btn" style="width:100%" onclick="location.reload()">Retry</button>':
  busy?'<p class="s3sub" style="text-align:center;margin:20px 0">⏳ …</p>':
- '<label class="s3lbl">Username</label><input id="g-u" class="s3in" autocapitalize="none" autocomplete="username" autocorrect="off" spellcheck="false" onkeydown="if(event.key===\'Enter\')document.getElementById(\'g-p\').focus()"><label class="s3lbl" style="margin-top:10px">Password</label><input id="g-p" type="password" class="s3in" autocomplete="current-password" onkeydown="if(event.key===\'Enter\')S3CLOUD.login()"><button class="s3btn" style="width:100%;margin-top:14px" onclick="S3CLOUD.login()">Sign in</button>')+
- '<div id="g-err" style="color:#e11d48;font-size:12px;margin-top:10px;text-align:center">'+esc(gerr)+'</div></div>'};
+ '<label class="s3lbl">Username</label><input id="g-u" class="s3in" autocapitalize="none" autocomplete="username" autocorrect="off" spellcheck="false" oninput="S3CLOUD.remHint()" onkeydown="if(event.key===\'Enter\')document.getElementById(\'g-p\').focus()"><label class="s3lbl" style="margin-top:10px">Password</label><input id="g-p" type="password" class="s3in" autocomplete="current-password" onkeydown="if(event.key===\'Enter\')S3CLOUD.login()"><label id="g-rem" style="display:none;align-items:center;gap:8px;margin-top:12px;font-size:13px;font-weight:600;cursor:pointer"><input id="g-remember" type="checkbox" style="width:16px;height:16px;margin:0" onchange="S3CLOUD.remSet(this.checked)"> Remember this device</label><button class="s3btn" style="width:100%;margin-top:14px" onclick="S3CLOUD.login()">Sign in</button>')+
+ '<div id="g-err" style="color:#e11d48;font-size:12px;margin-top:10px;text-align:center">'+esc(gerr)+'</div></div>';
+ try{const cb=$('g-remember');if(cb)cb.checked=remPref;C.remHint()}catch(e){}};
+C.remSet=function(v){remPref=!!v};
+C.remHint=function(){try{const r=$('g-rem');if(!r)return;const u=($('g-u')||{}).value||'';r.style.display=emailOf(u)===TEACHER?'flex':'none'}catch(e){}};
 C.login=async function(){const u=$('g-u').value,p=$('g-p').value;if(!u.trim()||!p){gerr='Enter your username and password';return S().gate()}
- gerr='';busy=true;S().gate();
- try{await sdk();await fb.Au.signInWithEmailAndPassword(fb.auth,emailOf(u),p)}catch(e){busy=false;gerr=msg(e);S().gate()}};
+ gerr='';const isT=emailOf(u)===TEACHER;const rem=isT&&!!(remPref||($('g-remember')&&$('g-remember').checked));
+ busy=true;S().gate();
+ try{await sdk();
+  /* v131: a teacher session is session-only unless "Remember this device" is ticked. Set BEFORE sign-in. */
+  if(isT){await fb.Au.setPersistence(fb.auth,rem?fb.Au.browserLocalPersistence:fb.Au.browserSessionPersistence);setTrusted(rem);tabAuth(!rem)}
+  authAttempt=true;await fb.Au.signInWithEmailAndPassword(fb.auth,emailOf(u),p)}catch(e){authAttempt=false;busy=false;gerr=msg(e);S().gate()}};
 const LAST='s3_cloud_last';
+/* ---------- v131: teacher session trust + idle sign-out ---------- */
+const TRUST='s3_trusted_v1',TABFLAG='s3_tab_auth';
+function trusted(){try{return localStorage.getItem(TRUST)==='1'}catch(e){return false}}
+function setTrusted(v){try{if(v)localStorage.setItem(TRUST,'1');else localStorage.removeItem(TRUST)}catch(e){}}
+function tabAuth(v){try{if(v===undefined)return sessionStorage.getItem(TABFLAG)==='1';if(v)sessionStorage.setItem(TABFLAG,'1');else sessionStorage.removeItem(TABFLAG)}catch(e){}return false}
+let authAttempt=false,idleT=null,warnT=null,idleTick=null,idleLeft=0,idleWarnEl=null,idleLast=0,idleBound=false;
+const IDLE_TRUSTED=3600000,IDLE_UNTRUSTED=1200000,IDLE_WARN=60000;
+function idleStop(){clearTimeout(idleT);clearTimeout(warnT);clearInterval(idleTick);idleT=warnT=idleTick=null;if(idleWarnEl){try{idleWarnEl.remove()}catch(e){}idleWarnEl=null}}
+function idleWarnShow(){const ss=S().SESS();if(!ss||ss.role!=='teacher'||idleWarnEl)return;
+ const d=document.createElement('div');d.id='s3-idle-warn';d.setAttribute('role','alert');
+ d.style.cssText='position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:100001;background:#b45309;color:#fff;padding:12px 16px;border-radius:14px;font:700 14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;gap:12px;align-items:center;max-width:92vw';
+ d.innerHTML='<span>You will be signed out in <b id="s3-idle-s">60</b>s because of inactivity.</span><button id="s3-idle-stay" type="button" style="border:0;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer;background:#fff;color:#7c2d12">Stay signed in</button>';
+ try{document.body.appendChild(d)}catch(e){return}
+ idleWarnEl=d;const b=d.querySelector('#s3-idle-stay');if(b)b.onclick=function(){idleReset()};
+ idleLeft=60;idleTick=setInterval(function(){idleLeft=Math.max(0,idleLeft-1);const e=document.getElementById('s3-idle-s');if(e)e.textContent=idleLeft;if(idleLeft<=0)clearInterval(idleTick)},1000)}
+function idleReset(){const ss=S().SESS();if(!ss||ss.role!=='teacher')return;
+ const now=Date.now();if(now-idleLast<1000&&!idleWarnEl)return;idleLast=now;idleStop();
+ const lim=trusted()?IDLE_TRUSTED:IDLE_UNTRUSTED;
+ warnT=setTimeout(idleWarnShow,lim-IDLE_WARN);idleT=setTimeout(idleFire,lim)}
+function idleFire(){idleStop();const ss=S().SESS();if(!ss||ss.role!=='teacher')return;
+ try{S().toast('Signed out after inactivity')}catch(e){}
+ try{window.s3Logout()}catch(e){}}
+function idleStart(){const ss=S().SESS();if(!ss||ss.role!=='teacher')return;
+ if(!idleBound){idleBound=true;['pointerdown','keydown','touchstart','wheel','scroll'].forEach(function(ev){try{addEventListener(ev,idleReset,{passive:true})}catch(e){try{addEventListener(ev,idleReset)}catch(x){}}})}
+ idleReset()}
+async function flushAwards(){try{const P=window.s3Picker;if(P&&P.flushAwards)await Promise.race([P.flushAwards(),new Promise(function(r){setTimeout(r,8000)})])}catch(e){}}
 function resumeOffline(){const l=S().ls.get(LAST,null);if(!l||!l.uid)return false;const CLS=S().CLS();CLS.teacher={name:CFG.teacherName||'Teacher'};
  if(l.teacher)S().setSESS({role:'teacher',name:CLS.teacher.name});else{CLS.students=[{id:l.uid,name:l.name,cls:l.cls}];S().setSESS({role:'student',id:l.uid,name:l.name,cls:l.cls})}
  C.offline=true;S().start();setTimeout(()=>S().toast('📴 Offline mode: your progress is saved on this phone and will sync when the internet is back'),600);return true}
 function retryLater(){const t=()=>{sdk().then(()=>{C.offline=false;fb.Au.onAuthStateChanged(fb.auth,u=>{user=u;onUser(u)})}).catch(()=>{})};addEventListener('online',t,{once:true});setTimeout(t,45000)}
 C.init=async function(){try{await sdk()}catch(e){if(resumeOffline()){retryLater();return}fbFail='Could not load. Connect to the internet once';S().gate();return}
  fb.Au.onAuthStateChanged(fb.auth,u=>{user=u;onUser(u)})};
-async function onUser(u){const CLS=S().CLS();
+async function onUser(u){const CLS=S().CLS();const deliberate=authAttempt;authAttempt=false;
  const pvs=S().SESS();
  if(pvs&&pvs.preview){try{if(window.s3Preview&&s3Preview.resume&&s3Preview.resume())return}catch(e){}return}
- if(!u){stopSync();busy=false;if(S().SESS())S().setSESS(null);S().gate();return}
+ if(!u){idleStop();stopSync();busy=false;if(S().SESS())S().setSESS(null);S().gate();return}
  const cur=S().SESS();
- if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&(u.email||'').toLowerCase()===TEACHER))){if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}if((d.updated||0)>S().ls.get(tk(u.uid),0))pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
+ if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&(u.email||'').toLowerCase()===TEACHER))){if(cur.role==='teacher')idleStart();if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}if((d.updated||0)>S().ls.get(tk(u.uid),0))pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
  try{
-  if((u.email||'').toLowerCase()===TEACHER){S().ls.set(LAST,{uid:u.uid,teacher:1});CLS.teacher={name:CFG.teacherName||'Teacher'};busy=false;S().setSESS({role:'teacher',name:CLS.teacher.name});S().start();C.loadTeacher().catch(()=>{});return}
+  if((u.email||'').toLowerCase()===TEACHER){
+  /* v131: a persistent session from before this update (no marker, not this tab) is not trusted: sign in again. */
+  if(!deliberate&&!trusted()&&!tabAuth()){gerr='Please sign in again: this device is not marked as trusted.';busy=false;try{await fb.Au.signOut(fb.auth)}catch(e){}S().gate();return}
+  if(trusted())S().ls.set(LAST,{uid:u.uid,teacher:1});else S().ls.set(LAST,null);
+  CLS.teacher={name:CFG.teacherName||'Teacher'};busy=false;S().setSESS({role:'teacher',name:CLS.teacher.name});S().start();idleStart();C.loadTeacher().catch(()=>{});return}
   const snap=await fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid));
   if(!snap.exists()){gerr='This account is not active';busy=false;await fb.Au.signOut(fb.auth);return}
   const d=snap.data();S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});pull(u.uid,d);CLS.teacher={name:CFG.teacherName||'Teacher'};CLS.students=[{id:u.uid,name:d.name,cls:d.cls}];
@@ -8795,7 +8840,9 @@ C.flush=flush;
 function startSync(){stopSync();syncT=setInterval(flush,90000);addEventListener('online',flush);document.addEventListener('visibilitychange',vis);addEventListener('pagehide',flush)}
 function stopSync(){clearInterval(syncT);syncT=null;document.removeEventListener('visibilitychange',vis)}
 const vis=()=>{if(document.visibilityState==='hidden')flush()};
-C.beforeLogout=function(){S().ls.set(LAST,null);C.offline=false;const done=()=>fb&&fb.Au.signOut(fb.auth);flush().then(done,done);stopSync()};
+C.beforeLogout=function(){S().ls.set(LAST,null);C.offline=false;idleStop();tabAuth(false);
+ const done=async()=>{try{await flushAwards()}catch(e){}try{if(window.s3ClearSession)window.s3ClearSession()}catch(e){}try{if(fb)fb.Au.signOut(fb.auth)}catch(e){}};
+ flush().then(done,done);stopSync()};
 /* ---------- data for dashboard / leaderboard ---------- */
 C.fresh=()=>Date.now()-loadedAt<60000;
 C.load=function(){return (S().isTeacher()||(window.S3_PREVIEW&&C.vTeacher&&C.vTeacher()))?C.loadTeacher():C.loadBoard()}; /* v81: teacher's Student View reads the full student records (same numbers as teacher cards) instead of the capped board copy */
