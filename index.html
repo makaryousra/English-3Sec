@@ -4365,6 +4365,7 @@ window.S3REMAP={V:V,blob:remapBlob};
         const j = Math.floor(Math.random() * (i + 1));
         [state.displayOrder[i], state.displayOrder[j]] = [state.displayOrder[j], state.displayOrder[i]];
       }
+      var fc=document.getElementById('qb3-focus-card'); if(fc) fc.innerHTML='';
       applyFilters();
       showToast("Questions shuffled!");
     }
@@ -8228,6 +8229,19 @@ function csv(){if(!Object.keys(st.rec).length)return S.toast('No saved days yet'
 async function csvAll(){S.toast('Preparing…');const parts=[];for(const c of clsList()){let r={};try{r=await loadCls(c)}catch(e){S.toast('Could not load class '+c);return}if(Object.keys(r).length)parts.push(csvFor(c,r,S.CLS().students.filter(s=>s.cls===c).sort((a,b)=>a.name.localeCompare(b.name))))}
  if(!parts.length)return S.toast('No saved days yet');download('attendance_all_classes_'+today()+'.csv',parts.join('\n\n'))}
 async function delRec(){if(!st.rec[st.date]||!confirm('Delete the saved record for '+dnice(st.date)+'?'))return;try{await delDay(st.cls,st.date);delete st.rec[st.date];applyDay();st.msg='Record deleted';draw()}catch(e){st.msg='⚠️ Could not delete.';draw()}}
+/* v151: Class-mode "Late" support. Present-only, TODAY only, same attendance doc.
+   latePresent(id) removes one student from today's absent array and saves immediately;
+   lateRestore(id) puts it back (used only by the Undo chip). Never touches XP or points. */
+async function setToday(id,absent){const s=byId(id);if(!s)return false;const cls=s.cls||st.cls,day=today();
+ let rec=null;if(cls===st.cls&&st.rec&&st.rec[day])rec=st.rec;else if(st.xrec&&st.xrec[cls]&&st.xrec[cls][day])rec=st.xrec[cls];else{try{rec=await loadCls(cls)}catch(e){return false}}
+ const cur=((rec&&rec[day])||{}).absent||[];let na=absent?cur.concat(cur.indexOf(id)<0?[id]:[]):cur.filter(x=>x!==id);
+ if(na.length!==cur.length){try{await saveDay(cls,day,na)}catch(e){return false}}
+ rec=rec||{};rec[day]={absent:na,n:0};
+ if(cls===st.cls){st.rec=rec;if(st.date===day){if(absent)st.abs.add(id);else st.abs.delete(id)}}
+ else{st.xrec=st.xrec||{};st.xrec[cls]=rec}
+ return true}
+function latePresent(id){return setToday(id,false)}
+function lateRestore(id){return setToday(id,true)}
 /* ---- view ---- */
 function xpanel(){const ex=extraList(),others=clsList().filter(c=>c!==st.cls);if(!others.length)return '';
  let h='<div style="margin:0 0 10px"><button class="s3btn ghost" style="width:100%" onclick="s3Att.xopen()">➕ Add students from other classes'+(ex.length?' · '+ex.length+' added':'')+' '+(st.xopen?'▲':'▼')+'</button>';
@@ -8419,7 +8433,7 @@ function closeReport(){const o=document.getElementById('s3-sessrep');if(o)o.remo
   try{showToast((cp?('\u2705 Session closed \u00b7 class point saved: #'+cp):'\u2705 Session closed')+(nav?'':' \u00b7 open Dashboard to continue'))}catch(_t){}
  }}catch(e){}
 }
-window.s3Att={sess:function(){return {cls:st.cls,start:st.sessStart||0,hm:st.histMark||0}},resume:function(o){try{if(!o||!o.cls)return false;window.__s3gated=true;window.__s3stage='session';st.mode='go';st.msg='';st.cls=o.cls;st.sessStart=o.start||Date.now();st.histMark=o.hm||0;try{localStorage.setItem('s3_lastcls',o.cls)}catch(e){}pick(o.cls,st.date);return true}catch(e){return false}},start:startSession,go:goDo,end:endSession,closeReport:closeReport,buildReport:buildReport,exUnit:exSheet,exOpen,exListen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>idResolve(tn,st.cls||null).id,resolve:(tn,cls)=>idResolve(tn,cls||st.cls||null),extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,ptPanel:ptPanelToggle,resetPts:resetPts,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec};
+window.s3Att={sess:function(){return {cls:st.cls,start:st.sessStart||0,hm:st.histMark||0}},resume:function(o){try{if(!o||!o.cls)return false;window.__s3gated=true;window.__s3stage='session';st.mode='go';st.msg='';st.cls=o.cls;st.sessStart=o.start||Date.now();st.histMark=o.hm||0;try{localStorage.setItem('s3_lastcls',o.cls)}catch(e){}pick(o.cls,st.date);return true}catch(e){return false}},start:startSession,go:goDo,end:endSession,closeReport:closeReport,buildReport:buildReport,exUnit:exSheet,exOpen,exListen,gate,curCls:()=>st.cls,absentNames:()=>{const ab=absToday();return sessList().filter(s=>ab.has(s.id)).map(tagName)},idOf:tn=>idResolve(tn,st.cls||null).id,resolve:(tn,cls)=>idResolve(tn,cls||st.cls||null),extraNames:()=>extraList().map(tagName),addX:toggX,addXC:toggXC,clearX,xopen,mode:setMode,pickRnd,resetRnd,render,tog,save,all:allPresent,ptPanel:ptPanelToggle,resetPts:resetPts,shift,date:setDate,cls:setCls,open,wa,csv,csvAll,del:delRec,latePresent,lateRestore};
 })();
 
 </script>
@@ -13813,10 +13827,11 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
       o.innerHTML='<div class="cm-w cm-sc">'+pts+'<div class="cm-btns"><button data-cm="undo" class="cm-g">↩ Undo last</button><button data-cm="reset" class="cm-g">Reset scores</button><button data-cm="close" class="cm-p">Close</button></div></div>'; return;
     }
     if(ovm==='add'){ o.innerHTML=addHtml(c); return; }
+    if(ovm==='late'){ o.innerHTML=lateHtml(c); return; }
     o.innerHTML='<div class="cm-w"><div class="cm-l"><div class="cm-info"><span>Class '+esc(c)+' · '+k.left+' of '+k.n+' not picked yet'+(k.ab?' · '+k.ab+' absent excluded':'')+'</span><button data-cm="exit" class="cm-x" title="Leave class mode">✕</button></div>'
       +'<div id="cm-name" class="cm-name">?</div><div class="cm-msg" id="cm-msg">'+esc(msg||absNote)+'</div>'
       +'<button data-cm="pick" id="cm-pick" class="cm-pick">🎲 Pick a student</button>'
-      +'<div class="cm-btns"><button data-cm="round" class="cm-g">↺ New round</button><button data-cm="undo" class="cm-g">↩ Undo last</button><button data-cm="add" class="cm-g">➕ Students</button></div></div>'+pts+'</div>';
+      +'<div class="cm-btns"><button data-cm="round" class="cm-g">↺ New round</button><button data-cm="undo" class="cm-g">↩ Undo last</button><button data-cm="add" class="cm-g">➕ Students</button></div>'+'<div class="cm-btns"><button data-cm="late" class="cm-g" id="cm-late">✎ Late · '+esc(c)+'</button></div></div>'+pts+'</div>';
   }
   /* ---- live bar (inside the thin row under the class row) ---- */
   function live(){
@@ -13840,11 +13855,35 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     if(phase==='q'&&cur&&cur.start&&!cur.judged&&(Date.now()-cur.start)/1000>=TLIM) judge('to');
     ensureBtns(); live();
   },250); }
+  /* ---- v151: Late arrival, present-only correction for today ---- */
+  var lateUndo=null;
+  function lateHtml(c){
+    var R=roster(c).filter(function(r){return absIds[r.id];});
+    var h=R.length?R.map(function(r){return '<button data-cm="lp:'+esc(r.id)+'" class="cm-row" style="width:100%;text-align:left;border:1px solid var(--bd);background:var(--surf);border-radius:12px;padding:10px 12px;font-size:14px;cursor:pointer;color:var(--tx)"><span>'+esc(r.tag)+'</span><b style="color:#16a34a;flex:none">✓ Mark present</b></button>';}).join(''):'<div class="cm-row"><span>Nobody is marked absent today.</span></div>';
+    var u=lateUndo?'<div class="cm-btns"><button data-cm="lu:'+esc(lateUndo.id)+'" class="cm-g">↩ Undo: '+esc(lateUndo.tag)+'</button></div>':'';
+    return '<div class="cm-w cm-sc"><div class="cm-r"><div class="cm-h">✎ Late arrival · Class '+esc(c)+' · today</div><div class="cm-list" style="grid-template-columns:1fr">'+h+'</div></div>'+u+'<div class="cm-btns"><button data-cm="latedone" class="cm-p">Done</button></div></div>';
+  }
+  function lateFlip(id){
+    var c=cls(), r=roster(c).filter(function(x){return String(x.id)===String(id);})[0];
+    if(!r||!window.s3Att||!s3Att.latePresent) return toast('Attendance is not ready yet');
+    Promise.resolve(s3Att.latePresent(id)).then(function(ok){
+      if(!ok){ toast('Could not save. Check the internet.'); draw(); return; }
+      lateUndo={id:id,tag:r.tag}; toast('✅ '+r.tag+' is present now');
+      loadAbs().then(function(){ draw(); });
+    }).catch(function(){ toast('Could not save. Check the internet.'); });
+  }
+  function lateUndoNow(id){
+    Promise.resolve(window.s3Att&&s3Att.lateRestore?s3Att.lateRestore(id):false).then(function(ok){
+      lateUndo=null; toast(ok?'↩ Back to absent':'Could not save. Check the internet.');
+      loadAbs().then(function(){ draw(); });
+    });
+  }
   /* ---- actions ---- */
   function act(a){
     if(a==='pick') pick(); else if(a==='exit') toggle(false); else if(a==='close'){ ovm=on&&phase==='t'?'turn':null; draw(); }
     else if(a==='undo') undo(); else if(a==='reset') resetPts(); else if(a==='round') newRound();
-    else if(a==='add'){ ovm='add'; draw(); } else if(a==='adddone'){ ovm='turn'; draw(); loadAbs(); } else if(a==='addclear'){ extra={}; draw(); loadAbs(); } else if(a.indexOf('x:')===0){ var id=a.slice(2); if(extra[id]) delete extra[id]; else extra[id]=1; draw(); loadAbs(); } else if(a.indexOf('xc:')===0){ var cc=a.slice(3), ids=(S3.CLS().students||[]).filter(function(x){return x.cls===cc;}).map(function(x){return x.id;}), allOn=ids.every(function(i){return extra[i];}); ids.forEach(function(i){ if(allOn) delete extra[i]; else extra[i]=1; }); draw(); loadAbs(); } else if(a==='skipst') skipStudent(); else if(a==='partly') partly(); else if(a==='nxt') advance();
+    else if(a==='add'){ ovm='add'; draw(); } else if(a==='adddone'){ ovm='turn'; draw(); loadAbs(); }
+    else if(a==='late'){ ovm='late'; lateUndo=null; draw(); loadAbs().then(function(){ draw(); }); } else if(a==='latedone'){ ovm=(on&&phase==='t')?'turn':null; lateUndo=null; draw(); loadAbs(); } else if(a.indexOf('lp:')===0){ lateFlip(a.slice(3)); } else if(a.indexOf('lu:')===0){ lateUndoNow(a.slice(3)); } else if(a==='addclear'){ extra={}; draw(); loadAbs(); } else if(a.indexOf('x:')===0){ var id=a.slice(2); if(extra[id]) delete extra[id]; else extra[id]=1; draw(); loadAbs(); } else if(a.indexOf('xc:')===0){ var cc=a.slice(3), ids=(S3.CLS().students||[]).filter(function(x){return x.cls===cc;}).map(function(x){return x.id;}), allOn=ids.every(function(i){return extra[i];}); ids.forEach(function(i){ if(allOn) delete extra[i]; else extra[i]=1; }); draw(); loadAbs(); } else if(a==='skipst') skipStudent(); else if(a==='partly') partly(); else if(a==='nxt') advance();
   }
   function showTurn(){
     phase='t'; ovm='turn'; cur=null; res=null;
@@ -15503,6 +15542,9 @@ function build(r){
    if(t==='__more'){try{if(window.s3Shell&&s3Shell.openS){var h0=document.querySelector('header button.s3ib');if(h0){h0.click();return}}}catch(e){}
     var h=document.querySelector('header button.s3ib');if(h)h.click();return}
    try{window.switchTab(t)}catch(e){}
+   if(t==='bank'&&(role()||'student')!=='teacher'){var n=0,iv=setInterval(function(){var ub=document.getElementById('qb3-units-btn');
+    if(ub){clearInterval(iv);try{ub.click();var h=document.querySelector('#qb3-units .qb3-sh');if(h)h.textContent='Choose your unit'}catch(e){}}
+    else if(++n>40)clearInterval(iv)},100)}
   };
  });
 }
