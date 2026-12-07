@@ -14923,7 +14923,9 @@ function paint(){try{var v=$('view-dash');if(!v||!S.isTeacher())return;var s=sig
 function watch(){var v=$('view-dash');if(!v)return false;if(v.__tdw)return true;try{new MutationObserver(function(){paint()}).observe(v,{childList:true});v.__tdw=1}catch(e){return false}return true}
 var t=0;(function tick(){if(watch()){paint();return}if(++t<40)setTimeout(tick,120)})();
 
-function start(){if(!studentCount()){try{switchTab('students')}catch(e){}return}try{switchTab('attend')}catch(e){}}
+function start(){
+ if(live()){ /* v156: the card reads "Back to the session", so it returns to the running session (the bank, where the class strip and class mode live) */ try{switchTab('bank');try{window.scrollTo(0,0)}catch(e){}}catch(e){} return }
+ if(!studentCount()){try{switchTab('students')}catch(e){}return}try{switchTab('attend')}catch(e){}}
 window.s3Tdash={start:start,paint:paint,name:teacherName,initials:initials,last:lastSess,hero:hero,sig:sig};
 
 /* v101: teacher opens on the dashboard on every page load (fresh login, reload, re-open in the same tab).
@@ -15442,6 +15444,7 @@ body.qb3-home #view-bank>#s3-bk-strip{display:flex!important}body.qb3-home #s3-b
    if(!tch())return;
    var t=e.target&&e.target.closest?e.target.closest('button,a'):null;if(!t)return;
    if(t.id==='s3-back'||t.id==='s3-bk-back')return;
+   if(t.id==='cc-start'||t.id==='tdash-start')return; /* v156: the dashboard session card is not a Back button, even when it reads "Back to the session" */
    if(t.closest&&t.closest('#s3g-ov'))return;
    var tx=(t.textContent||'').replace(/\s+/g,' ').trim();
    if(!/^[^0-9a-z]{0,6}(?:\u2190|\u2b05)?\s*back\b/i.test(tx))return;
