@@ -14348,6 +14348,17 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
 
 <script id="s3-home">
 (function(){try{var st=document.createElement('style');st.id='s3h-nav-css';st.textContent="nav.s3nav{display:flex!important;position:fixed;left:0;right:0;bottom:0;z-index:40;flex-wrap:nowrap!important;overflow-x:auto;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;border:1px solid var(--bd);border-bottom:0;background:var(--surf);box-shadow:0 -8px 24px -12px rgba(15,23,42,.25);scrollbar-width:none}nav.s3nav::-webkit-scrollbar{display:none}nav.s3nav .tabbtn{flex:0 0 auto;padding:9px 12px;font-size:12px}body{padding-bottom:92px!important}.s3h-i{display:inline-flex;align-items:center;justify-content:center;flex:none}.s3h-i svg{width:100%;height:100%;display:block}";document.head.appendChild(st)}catch(e){}function fx(){try{var nav=document.querySelector('header nav');if(!nav||!nav.classList.contains('s3nav'))return;nav.classList.add('open');var m=nav.querySelector('#tab-more');if(m)m.style.display='none';var role='';try{role=(window.S3&&S3.SESS)?(S3.SESS()||{}).role:''}catch(e){}if(role==='student'){var keep=['home','bank','quiz','read','write','exam','play','listen','srs','reference','board'];Array.prototype.slice.call(nav.querySelectorAll('button[id^="tab-"]')).forEach(function(b){var t=b.id.slice(4);if(keep.indexOf(t)<0)b.parentNode.removeChild(b)})}}catch(e){}}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(fx,60)});else setTimeout(fx,60);setTimeout(fx,500);})();
+(function(){try{var st=document.createElement('style');st.id='s3h-look-css';st.textContent=
+'.s3h-card,.s3h-act,.s3h-sk,.s3h-rowcard{background:#fff!important;border:1px solid #E3E8F0!important;border-radius:18px!important;box-shadow:0 1px 2px rgba(15,23,42,.05),0 12px 26px -24px rgba(11,31,82,.55)!important}'
++'.s3h-lab{font-size:10.5px!important;letter-spacing:.09em!important;font-weight:800!important;color:#64748B!important;text-transform:uppercase!important}'
++'.s3h-wrap{gap:13px!important}.s3h-i svg{stroke-width:1.8}'
++'.s3h-act b,.s3h-sk b{font-size:13.5px!important}.s3h-act .n,.s3h-sk span{font-size:12px!important}'
++'.s3h-rowcard{border-radius:18px!important}';
+document.head.appendChild(st)}catch(e){}})();
+(function(){var tries=0;var t=setInterval(function(){tries++;var d=document.getElementById('s3-drawer');if(!d){if(tries>60)clearInterval(t);return}clearInterval(t);
+function col(){try{localStorage.removeItem('s3_drg')}catch(e){};try{Array.prototype.forEach.call(d.querySelectorAll('.s3dr-gb'),function(b){b.classList.remove('open');b.style.display=''});Array.prototype.forEach.call(d.querySelectorAll('.s3dr-gh'),function(h){h.setAttribute('aria-expanded','false')})}catch(e){}}
+try{new MutationObserver(function(){if(d.classList.contains('open'))col()}).observe(d,{attributes:true,attributeFilter:['class']})}catch(e){}
+if(d.classList.contains('open'))col();},150);})();
 
 /* ===== S3 HOME: Student Dashboard, card-based (V57 redesign - test copy) =====
    Additive only. Injects its own CSS, creates view-home + a Home tab button,
@@ -14568,15 +14579,14 @@ var ICO={
  trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 5.5H5.5A1.5 1.5 0 0 0 4 7c0 2.2 1.8 4 4 4M16 5.5h2.5A1.5 1.5 0 0 1 20 7c0 2.2-1.8 4-4 4"/><path d="M12 13v4M8.5 20.5h7M10 17.5h4"/>',
  arrow:'<path d="M4.5 12h14M13 6.5l5.5 5.5-5.5 5.5"/>',
  bolt:'<path d="M13 3 5.5 13.5H11l-1 7.5L18 10.5h-5.5L13 3Z"/>',
- flame:'<path d="M12 3s5 4.2 5 8a5 5 0 0 1-10 0c0-3.8 5-8 5-8Z"/><path d="M12 17.5a2.5 2.5 0 0 0 2.5-2.5c0-1.6-2.5-4-2.5-4s-2.5 2.4-2.5 4A2.5 2.5 0 0 0 12 17.5Z"/>'
+ flame:'<path d="M12 3s5 4.2 5 8a5 5 0 0 1-10 0c0-3.8 5-8 5-8Z"/><path d="M12 17.5a2.5 2.5 0 0 0 2.5-2.5c0-1.6-2.5-4-2.5-4s-2.5 2.4-2.5 4A2.5 2.5 0 0 0 12 17.5Z"/>',
+ bell:'<path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 4 1.5 5.5 1.5 5.5H5s1.5-1.5 1.5-5.5Z"/><path d="M10 18.5a2 2 0 0 0 4 0"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2M12 18.5v2M4.9 7.6l1.7 1M17.4 15.4l1.7 1M4.9 16.4l1.7-1M17.4 8.6l1.7-1"/>'
 };
 function ico(n,s){s=s||18;
  var al={listen:'headphones',write:'pen',target:'refresh',layers:'cards',book:'list'};
- var w=function(o){return '<span class="s3h-i" style="width:'+s+'px;height:'+s+'px">'+o+'</span>'};
- var has=function(o){if(!o||o.indexOf('</svg>')<0)return false;var k=o.substring(o.indexOf('>')+1,o.lastIndexOf('</svg>'));return k.replace(/\s/g,'').length>0};
- try{ if(typeof window.ic==='function'){ var o=window.ic(n); if(has(o)) return w(o); var q=al[n]?window.ic(al[n]):''; if(has(q)) return w(q) } }catch(e){}
  var d=ICO[n]||ICO[al[n]]||'';
- return '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+d+'</svg>'}
+ return '<span class="s3h-i" style="width:'+s+'px;height:'+s+'px"><svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+d+'</svg></span>'}
 function icoFill(n,s){var d=ICO[n]||'';s=s||18;
  return '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="currentColor" stroke="none" aria-hidden="true" focusable="false">'+d+'</svg>'}
 /* leaderboard podium for students: same look and same numbers as the teacher dashboard card,
@@ -16673,7 +16683,7 @@ body.qb3-fm.s3-qc.s3-qc-hid:not(.qb3-fopen) #qb3-fbar{margin-top:16px!important}
  function grp(key,label,items,defOpen){
   if(!items.length) return '';
   var saved=null; try{saved=JSON.parse(localStorage.getItem('s3_drg')||'{}')||{}}catch(e){saved={}}
-  var open=(saved&&(key in saved))?!!saved[key]:defOpen;
+  var open=false; /* v161: groups start collapsed every time the drawer opens */
   var h='<div class="s3dr-g"><button type="button" class="s3dr-gh" data-g="'+key+'" aria-expanded="'+(open?'true':'false')+'" aria-controls="s3dr-'+key+'" onclick="s3Dr.tgl(this)"><span class="s3dr-gt">'+esc(label)+'</span><span class="s3dr-gc">'+items.length+'</span><span class="s3dr-ar">'+ic('chev')+'</span></button><div class="s3dr-gb'+(open?' open':'')+'" id="s3dr-'+key+'">';
   items.forEach(function(it,i){ h+='<button type="button" class="s3dr-i'+(it.on?' on':'')+'" style="animation-delay:'+(Math.min(i,5)*22)+'ms" onclick="'+it.js+'">'+ic(it.ic)+'<span class="s3dr-il">'+it.t+(it.badge||'')+'</span></button>' });
   return h+'</div></div>';
