@@ -9256,8 +9256,12 @@ C.flush=flush;
 function startSync(){stopSync();syncT=setInterval(flush,90000);addEventListener('online',flush);document.addEventListener('visibilitychange',vis);addEventListener('pagehide',flush)}
 function stopSync(){clearInterval(syncT);syncT=null;document.removeEventListener('visibilitychange',vis)}
 const vis=()=>{if(document.visibilityState==='hidden')flush()};
-C.beforeLogout=function(){S().ls.set(LAST,null);C.offline=false;idleStop();tabAuth(false);
- const done=async()=>{try{await flushAwards()}catch(e){}try{if(window.s3ClearSession)window.s3ClearSession()}catch(e){}try{if(fb)fb.Au.signOut(fb.auth)}catch(e){}};
+/* v166: a teacher logout clears the device trust marker and the cached student data. Student devices are untouched. */
+C.wipeTeacherCache=function(){try{var rm=[],i,k;for(i=0;i<localStorage.length;i++){k=localStorage.key(i);if(!k)continue;if(/^s3_prog_/.test(k)||/^sec3_qbank_v2_/.test(k)||/^s3_cloud_/.test(k))rm.push(k)}for(i=0;i<rm.length;i++){try{localStorage.removeItem(rm[i])}catch(e){}}}catch(e){}};
+C.beforeLogout=function(){var _wasT=false;try{var _ss=S().SESS();_wasT=!!(_ss&&_ss.role==='teacher')}catch(e){}
+ S().ls.set(LAST,null);C.offline=false;idleStop();tabAuth(false);
+ if(_wasT){try{setTrusted(false)}catch(e){}}
+ const done=async()=>{try{await flushAwards()}catch(e){}try{if(window.s3ClearSession)window.s3ClearSession()}catch(e){}try{if(fb)fb.Au.signOut(fb.auth)}catch(e){}try{if(_wasT)C.wipeTeacherCache()}catch(e){}};
  flush().then(done,done);stopSync()};
 /* ---------- data for dashboard / leaderboard ---------- */
 C.fresh=()=>Date.now()-loadedAt<60000;
@@ -12780,7 +12784,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
     for(var i=f;i<L.length;i++){ if(!state||!state.userAnswers||state.userAnswers[L[i].id]===undefined) return i; }
     return -1;
   }
-  var idx=0, seeded=false, lastSk=null, seededUa=null, confirmOpen=false;
+  var idx=0, seeded=false, lastSk=null, seededUa=null, confirmOpen=false, asked={}, askedFp=null, lastCardId=null;
   function ensureUI(){
     var v=$('view-bank'); if(!v) return false;
     if(!$('qb3-focus')){
@@ -12833,7 +12837,12 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
   function skipSolved(){ try{ return !isTeacher(); }catch(e){ return false; } }
   function isSolved(q){ try{ return !!(q&&state&&state.userAnswers&&state.userAnswers[q.id]!==undefined); }catch(e){ return false; } }
   function nextUn(L,from,dir){ if(!L||!L.length) return -1; for(var i=from+dir;i>=0&&i<L.length;i+=dir){ if(!isSolved(L[i])) return i; } return -1; }
-  function stepTo(dir){ var L=questions(); if(!L||!L.length) return; if(!skipSolved()){ var j=idx+dir; if(j<0||j>=L.length) return; go(j); return; } var k=nextUn(L,idx,dir); if(k>=0) go(k); }
+  /* v166 round memory: a round asks every question in the filter exactly once, wrapping instead of stopping at the last number. */
+  function roundFp(L){ var h=0,s2=0; for(var i=0;i<L.length;i++){ var s=String(L[i].id),x=0; for(var j=0;j<s.length;j++) x=((x<<5)-x+s.charCodeAt(j))|0; h=(h^x)|0; s2=(s2+x)|0; } return L.length+':'+h+':'+s2; }
+  function askedN(L){ var n=0; for(var i=0;i<L.length;i++){ if(asked[String(L[i].id)]) n++; } return n; }
+  function want(L,i){ return skipSolved()?!isSolved(L[i]):!asked[String(L[i].id)]; }
+  function stepFrom(L,from,dir){ for(var k=1;k<=L.length;k++){ var i=((from+dir*k)%L.length+L.length)%L.length; if(want(L,i)) return i; } return -1; }
+  function stepTo(dir){ var L=questions(); if(!L||!L.length) return; if(skipSolved()){ var k2=nextUn(L,idx,dir); if(k2>=0) go(k2); return; } if(dir<0){ var j=idx-1; if(j>=0) go(j); return; } var t2=stepFrom(L,idx,1); if(t2>=0) go(t2); }
   var LADDER=['Full Sweep','Second Wind','Grand Sweep'];
   function titleFor(n){ return LADDER[Math.min(Math.max(n|0,1),LADDER.length)-1]; }
   function achList(a){
@@ -12967,6 +12976,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
     var sk=sessKey(); if(sk!==lastSk){ lastSk=sk; seeded=false; idx=0; }
     if(!seeded){ seeded=true; seededUa=uaNow; var fu=firstUnanswered(L,cpOf()); idx=fu>-1?fu:0; }
     idx=Math.max(0,Math.min(idx,L.length-1));
+    var fpNow=roundFp(L); if(fpNow!==askedFp){ askedFp=fpNow; asked={}; }
     var skp=skipSolved(), allDone=skp&&nextUn(L,-1,1)<0;
     if(allDone){
       if(!confirmOpen) checkAward();
@@ -12978,18 +12988,22 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
       return;
     }
     var q=L[idx];
+    asked[String(q.id)]=1; lastCardId=String(q.id);
     try{if(window.S3A&&S3A.useUnit)S3A.useUnit(q.unit!=null?q.unit:q.u)}catch(e){}
     host.innerHTML=buildQuestionCardHTML(q, idx+1, false, false);
-    $('qb3-fcount').textContent='Question '+(idx+1)+' of '+L.length;
+    var _an=askedN(L);
+    $('qb3-fcount').textContent=skp?('Question '+(idx+1)+' of '+L.length):(fmtN(_an)+' of '+fmtN(L.length)+' asked');
     $('qb3-fmid').textContent=(idx+1)+' / '+L.length;
     $('qb3-fprev').disabled=skp?(nextUn(L,idx,-1)<0):(idx===0);
-    $('qb3-fnext').disabled=skp?(nextUn(L,idx,1)<0):(idx>=L.length-1);
+    $('qb3-fnext').disabled=skp?(nextUn(L,idx,1)<0):(stepFrom(L,idx,1)<0);
+    if(!skp&&_an>=L.length){ host.innerHTML+='<div id="qb3-roundend" style="margin-top:14px;padding:12px 14px;border:1px solid var(--bd);border-radius:14px;background:var(--surf2);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><span style="font:700 13px system-ui,sans-serif;color:var(--tx)">Round complete: all '+fmtN(L.length)+' questions asked once.</span><button type="button" id="qb3-newround" style="border:1px solid var(--ac);background:var(--ac);color:#fff;border-radius:12px;padding:10px 14px;font:700 13px system-ui,sans-serif;cursor:pointer">Start a new round</button></div>'; }
   }
   function go(n){ var L=questions(); idx=Math.max(0,Math.min(n,L.length-1)); render(); try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){} }
 
   document.addEventListener('click',function(e){
     var b=e.target.closest?e.target.closest('.qb3-vt button'):null;
     if(b){ e.preventDefault(); setMode(b.getAttribute('data-v')); if(getMode()==='focus'){ seeded=false; render(); } return; }
+    if(e.target.closest && e.target.closest('#qb3-newround')){ e.preventDefault(); asked={}; askedFp=roundFp(questions()); idx=0; seeded=true; render(); return; }
     if(e.target.closest && e.target.closest('#qb3-redo')){ e.preventDefault(); redoWrong(); return; }
     if(e.target.closest && e.target.closest('#qb3-restart')){ e.preventDefault(); confirmOpen=true; render(); return; }
     if(e.target.closest && e.target.closest('#qb3-cancel')){ e.preventDefault(); confirmOpen=false; render(); return; }
@@ -13010,7 +13024,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
     var iv=setInterval(function(){ if(++tries>200){clearInterval(iv);return;} ensureUI(); syncToggles(); },400);
     try{
       var af=window.applyFilters;
-      if(af&&!af.__qb3f){ var w=function(){ var keep=null; try{ if(seeded&&state&&state.userAnswers===seededUa){ var ca=document.querySelector('#qb3-focus-card article'); var mk=ca&&/q-card-(\d+)/.exec(ca.id||''); keep=mk?+mk[1]:null; } }catch(e){} var r=af.apply(this,arguments); try{ if(getMode()==='focus'){ seeded=false; render(); if(keep!=null){ var L2=questions(),j=-1; for(var z=0;z<L2.length;z++){ if(L2[z].id===keep){ j=z; break; } } if(j>-1&&j!==idx){ idx=j; render(); } } } }catch(e){} return r; }; w.__qb3f=1; window.applyFilters=w; }
+      if(af&&!af.__qb3f){ var w=function(){ var keep=lastCardId?String(lastCardId):null; var r=af.apply(this,arguments); try{ if(getMode()==='focus'){ var L2=questions(),j=-1; if(keep!=null){ for(var z=0;z<L2.length;z++){ if(String(L2[z].id)===keep){ j=z; break; } } } if(j>-1){ idx=j; seeded=true; } else { seeded=false; } render(); } }catch(e){} return r; }; w.__qb3f=1; window.applyFilters=w; }
       window.__qb3GoTo=function(id){ try{ var L=questions(); for(var z=0;z<L.length;z++){ if(L[z].id===id){ idx=z; render(); return true; } } }catch(e){} return false; };
       var sw=window.switchTab;
       if(sw&&!sw.__qb3f){ var w2=function(t){ var r=sw.apply(this,arguments); try{ if(t==='bank') apply(); }catch(e){} return r; }; w2.__qb3f=1; window.switchTab=w2; }
