@@ -15538,29 +15538,137 @@ function lbTop(){
 }
 try{window.lbTop=lbTop}catch(e){} /* v163: the student Home draws the same card; additive export only */
 /* v82: Sync board (teacher only). Steps 1 and 2 only read. Step 3 is locked and writes nothing. */
-var sy=null,syBusy=false;
+var sy=null,syBusy=false,syPv=null,syRes=null,syWriting=false;
 function syNum(n){return n==null?'-':String(Math.round(n))}
 function syH(){
  var h='<div class="cc-card2" style="margin-bottom:10px"><div style="font-size:13px;color:var(--mu);margin-bottom:8px">Compare the student board with the real totals. Nothing is changed by steps 1 and 2.</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+
  '<button class="cc-sec2" '+(syBusy?'disabled ':'')+'onclick="s3Cc.syBackup()"><b>1. Backup board (download)</b></button>'+
  '<button class="cc-sec2" '+(syBusy?'disabled ':'')+'onclick="s3Cc.syPreview()"><b>2. Preview changes</b></button>'+
- '<button class="cc-sec2" disabled style="opacity:.5" onclick="s3Cc.syWrite()"><b>3. Write to board (locked)</b></button></div>';
+' '+syBtn()+'</div>';
  if(syBusy)h+='<div style="margin-top:8px;font-size:13px;color:var(--mu)">Loading...</div>';
  if(sy&&sy.err)h+='<div style="margin-top:8px;font-size:13px;color:#e11d48">'+esc(sy.err)+'</div>';
- if(sy&&sy.rows){var R=sy.rows.slice().sort(function(a,b){return Math.abs((b.real==null?0:b.real)-b.now)-Math.abs((a.real==null?0:a.real)-a.now)}),ch=R.filter(function(r){return r.real!=null&&r.real!==r.now}).length;
+ if(syRes)h+=syResHtml();
+ if(sy&&sy.rows){var R=sy.rows.slice().sort(function(a,b){return Math.abs((b.real==null?0:b.real)-b.now)-Math.abs((a.real==null?0:a.real)-a.now)}),ch=syPlan(sy.rows).length;
   h+='<div style="margin:10px 0 6px;font-size:13px"><b>'+R.length+'</b> students, <b>'+ch+'</b> would change ('+R.filter(function(r){return r.real!=null&&r.real<r.now}).length+' have a board higher than the real total and are never lowered). Read only, nothing was saved.</div><div style="overflow-x:auto"><table class="s3tbl" style="min-width:420px"><thead><tr><th>Student</th><th>Class</th><th>Board now</th><th>Real total</th><th>Diff</th></tr></thead><tbody>';
-  R.forEach(function(r){var d=r.real==null?null:r.real-r.now;h+='<tr><td>'+esc(r.name)+'</td><td>'+esc(r.cls)+'</td><td>'+syNum(r.now)+(r.has?'':' (no board record)')+'</td><td>'+syNum(r.real)+'</td><td>'+(d==null?'-':(d>0?'+':'')+Math.round(d))+'</td></tr>'});
+  var PM={};syPlan(sy.rows).forEach(function(p){PM[p.id]=p});
+  R.forEach(function(r){var d=r.real==null?null:r.real-r.now;h+='<tr><td>'+esc(r.name)+'</td><td>'+esc(r.cls)+'</td><td>'+syNum(r.now)+(r.has?'':' (no board record)')+'</td><td>'+syNum(r.real)+'</td><td>'+(d==null?'-':(d>0?'+':'')+Math.round(d))+(PM[r.id]&&PM[r.id].px.wxp!=null?('<div style="font-size:11px;color:var(--mu)">weekly '+syNum(PM[r.id].nowW)+' \u2192 '+syNum(PM[r.id].realW)+'</div>'):'')+'</td></tr>'});
   h+='</tbody></table></div>'}
  return h+'</div>'}
 function syR(){var e=$('cc-sync');if(e)e.innerHTML=syH()}
-function syLoad(){if(syBusy)return Promise.resolve(null);syBusy=true;sy=null;syR();return S3CLOUD.syncRead().then(function(r){syBusy=false;sy=r;syR();return r}).catch(function(e){syBusy=false;sy={err:'Could not read the board: '+((e&&(e.code||e.message))||'error')};syR();return null})}
-function syPreview(){syLoad()}
-function syBackup(){syLoad().then(function(r){if(!r)return;var L=['id,name,class,xp,wxp'];Object.keys(r.boardRaw).forEach(function(id){var x=r.boardRaw[id];L.push([id,x.name||'',x.cls||'',x.xp||0,x.wxp||0].map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(','))});
+function syLoad(keepPv,keepRes){
+ if(syBusy)return Promise.resolve(null);
+ syBusy=true;sy=null;if(!keepPv)syPv=null;if(!keepRes)syRes=null;syClose();syR();
+ var bad=function(e){syBusy=false;sy={err:'Could not read the board: '+((e&&(e.code||e.message))||'error')};syR();return null};
+ try{return S3CLOUD.syncRead().then(function(r){syBusy=false;sy=r;syR();return r}).catch(bad)}catch(e){return Promise.resolve(bad(e))}
+}
+function syPreview(){return syLoad().then(function(r){if(r&&r.rows){syPv={at:Date.now(),rows:r.rows};syR()}return r})}
+function syBackup(){syLoad(true).then(function(r){if(!r)return;var L=['id,name,class,xp,wxp'];Object.keys(r.boardRaw).forEach(function(id){var x=r.boardRaw[id];L.push([id,x.name||'',x.cls||'',x.xp||0,x.wxp||0].map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(','))});
   var b=new Blob([L.join('\n')],{type:'text/csv'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='board-backup-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(u)},500)})}
-function syWrite(){try{S3.toast('Write is locked in this version. Nothing was changed.')}catch(e){}}
+/* v166: step 3. Unlocked for the teacher only, only after a preview in this session, and only behind a confirm. Never lowers a board. */
+function syPlan(rows){
+ var out=[];
+ (rows||[]).forEach(function(r){
+  if(!r||r.real==null||!r.has)return;
+  var now=r.now||0,nowW=r.nowW||0,realW=r.realW||0,px={};
+  if(r.real>now)px.xp=r.real;
+  var fx=px.xp!=null?px.xp:now;
+  if(realW>nowW&&realW<=fx)px.wxp=realW;
+  if(!Object.keys(px).length)return;
+  out.push({id:r.id,name:r.name,cls:r.cls,now:now,real:r.real,nowW:nowW,realW:realW,px:px});
+ });
+ return out;
+}
+function syBtn(){
+ var rows=(syPv&&syPv.rows)||null;
+ if(!rows)return '<button class="cc-sec2" disabled style="opacity:.5" title="Press Preview changes first"><b>3. Write to board (locked)</b></button>';
+ var n=syPlan(rows).length;
+ if(!n)return '<button class="cc-sec2" disabled style="opacity:.5" title="The board already matches the real totals"><b>3. Write to board (0 changes)</b></button>';
+ return '<button class="cc-sec2" '+(syBusy||syWriting?'disabled ':'')+'style="border-color:#e11d48;color:#e11d48" onclick="s3Cc.syWrite()"><b>3. Write to board ('+n+' change'+(n===1?'':'s')+')</b></button>';
+}
+function syResHtml(){
+ var r=syRes;if(!r)return '';
+ if(r.err)return '<div class="cc-syres bad">'+esc(r.err)+'</div>';
+ var left=Math.max(0,(r.planned||0)-(r.written||0)-(r.stopped?1:0));
+ if(r.stopped){var la=Math.max(0,(r.planned||0)-(r.written||0)-(r.skipped||0)-1);return '<div class="cc-syres bad"><b>Stopped.</b> Written: '+(r.written||0)+' of '+(r.planned||0)+'. Failed: 1 ('+esc(r.stopped.name)+' \u2014 '+esc(r.stopped.error)+'). '+(la?la+' not attempted. ':'')+((r.skipped||0)?r.skipped+' skipped. ':'')+'Nothing after that student was written.</div>'}
+ return '<div class="cc-syres ok"><b>Written: '+(r.written||0)+' of '+(r.planned||0)+'.</b> Failed: 0.'+(r.skipped?(' '+r.skipped+' skipped (already correct or no board record).'):'')+' The table below is a fresh read of the board.</div>';
+}
+function syFb(){try{var x=window.S3CLOUD&&S3CLOUD.fbx&&S3CLOUD.fbx();return(x&&x.F&&x.db)?x:null}catch(e){return null}}
+function syWrite(){
+ try{
+  if(!S.isTeacher()){try{S3.toast('Only a teacher can write to the board.')}catch(e){}return}
+  if(syWriting)return;
+  var rows=(syPv&&syPv.rows)||null;
+  if(!rows){try{S3.toast('Press Preview changes first.')}catch(e){}return}
+  var plan=syPlan(rows);
+  if(!plan.length){try{S3.toast('Nothing to write: the board already matches the real totals.')}catch(e){}return}
+  syConfirm(plan);
+ }catch(e){}
+}
+function syConfirm(plan){
+ try{
+  syClose();
+  var sk=0;((syPv&&syPv.rows)||[]).forEach(function(r){if(r.real!=null&&!r.has)sk++});
+  var body=plan.map(function(p){
+   var d=p.real-p.now;
+   return '<div class="cc-syrow"><span class="cc-synm"><b>'+esc(p.name)+'</b>'+(p.cls?' <span style="color:var(--mu);font-weight:600">'+esc(p.cls)+'</span>':'')+'</span>'+
+    '<span style="white-space:nowrap">'+syNum(p.now)+' \u2192 <b>'+syNum(p.real)+'</b> <span style="color:var(--mu)">('+(d>0?'+':'')+Math.round(d)+')</span>'+(p.px.wxp!=null?('<div style="font-size:11px;color:var(--mu);text-align:right">weekly '+syNum(p.nowW)+' \u2192 '+syNum(p.realW)+'</div>'):'')+'</span></div>';
+  }).join('');
+  var ov=document.createElement('div');ov.className='cc-syov';ov.id='cc-syov';
+  ov.innerHTML='<div class="cc-sydlg" role="dialog" aria-modal="true" aria-labelledby="cc-syti">'+
+   '<div class="cc-syhd" id="cc-syti">Write '+plan.length+' change'+(plan.length===1?'':'s')+' to the student board?</div>'+
+   '<div class="cc-syb"><div class="cc-sylead">Board XP is raised to the real total for these students. A board that is already higher than the real total is never lowered.'+(sk?(' '+sk+' student'+(sk===1?' has':'s have')+' no board record and will be skipped.'):'')+'</div>'+
+   '<div class="cc-sylist">'+body+'</div>'+
+   '<div class="cc-sywarn"><b>This cannot be undone.</b> The way back is the backup from step 1. Download it before you write.</div></div>'+
+   '<div class="cc-syft"><button class="cc-syc">Cancel</button><button class="cc-syy">Yes, write '+plan.length+' change'+(plan.length===1?'':'s')+'</button></div></div>';
+  document.body.appendChild(ov);
+  try{var c1=ov.querySelector('.cc-syc'),c2=ov.querySelector('.cc-syy');if(c1)c1.onclick=syClose;if(c2)c2.onclick=syDo}catch(e){}
+ }catch(e){}
+}
+function syClose(){try{var e=document.getElementById('cc-syov');if(e)e.remove()}catch(e){}}
+function syDo(){
+ try{
+  if(!S.isTeacher()){syClose();return}
+  if(syWriting)return;
+  var rows=(syPv&&syPv.rows)||null,plan=rows?syPlan(rows):[];
+  if(!plan.length){syClose();return}
+  var X=syFb();
+  if(!X){syClose();syRes={err:'Not signed in to the cloud. Nothing was written.'};syR();return}
+  syClose();syWriting=true;syBusy=true;syRes=null;syR();
+  var written=0,skipped=0,stopped=null;
+  function finish(){
+   syWriting=false;syBusy=false;
+   syRes={written:written,skipped:skipped,stopped:stopped,planned:plan.length};
+   syPv=null;
+   syLoad(false,true);
+  }
+  function next(i){
+   if(i>=plan.length){finish();return}
+   var p=plan[i],ref=X.F.doc(X.db,'board',p.id),step;
+   try{
+    step=X.F.runTransaction(X.db,function(tx){
+     return tx.get(ref).then(function(snap){
+      if(!snap.exists())return 'skip';
+      var b=snap.data()||{},now=b.xp||0,nowW=b.wxp||0,px={};
+      if(p.real>now)px.xp=p.real;
+      var fx=px.xp!=null?px.xp:now;
+      if(p.realW>nowW&&p.realW<=fx)px.wxp=p.realW;
+      if(!Object.keys(px).length)return 'skip';
+      tx.update(ref,px);
+      return 'written';
+     });
+    });
+   }catch(e){stopped={name:p.name,error:String((e&&(e.code||e.message))||e||'error')};finish();return}
+   step.then(function(r){if(r==='written')written++;else skipped++;next(i+1)}).catch(function(e){
+    stopped={name:p.name,error:String((e&&(e.code||e.message))||e||'error')};
+    finish();
+   });
+  }
+  next(0);
+ }catch(e){}
+}
 /* v91: automatic sync. OFF until the owner approves the real-data write (SY_AUTO). Runs in the teacher app, at most once every 5 minutes. */
 var SY_AUTO=false,syAutoAt=0,syAutoBusy=false;
-function syAuto(){try{if(!(SY_AUTO||window.S3_SYNC_AUTO===true)||!S.isTeacher()||syAutoBusy||Date.now()-syAutoAt<300000||!window.S3CLOUD||!S3CLOUD.syncApply)return;
+function syAuto(){try{if(!(SY_AUTO||window.S3_SYNC_AUTO===true)||!S.isTeacher()||syAutoBusy||syWriting||syBusy||Date.now()-syAutoAt<300000||!window.S3CLOUD||!S3CLOUD.syncApply)return;
  syAutoBusy=true;syAutoAt=Date.now();S3CLOUD.syncApply(window.S3_SYNC_ONLY||null).then(function(o){syAutoBusy=false;window.S3_SYNC_LAST=o;if(o&&o.written&&$('cc-sync')&&!syBusy)syLoad()}).catch(function(){syAutoBusy=false})}catch(e){syAutoBusy=false}}
 
 function lbC(c){lbCls=c||'all';lbR()}
@@ -15639,6 +15747,22 @@ function css(){
  'body.cc-t #s3-drawer button.ccit.dg i{color:#e11d48;background:rgba(244,63,94,.14)}'+
  'body.cc-t #view-track,body.cc-t #view-worksheet{max-width:100%;overflow-x:auto}'+
  '#cc-home>*{min-width:0;max-width:100%}#cc-lb{min-width:0;overflow-x:auto}#cc-lb .s3tbl{min-width:560px}'+
+ '.cc-syov{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,10,16,.62)}'+
+ '.cc-sydlg{width:100%;max-width:520px;max-height:88vh;display:flex;flex-direction:column;background:var(--surf);color:var(--tx);border:1px solid var(--bd);border-radius:18px;box-shadow:0 24px 70px -20px rgba(0,0,0,.6);overflow:hidden}'+
+ '.cc-syhd{padding:16px 18px 8px;font:800 16px/1.3 system-ui,sans-serif}'+
+ '.cc-syb{padding:0 18px;min-height:0;display:flex;flex-direction:column}'+
+ '.cc-sylead{font-size:12.5px;color:var(--mu);line-height:1.5;margin-bottom:8px}'+
+ '.cc-sylist{overflow:auto;max-height:42vh;border:1px solid var(--bd);border-radius:12px;background:var(--surf2)}'+
+ '.cc-syrow{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-bottom:1px solid var(--bd);font-size:13px;color:var(--tx)}'+
+ '.cc-syrow:last-child{border-bottom:0}.cc-synm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+ '.cc-sywarn{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(225,29,72,.10);border:1px solid rgba(225,29,72,.35);color:#e11d48;font-size:12.5px;line-height:1.5}'+
+ '.cc-syft{display:flex;gap:10px;padding:14px 18px;border-top:1px solid var(--bd);margin-top:12px}'+
+ '.cc-syft button{flex:1;min-height:44px;border-radius:12px;font:800 14px system-ui,sans-serif;cursor:pointer}'+
+ '.cc-syc{background:var(--surf2);color:var(--tx);border:1px solid var(--bd)}'+
+ '.cc-syy{background:#e11d48;color:#fff;border:1px solid #e11d48}'+
+ '.cc-syres{margin-top:10px;padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.5;border:1px solid}'+
+ '.cc-syres.ok{background:rgba(22,163,74,.10);border-color:rgba(22,163,74,.35);color:#15803d}'+
+ '.cc-syres.bad{background:rgba(225,29,72,.10);border-color:rgba(225,29,72,.35);color:#e11d48}'+
  '.cc-card2{padding:14px;border-radius:20px;border:1px solid var(--bd);background:var(--surf);color:var(--tx)}.cc-lbcs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.cc-lbc{font:700 12px/1 system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--bd);background:var(--surf2);color:var(--tx)}.cc-lbc.on{background:var(--ac);color:var(--acfg);border-color:var(--ac)}.cc-lbw{overflow-x:auto}.cc-lbt{width:100%;border-collapse:collapse;font-size:14px}.cc-lbt th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);padding:6px 8px;border-bottom:1px solid var(--bd)}.cc-lbt td{padding:8px;border-bottom:1px solid var(--bd);color:var(--tx)}.cc-lbn,.cc-lbe{font-size:12px;color:var(--mu);margin-top:8px}'+
  '@media(max-width:900px){.cc-pri{grid-template-columns:1fr 1fr}.cc-start{grid-column:1/-1}}'+
  '@media(max-width:560px){#cc-home{gap:12px}.cc-hd{padding:14px;gap:10px;flex-wrap:wrap}.cc-av{width:50px;height:50px;font-size:18px}.cc-wel{font-size:19px}.cc-acct{display:none}.cc-start{padding:18px;min-height:88px}.cc-stx b{font-size:20px}.cc-sec2{padding:14px}.cc-tools{grid-template-columns:1fr 1fr;gap:10px}.cc-card{padding:14px}.cc-cd{font-size:11.5px}body.cc-dash #view-dash>div[style*="max-width:560px"]{grid-template-columns:1fr}}'+
