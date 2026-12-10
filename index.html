@@ -6167,7 +6167,7 @@ const ago=t=>{if(!t)return'never';const m=(Date.now()-t)/6e4;return m<2?'just no
 function refreshChip(){try{document.body.classList.toggle('s3-teacher',!!(SESS&&isTeacher()))}catch(e){}
  const c=$('s3-chip');if(!c)return;if(!SESS){c.innerHTML='';return}
  let xp='';if(isStudent()){const p=getProg(SESS.id);const _tx=(p.xp||0)+((window.S3CLOUD&&S3CLOUD.tp)?S3CLOUD.tp(SESS.id).t:0),rk=rankOf(_tx);xp='<button class="s3pill s3rk" style="cursor:pointer" onclick="s3Ach()">'+(p.avatar||'🙂')+' '+rk.ic+' '+rk.n+' · '+_tx+'</button><span class="s3pill">🔥 '+(state.streak||0)+'</span>'}
- try{const _ap=getProg(SESS.id);if(_ap.ach&&_ap.ach.t)xp+='<button class="s3pill" style="cursor:pointer;color:#8a5a00;border-color:#f1c46b;background:#fff8e6" onclick="s3Ach()" title="'+esc(_ap.ach.title||'Full Sweep')+'">'+esc(_ap.ach.title||'Full Sweep')+(_ap.ach.t>1?(' \u00d7'+_ap.ach.t):'')+'</button>'}catch(e){}
+ try{const _ap=getProg(SESS.id);if(_ap.ach&&_ap.ach.t)xp+='<button class="s3pill" style="cursor:pointer;color:#8a5a00;border-color:#f1c46b;background:#fff8e6" onclick="s3Ach()" title="'+esc(_ap.ach.title||'Full Sweep')+'">'+esc(_ap.ach.title||'Full Sweep')+(((_ap.ach.list?_ap.ach.list.length:_ap.ach.t)|0)>1?(' \u00d7'+((_ap.ach.list?_ap.ach.list.length:_ap.ach.t)|0)):'')+'</button>'}catch(e){}
  setTimeout(()=>ach.check(),50);if(window.s3Game)xp+='<button class="s3pill" style="cursor:pointer" onclick="s3Game.open()">🎮</button><button class="s3pill" style="cursor:pointer" onclick="s3Game.place()">🧭 Level</button>';c.innerHTML=xp+'<span class="s3pill">'+(isTeacher()?'👩‍🏫 Teacher':'🎓 '+esc(SESS.name))+'</span><button class="s3pill" onclick="s3Logout()" style="cursor:pointer">Log out</button>'}
 try{window.refreshChip=refreshChip}catch(e){}
 /* v131 (batch 1): the single source of tabs. Home is student-only; every nav surface
@@ -12834,7 +12834,16 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
   function isSolved(q){ try{ return !!(q&&state&&state.userAnswers&&state.userAnswers[q.id]!==undefined); }catch(e){ return false; } }
   function nextUn(L,from,dir){ if(!L||!L.length) return -1; for(var i=from+dir;i>=0&&i<L.length;i+=dir){ if(!isSolved(L[i])) return i; } return -1; }
   function stepTo(dir){ var L=questions(); if(!L||!L.length) return; if(!skipSolved()){ var j=idx+dir; if(j<0||j>=L.length) return; go(j); return; } var k=nextUn(L,idx,dir); if(k>=0) go(k); }
-  var TITLE='Full Sweep';
+  var LADDER=['Full Sweep','Second Wind','Grand Sweep'];
+  function titleFor(n){ return LADDER[Math.min(Math.max(n|0,1),LADDER.length)-1]; }
+  function achList(a){
+    if(!a) return [];
+    if(a.list&&a.list.length) return a.list;
+    var out=[],t=(a.t|0);
+    for(var i=1;i<=t;i++) out.push({n:i,title:titleFor(i),at:(i===t?(a.at||0):0)});
+    return out;
+  }
+  function fmtDate(ts){ try{ if(!ts) return ''; var d=new Date(ts); return d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}); }catch(e){ return ''; } }
   var TROPHY='<svg viewBox="0 0 24 24" width="58" height="58" fill="currentColor" style="color:#c08a00;display:block;margin:0 auto" aria-hidden="true"><path d="M7.9 3.6h8.2v5.5a4.1 4.1 0 0 1-8.2 0Z"/><path d="M11.2 12.9h1.6v3.1h-1.6Z"/><path d="M6.9 17.6h10.2v2.5H6.9Z"/><path d="M7.9 5.4H4.7v1.4a3.5 3.5 0 0 0 3.2 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M16.1 5.4h3.2v1.4a3.5 3.5 0 0 1-3.2 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
   var TROPHY_S='<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" style="color:#c08a00;display:inline-block;vertical-align:-5px" aria-hidden="true"><path d="M7.9 3.6h8.2v5.5a4.1 4.1 0 0 1-8.2 0Z"/><path d="M11.2 12.9h1.6v3.1h-1.6Z"/><path d="M6.9 17.6h10.2v2.5H6.9Z"/><path d="M7.9 5.4H4.7v1.4a3.5 3.5 0 0 0 3.2 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M16.1 5.4h3.2v1.4a3.5 3.5 0 0 1-3.2 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
   function fmtN(n){ try{ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','); }catch(e){ return String(n); } }
@@ -12842,9 +12851,13 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
   function bankDone(){ try{ var L=state.displayOrder||[]; if(!L.length) return false; for(var i=0;i<L.length;i++){ if(!state.userAnswers||state.userAnswers[L[i].id]===undefined) return false; } return true; }catch(e){ return false; } }
   function checkAward(){ try{
     if(!bankDone()) return null;
-    var p=S3.getProg(S3.SESS().id), a=p.ach||{t:0,title:TITLE,at:0,round:0,ar:-1};
+    var p=S3.getProg(S3.SESS().id), a=p.ach||{round:0,ar:-1};
+    try{ var sib=S3.ls.get('s3_prog_'+S3.SESS().id,null); if(sib&&sib.ach&&(sib.ach.round|0)===(a.round|0)&&(sib.ach.ar|0)===(sib.ach.round|0)){ a=sib.ach; p.ach=a; } }catch(e){}
     if((a.ar|0)===(a.round|0)) return a;
-    a.t=(a.t|0)+1; a.at=Date.now(); a.title=a.title||TITLE; a.ar=(a.round|0);
+    var list=achList(a), n=list.length+1;
+    if(n<=LADDER.length){ list.push({n:n,title:LADDER[n-1],at:Date.now()}); a.at=Date.now(); a.title=LADDER[n-1]; }
+    a.list=list; a.t=(a.t|0)+1;
+    a.ar=(a.round|0);
     p.ach=a; S3.saveProg(p);
     try{ if(window.S3CLOUD&&S3CLOUD.flush) S3CLOUD.flush(); }catch(e){}
     try{ (S3&&S3.refreshChip?S3.refreshChip:window.refreshChip)(); }catch(e){}
@@ -12854,15 +12867,17 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
   function rankNow(){ try{ var b=document.querySelector('#s3-chip .s3rk'); if(!b) return ''; var t=(b.textContent||'').replace(/\s+/g,' ').trim(); var m=/(\S+)\s(\S+)\s\u00b7\s\d+$/.exec(t); if(m) return m[2]; }catch(e){} return ''; }
   function wrongIn(L){ var n=0; try{ (L||[]).forEach(function(q){ var v=state.userAnswers?state.userAnswers[q.id]:undefined; if(v!==undefined&&v!==q.answer) n++; }); }catch(e){} return n; }
   function doneHtml(L){
-    var a=achOf(), xp=xpNow(), rk=rankNow(), wn=wrongIn(L);
+    var a=achOf(), list=achList(a), xp=xpNow(), rk=rankNow(), wn=wrongIn(L);
     var h='<div class="qb3-fin">';
-    h+=(a&&a.t)?('<div class="qb3-fin-tr">'+TROPHY+'</div>'):'<div class="qb3-fin-ck">\u2713</div>';
+    h+=list.length?('<div class="qb3-fin-tr">'+TROPHY+'</div>'):'<div class="qb3-fin-ck">\u2713</div>';
     h+='<div class="qb3-fin-h">You finished all '+fmtN(L.length)+' questions in this filter.</div>';
     h+='<div class="qb3-fin-s">Nothing left unanswered here.</div>';
-    if(a&&a.t){
-      h+='<div class="qb3-fin-trophy"><div class="qb3-fin-ti">'+TROPHY_S+(a.t>1?(' \u00d7'+a.t):'')+'</div><div class="qb3-fin-tn">'+(a.title||TITLE)+'</div><div class="qb3-fin-td">Every question in the bank answered'+(a.t>1?(' \u00b7 trophy earned '+a.t+' times'):'')+'.</div></div>';
+    if(list.length){
+      var cur=list[list.length-1], fresh=(Date.now()-(cur.at||0))<120000;
+      h+='<div class="qb3-fin-trophy"><div class="qb3-fin-ti">'+TROPHY_S+'</div><div class="qb3-fin-tn">'+cur.title+'</div><div class="qb3-fin-td">Trophy '+cur.n+' of '+LADDER.length+(fresh?' \u00b7 earned just now':(' \u00b7 earned '+(fmtDate(cur.at)||'earlier')))+'</div></div>';
+      if(!fresh&&cur.n>=LADDER.length) h+='<div class="qb3-fin-next">That is the highest trophy there is.</div>';
     } else {
-      h+='<div class="qb3-fin-next">Clear every question in the bank to earn the '+TITLE+' trophy.</div>';
+      h+='<div class="qb3-fin-next">Clear every question in the bank to earn the '+LADDER[0]+' trophy.</div>';
     }
     h+='<div class="qb3-fin-keep">Your XP and level stay exactly as they are: <b>'+xp+' XP</b>'+(rk?(' \u00b7 '+rk):'')+'.</div>';
     h+='<div class="qb3-fin-btns">';
@@ -12898,7 +12913,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
     try{
       state.userAnswers={}; state.srsMap={};
       var p=S3.getProg(S3.SESS().id);
-      p.ach=p.ach||{t:0,title:TITLE,at:0,round:0,ar:-1};
+      p.ach=p.ach||{round:0,ar:-1};
       p.ach.round=(p.ach.round|0)+1;
       S3.saveProg(p);
       confirmOpen=false; seeded=false; idx=0;
@@ -12908,6 +12923,40 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
       try{refreshChip()}catch(e){}
       return true;
     }catch(e){ return false; }
+  }
+  function shelfHtml(){
+    var a=achOf(), list=achList(a);
+    var h='<div class="qb3-fin-shelf"><div class="qb3-fin-shelfh">Trophies</div>';
+    if(!list.length){
+      h+='<div class="qb3-fin-shelf0">No trophies yet. Clear every question in the bank to earn the first one.</div>';
+    }else{
+      h+='<div class="qb3-fin-shelfrow">';
+      for(var i=0;i<LADDER.length;i++){
+        var t=list[i];
+        h+='<div class="qb3-fin-shelf1'+(t?'':' locked')+'">'
+          +(t?TROPHY_S:'<span class="qb3-fin-shelflock">?</span>')
+          +'<b>'+(t?t.title:titleFor(i+1))+'</b>'
+          +'<span>'+(t?(fmtDate(t.at)||'earned'):'not earned yet')+'</span></div>';
+      }
+      h+='</div>';
+      if((a&&(a.t|0))>LADDER.length) h+='<div class="qb3-fin-shelf0">'+(a.t|0)+' full sweeps so far.</div>';
+    }
+    h+='</div>';
+    return h;
+  }
+  function injectShelf(){
+    try{
+      var sheet=null, c=document.getElementById('s3ach-x');
+      if(c&&c.parentNode&&c.parentNode.parentNode) sheet=c.parentNode.parentNode;
+      if(!sheet){
+        var all=document.querySelectorAll('div');
+        for(var i=0;i<all.length;i++){ var tx=(all[i].textContent||'').trim(); if(tx.length<400&&tx.indexOf('My rank and badges')===0){ sheet=all[i]; break; } }
+      }
+      if(!sheet||sheet.querySelector('.qb3-fin-shelf')) return;
+      var w=document.createElement('div'); w.innerHTML=shelfHtml();
+      var hdr=sheet.firstElementChild;
+      if(hdr&&hdr.nextSibling) sheet.insertBefore(w.firstChild,hdr.nextSibling); else sheet.appendChild(w.firstChild);
+    }catch(e){}
   }
   function render(){
     var L=questions(), host=$('qb3-focus-card');
@@ -12967,6 +13016,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
       if(sw&&!sw.__qb3f){ var w2=function(t){ var r=sw.apply(this,arguments); try{ if(t==='bank') apply(); }catch(e){} return r; }; w2.__qb3f=1; window.switchTab=w2; }
     }catch(e){}
   }
+  try{ var _a0=window.s3Ach; if(_a0&&!_a0.__qb3){ var _aw=function(){ var r=_a0.apply(this,arguments); try{ injectShelf(); }catch(e){} setTimeout(function(){try{injectShelf()}catch(e){}},60); return r; }; _aw.__qb3=1; window.s3Ach=_aw; } }catch(e){}
   try{ var _dc=document.createElement('style'); _dc.id='qb3-fin-css'; _dc.textContent='.qb3-fin{padding:26px 16px;text-align:center;background:#fff;border:1px solid var(--bd,#e5e7eb);border-radius:20px;white-space:normal;box-sizing:border-box;max-width:100%}'
   +'.qb3-fin-tr{font-size:52px;line-height:1}.qb3-fin-h{font-size:20px;font-weight:800;margin-top:8px;color:var(--tx,#111);line-height:1.3}'
   +'.qb3-fin-ck{width:56px;height:56px;border-radius:50%;background:#dcfce7;color:#15803d;font-size:30px;font-weight:900;line-height:56px;margin:0 auto}'
@@ -12981,6 +13031,16 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
   +'.qb3-fin-b1{background:var(--ac,#2563eb);color:#fff}.qb3-fin-b2{background:#fff;color:#b91c1c;border-color:#fca5a5}'
   +'.qb3-fin-foot{font-size:11.5px;color:var(--mu,#6b7280);margin-top:12px;line-height:1.55;max-width:360px;margin-left:auto;margin-right:auto}'
   +'.qb3-fin-warn{font-size:13px;color:#7f1d1d;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:11px 13px;margin:12px auto 0;text-align:left;line-height:1.55;max-width:360px}'
+  +'.qb3-fin-shelf{margin:10px 0 14px;border:1px solid #f1c46b;background:#fffdf6;border-radius:14px;padding:10px;text-align:left}'
+  +'.qb3-fin-shelfh{font-weight:900;font-size:11.5px;color:#8a5a00;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}'
+  +'.qb3-fin-shelfrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}'
+  +'.qb3-fin-shelf1{border:1px solid #f1c46b;background:#fff8e6;border-radius:12px;padding:8px 5px;text-align:center}'
+  +'.qb3-fin-shelf1.locked{border-color:#e5e7eb;background:#f9fafb;opacity:.65}'
+  +'.qb3-fin-shelf1 b{display:block;font-size:11.5px;margin-top:2px;color:#7a4f00;line-height:1.25}'
+  +'.qb3-fin-shelf1 span{display:block;font-size:10px;color:#8a6a2a;margin-top:2px;line-height:1.25}'
+  +'.qb3-fin-shelf1.locked b{color:#6b7280}.qb3-fin-shelf1.locked span{color:#9ca3af}'
+  +'.qb3-fin-shelflock{display:inline-block;width:26px;height:26px;line-height:26px;border-radius:50%;background:#e5e7eb;color:#9ca3af;font-weight:900}'
+  +'.qb3-fin-shelf0{font-size:11.5px;color:#8a6a2a;margin-top:8px;line-height:1.45}'
   ; document.head.appendChild(_dc); }catch(e){}
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(boot,0)}); else setTimeout(boot,0);
 })();
@@ -14761,7 +14821,7 @@ function renderHome(){
   cont='<button type="button" class="s3h-cont-bar" id="s3h-review"><span style="min-width:0">'
    +'<span class="eb">All questions answered</span>'
    +'<span class="q">Review my weak points</span>'
-   +'<span class="qm">'+(function(){try{var _ss=(window.S3&&window.S3.SESS)?window.S3.SESS():null;var _a=_ss?((window.S3.getProg(_ss.id)||{}).ach||null):null;if(_a&&_a.t)return '<b style="color:#8a5a00">'+String(_a.title||'Full Sweep').replace(/</g,'&lt;')+'</b> \u00b7 trophy earned'+(_a.t>1?(' \u00d7'+_a.t):'');}catch(e){}return 'Keep them fresh so they stick'})()+'</span></span>'
+   +'<span class="qm">'+(function(){try{var _ss=(window.S3&&window.S3.SESS)?window.S3.SESS():null;var _a=_ss?((window.S3.getProg(_ss.id)||{}).ach||null):null;if(_a&&_a.t)return '<b style="color:#8a5a00">'+String(_a.title||'Full Sweep').replace(/</g,'&lt;')+'</b> \u00b7 trophy earned'+(((_a.list?_a.list.length:_a.t)|0)>1?(' \u00d7'+((_a.list?_a.list.length:_a.t)|0)):'');}catch(e){}return 'Keep them fresh so they stick'})()+'</span></span>'
    +'<span class="s3h-play">'+icoFill('play',18)+'</span></button>';
  }else{
   cont='<div class="s3h-card"><div class="s3h-muted">Your questions are loading…</div></div>';
