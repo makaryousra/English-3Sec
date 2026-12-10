@@ -6142,7 +6142,7 @@ const LC=(x,f)=>{try{let n=0;(x.p.log||[]).forEach(e=>{if(f(e))n++});return n}ca
 ['sh','🎯','Sharpshooter','90% accuracy after 20 answers',x=>x.att>=20&&x.acc>=90],['ace','🧠','Accuracy Ace','85% accuracy after 100 answers',x=>x.att>=100&&x.acc>=85],
 ['m10','🌟','Mastery 10','Master 10 questions',x=>x.mastered>=10],['m25','🏆','Master','Master 25 questions',x=>x.mastered>=25],['m50','🎓','Grand Master','Master 50 questions',x=>x.mastered>=50],
 ['a100','📚','Bookworm','Answer 100 questions',x=>x.att>=100],['a300','📖','Scholar','Answer 300 questions',x=>x.att>=300],['a600','🦉','Wise Owl','Answer 600 questions',x=>x.att>=600],
-['x500','⭐','2,500 XP','Earn 2,500 XP',x=>x.xp>=2500],['x1000','✨','5,000 XP','Earn 5,000 XP. Serious business.',x=>x.xp>=5000],['x2500','🌠','12,500 XP','Earn 12,500 XP.',x=>x.xp>=12500],['x5000','⭐','25,000 XP','Earn 25,000 XP.',x=>x.xp>=25000],['x10000','💫','50,000 XP','Earn 50,000 XP. Mythic territory.',x=>x.xp>=50000],['x25000','🌠','125,000 XP','Earn 125,000 XP.',x=>x.xp>=125000],['x50000','🌌','250,000 XP','Earn 250,000 XP. Beyond mythic.',x=>x.xp>=250000],['a1000','🐝','Busy Bee','Answer 1,000 questions.',x=>x.att>=1000],['a2500','🦾','The Machine','Answer 2,500 questions. Are you human?',x=>x.att>=2500],['a5000','🏭','Question Factory','Answer 15,000 questions. Wow.',x=>x.att>=15000],['s30','☄️','Streak 30','30 correct answers in a row.',x=>x.best>=30],['s50','💥','Streak 50','50 correct in a row. Unstoppable.',x=>x.best>=50],['s100','🧨','Streak 100','100 correct in a row. Call the news.',x=>x.best>=100],['d30','📆','Monthly Habit','Practise 30 days in a row.',x=>x.ds>=30],['d60','🗓️','Two Months Strong','Practise 60 days in a row.',x=>x.ds>=60],['d100','🛡️','Centurion','Practise 100 days in a row. Legend behavior.',x=>x.ds>=100],['m100','💪','Mastery 100','Master 100 questions.',x=>x.mastered>=100],['m250','🧗','Mastery 250','Master 250 questions.',x=>x.mastered>=250],['m500','🏔️','Mastery 1,500','Master 1,500 questions. The mountain is yours.',x=>x.mastered>=1500],['ls50','🎧','Listening Hero','Answer 50 listening questions.',x=>LC(x,e=>e.k==='ls')>=50],['ls150','🎼','Listening Legend','Answer 450 listening questions. Ears of steel.',x=>LC(x,e=>e.k==='ls')>=450],['sp25','🎤','Speaking Star','Practise speaking 25 times.',x=>LC(x,e=>e.c==='Speaking')>=25],['sp75','📢','Speaking Legend','Practise speaking 225 times. Loud and proud.',x=>LC(x,e=>e.c==='Speaking')>=225],['rd10','📖','Reading Machine','Finish 10 reading passages.',x=>LC(x,e=>String(e.c||'').indexOf('Reading:')===0)>=10],['rd30','📚','Library Lion','Finish 90 reading passages.',x=>LC(x,e=>String(e.c||'').indexOf('Reading:')===0)>=90],['wr10','✍️','Writer','Finish 10 writing tasks.',x=>LC(x,e=>String(e.c||'').indexOf('Writing')===0)>=10],['wr30','🖋️','Author','Finish 90 writing tasks. Shakespeare is watching.',x=>LC(x,e=>String(e.c||'').indexOf('Writing')===0)>=90],['tr50','🌐','Translator','Finish 50 translations.',x=>LC(x,e=>e.k==='tr')>=50],['tr150','🗺️','Translation Legend','Finish 450 translations.',x=>LC(x,e=>e.k==='tr')>=450],['rw50','✏️','Rewriter','Finish 50 rewrites.',x=>LC(x,e=>e.k==='rw')>=50],['rw150','📝','Rewrite Legend','Finish 450 rewrites.',x=>LC(x,e=>e.k==='rw')>=450],['g20','🎮','Gamer','Play 20 games.',x=>LC(x,e=>e.c==='Game')>=20],['g60','🕹️','Game Boss','Play 180 games. It is still studying, trust us.',x=>LC(x,e=>e.c==='Game')>=180],['q10','⚡','Quick 5 Fan','Finish Quick 5 ten times.',x=>LC(x,e=>e.c==='Quick 5')>=10],['q30','🌩️','Quick 5 Addict','Finish Quick 5 ninety times.',x=>LC(x,e=>e.c==='Quick 5')>=90],['ex5','🧪','Exam Taker','Finish 5 mock exams.',x=>((x.p.exams||[]).length>=5)],['ex15','🎓','Exam Veteran','Finish 15 mock exams. The exam fears you.',x=>((x.p.exams||[]).length>=15)],['night','🦉','Night Owl','Answer 10 questions after midnight.',x=>HR(x,0,5)>=10],['early','🌅','Early Bird','Answer 10 questions before 7 AM.',x=>HR(x,5,7)>=10],['comeback','🔁','Comeback Kid','Come back after 2 weeks away. Welcome back.',GAP14],['wxp1000','🚀','Weekly 1,000','Earn 1,000 XP in one week.',x=>(x.wxp||0)>=1000],['wxp2500','🛸','Weekly 2,500','Earn 2,500 XP in one week. Alien level.',x=>(x.wxp||0)>=2500],['scout','🗺️','Site Scout','Finish the welcome quest',x=>((x.p&&x.p.log)||[]).some(e=>e.c==='Quest complete')]];
+['x500','⭐','2,500 XP','Earn 2,500 XP',x=>x.xp>=2500],['x1000','✨','5,000 XP','Earn 5,000 XP. Serious business.',x=>x.xp>=5000],['x2500','🌠','12,500 XP','Earn 12,500 XP.',x=>x.xp>=12500],['x5000','⭐','25,000 XP','Earn 25,000 XP.',x=>x.xp>=25000],['x10000','💫','50,000 XP','Earn 50,000 XP. Mythic territory.',x=>x.xp>=50000],['x25000','🌠','125,000 XP','Earn 125,000 XP.',x=>x.xp>=125000],['x50000','🌌','250,000 XP','Earn 250,000 XP. Beyond mythic.',x=>x.xp>=250000],['a1000','🐝','Busy Bee','Answer 1,000 questions.',x=>x.att>=1000],['a2500','🦾','The Machine','Answer 2,500 questions. Are you human?',x=>x.att>=2500],['a5000','🏭','Question Factory','Answer 15,000 questions. Wow.',x=>x.att>=15000],['s30','☄️','Streak 30','30 correct answers in a row.',x=>x.best>=30],['s50','💥','Streak 50','50 correct in a row. Unstoppable.',x=>x.best>=50],['s100','🧨','Streak 100','100 correct in a row. Call the news.',x=>x.best>=100],['d30','📆','Monthly Habit','Practise 30 days in a row.',x=>x.ds>=30],['d60','🗓️','Two Months Strong','Practise 60 days in a row.',x=>x.ds>=60],['d100','🛡️','Centurion','Practise 100 days in a row. Legend behavior.',x=>x.ds>=100],['m100','💪','Mastery 100','Master 100 questions.',x=>x.mastered>=100],['m250','🧗','Mastery 250','Master 250 questions.',x=>x.mastered>=250],['m500','🏔️','Mastery 1,500','Master 1,500 questions. The mountain is yours.',x=>x.mastered>=1500],['ls50','🎧','Listening Hero','Answer 50 listening questions.',x=>LC(x,e=>e.k==='ls')>=50],['ls150','🎼','Listening Legend','Answer 450 listening questions. Ears of steel.',x=>LC(x,e=>e.k==='ls')>=450],['sp25','🎤','Speaking Star','Practise speaking 25 times.',x=>LC(x,e=>e.c==='Speaking')>=25],['sp75','📢','Speaking Legend','Practise speaking 225 times. Loud and proud.',x=>LC(x,e=>e.c==='Speaking')>=225],['rd10','📖','Reading Machine','Finish 10 reading passages.',x=>LC(x,e=>String(e.c||'').indexOf('Reading:')===0)>=10],['rd30','📚','Library Lion','Finish 90 reading passages.',x=>LC(x,e=>String(e.c||'').indexOf('Reading:')===0)>=90],['wr10','✍️','Writer','Finish 10 writing tasks.',x=>LC(x,e=>String(e.c||'').indexOf('Writing')===0)>=10],['wr30','🖋️','Author','Finish 90 writing tasks. Shakespeare is watching.',x=>LC(x,e=>String(e.c||'').indexOf('Writing')===0)>=90],['tr50','🌐','Translator','Finish 50 translations.',x=>LC(x,e=>e.k==='tr')>=50],['tr150','🗺️','Translation Legend','Finish 450 translations.',x=>LC(x,e=>e.k==='tr')>=450],['rw50','✏️','Rewriter','Finish 50 rewrites.',x=>LC(x,e=>e.k==='rw')>=50],['rw150','📝','Rewrite Legend','Finish 450 rewrites.',x=>LC(x,e=>e.k==='rw')>=450],['g20','🎮','Gamer','Play 20 games.',x=>LC(x,e=>e.c==='Game')>=20],['g60','🕹️','Game Boss','Play 180 games. It is still studying, trust us.',x=>LC(x,e=>e.c==='Game')>=180],['q10','⚡','Quick 5 Fan','Finish Quick 5 ten times.',x=>LC(x,e=>e.c==='Quick 5')>=10],['q30','🌩️','Quick 5 Addict','Finish Quick 5 ninety times.',x=>LC(x,e=>e.c==='Quick 5')>=90],['ex5','🧪','Exam Taker','Finish 5 mock exams.',x=>((x.p.exams||[]).length>=5)],['ex15','🎓','Exam Veteran','Finish 15 mock exams. The exam fears you.',x=>((x.p.exams||[]).length>=15)],['night','🦉','Night Owl','Answer 10 questions after midnight.',x=>HR(x,0,5)>=10],['early','🌅','Early Bird','Answer 10 questions before 7 AM.',x=>HR(x,5,7)>=10],['comeback','🔁','Comeback Kid','Come back after 2 weeks away. Welcome back.',GAP14],['wxp1000','🚀','Weekly 1,000','Earn 1,000 XP in one week.',x=>(x.wxp||0)>=1000],['wxp2500','🛸','Weekly 2,500','Earn 2,500 XP in one week. Alien level.',x=>(x.wxp||0)>=2500],['scout','🗺️','Site Scout','Finish the welcome quest',x=>((x.p&&x.p.log)||[]).some(e=>e.c==='Quest complete')],['bankdone','\uD83C\uDFC6','Full Sweep','Clear every question in the bank',x=>!!(x.p&&x.p.ach&&x.p.ach.t)]];
 const badges=x=>BDG.filter(b=>b[4](x)).map(b=>b[1]+' '+b[2]);
 const ach=(function(){const sk=id=>'s3ach_'+id;
  function pop(ic,t,s){const o=document.createElement('div');o.style.cssText='position:fixed;left:50%;top:18%;transform:translateX(-50%) scale(.6);z-index:99999;background:var(--surf,#fff);color:var(--tx,#111);border:2px solid var(--ac,#4f46e5);border-radius:20px;padding:18px 26px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35);opacity:0;transition:all .35s cubic-bezier(.3,1.6,.5,1);max-width:86vw';o.innerHTML='<div style="font-size:46px">'+ic+'</div><div style="font-weight:800;font-size:17px">'+esc(t)+'</div><div style="font-size:13px;opacity:.75">'+esc(s)+'</div>';document.body.appendChild(o);requestAnimationFrame(()=>{o.style.opacity=1;o.style.transform='translateX(-50%) scale(1)'});setTimeout(()=>{o.style.opacity=0;setTimeout(()=>o.remove(),400)},3200);o.onclick=()=>o.remove()}
@@ -6167,7 +6167,9 @@ const ago=t=>{if(!t)return'never';const m=(Date.now()-t)/6e4;return m<2?'just no
 function refreshChip(){try{document.body.classList.toggle('s3-teacher',!!(SESS&&isTeacher()))}catch(e){}
  const c=$('s3-chip');if(!c)return;if(!SESS){c.innerHTML='';return}
  let xp='';if(isStudent()){const p=getProg(SESS.id);const _tx=(p.xp||0)+((window.S3CLOUD&&S3CLOUD.tp)?S3CLOUD.tp(SESS.id).t:0),rk=rankOf(_tx);xp='<button class="s3pill s3rk" style="cursor:pointer" onclick="s3Ach()">'+(p.avatar||'🙂')+' '+rk.ic+' '+rk.n+' · '+_tx+'</button><span class="s3pill">🔥 '+(state.streak||0)+'</span>'}
+ try{const _ap=getProg(SESS.id);if(_ap.ach&&_ap.ach.t)xp+='<button class="s3pill" style="cursor:pointer;color:#8a5a00;border-color:#f1c46b;background:#fff8e6" onclick="s3Ach()" title="'+esc(_ap.ach.title||'Full Sweep')+'">'+esc(_ap.ach.title||'Full Sweep')+(_ap.ach.t>1?(' \u00d7'+_ap.ach.t):'')+'</button>'}catch(e){}
  setTimeout(()=>ach.check(),50);if(window.s3Game)xp+='<button class="s3pill" style="cursor:pointer" onclick="s3Game.open()">🎮</button><button class="s3pill" style="cursor:pointer" onclick="s3Game.place()">🧭 Level</button>';c.innerHTML=xp+'<span class="s3pill">'+(isTeacher()?'👩‍🏫 Teacher':'🎓 '+esc(SESS.name))+'</span><button class="s3pill" onclick="s3Logout()" style="cursor:pointer">Log out</button>'}
+try{window.refreshChip=refreshChip}catch(e){}
 /* v131 (batch 1): the single source of tabs. Home is student-only; every nav surface
    (top strip, drawer, mobile bar) renders from this one list. */
 const TABS=['home','bank','quiz','read','write','exam','play','listen','notebook','srs','reference','worksheet','add','board','report','students','attend','track','dash'];
@@ -12778,7 +12780,7 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
     for(var i=f;i<L.length;i++){ if(!state||!state.userAnswers||state.userAnswers[L[i].id]===undefined) return i; }
     return -1;
   }
-  var idx=0, seeded=false, lastSk=null, seededUa=null;
+  var idx=0, seeded=false, lastSk=null, seededUa=null, confirmOpen=false;
   function ensureUI(){
     var v=$('view-bank'); if(!v) return false;
     if(!$('qb3-focus')){
@@ -12832,6 +12834,81 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
   function isSolved(q){ try{ return !!(q&&state&&state.userAnswers&&state.userAnswers[q.id]!==undefined); }catch(e){ return false; } }
   function nextUn(L,from,dir){ if(!L||!L.length) return -1; for(var i=from+dir;i>=0&&i<L.length;i+=dir){ if(!isSolved(L[i])) return i; } return -1; }
   function stepTo(dir){ var L=questions(); if(!L||!L.length) return; if(!skipSolved()){ var j=idx+dir; if(j<0||j>=L.length) return; go(j); return; } var k=nextUn(L,idx,dir); if(k>=0) go(k); }
+  var TITLE='Full Sweep';
+  var TROPHY='<svg viewBox="0 0 24 24" width="58" height="58" fill="currentColor" style="color:#c08a00;display:block;margin:0 auto" aria-hidden="true"><path d="M7.9 3.6h8.2v5.5a4.1 4.1 0 0 1-8.2 0Z"/><path d="M11.2 12.9h1.6v3.1h-1.6Z"/><path d="M6.9 17.6h10.2v2.5H6.9Z"/><path d="M7.9 5.4H4.7v1.4a3.5 3.5 0 0 0 3.2 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M16.1 5.4h3.2v1.4a3.5 3.5 0 0 1-3.2 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  var TROPHY_S='<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" style="color:#c08a00;display:inline-block;vertical-align:-5px" aria-hidden="true"><path d="M7.9 3.6h8.2v5.5a4.1 4.1 0 0 1-8.2 0Z"/><path d="M11.2 12.9h1.6v3.1h-1.6Z"/><path d="M6.9 17.6h10.2v2.5H6.9Z"/><path d="M7.9 5.4H4.7v1.4a3.5 3.5 0 0 0 3.2 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M16.1 5.4h3.2v1.4a3.5 3.5 0 0 1-3.2 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  function fmtN(n){ try{ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','); }catch(e){ return String(n); } }
+  function achOf(){ try{ var p=S3.getProg(S3.SESS().id); return p.ach||null; }catch(e){ return null; } }
+  function bankDone(){ try{ var L=state.displayOrder||[]; if(!L.length) return false; for(var i=0;i<L.length;i++){ if(!state.userAnswers||state.userAnswers[L[i].id]===undefined) return false; } return true; }catch(e){ return false; } }
+  function checkAward(){ try{
+    if(!bankDone()) return null;
+    var p=S3.getProg(S3.SESS().id), a=p.ach||{t:0,title:TITLE,at:0,round:0,ar:-1};
+    if((a.ar|0)===(a.round|0)) return a;
+    a.t=(a.t|0)+1; a.at=Date.now(); a.title=a.title||TITLE; a.ar=(a.round|0);
+    p.ach=a; S3.saveProg(p);
+    try{ if(window.S3CLOUD&&S3CLOUD.flush) S3CLOUD.flush(); }catch(e){}
+    try{ (S3&&S3.refreshChip?S3.refreshChip:window.refreshChip)(); }catch(e){}
+    return a;
+  }catch(e){ return null; } }
+  function xpNow(){ try{ var p=S3.getProg(S3.SESS().id); return (p.xp||0)+((window.S3CLOUD&&S3CLOUD.tp)?(S3CLOUD.tp(S3.SESS().id).t||0):0); }catch(e){ return 0; } }
+  function rankNow(){ try{ var b=document.querySelector('#s3-chip .s3rk'); if(!b) return ''; var t=(b.textContent||'').replace(/\s+/g,' ').trim(); var m=/(\S+)\s(\S+)\s\u00b7\s\d+$/.exec(t); if(m) return m[2]; }catch(e){} return ''; }
+  function wrongIn(L){ var n=0; try{ (L||[]).forEach(function(q){ var v=state.userAnswers?state.userAnswers[q.id]:undefined; if(v!==undefined&&v!==q.answer) n++; }); }catch(e){} return n; }
+  function doneHtml(L){
+    var a=achOf(), xp=xpNow(), rk=rankNow(), wn=wrongIn(L);
+    var h='<div class="qb3-fin">';
+    h+=(a&&a.t)?('<div class="qb3-fin-tr">'+TROPHY+'</div>'):'<div class="qb3-fin-ck">\u2713</div>';
+    h+='<div class="qb3-fin-h">You finished all '+fmtN(L.length)+' questions in this filter.</div>';
+    h+='<div class="qb3-fin-s">Nothing left unanswered here.</div>';
+    if(a&&a.t){
+      h+='<div class="qb3-fin-trophy"><div class="qb3-fin-ti">'+TROPHY_S+(a.t>1?(' \u00d7'+a.t):'')+'</div><div class="qb3-fin-tn">'+(a.title||TITLE)+'</div><div class="qb3-fin-td">Every question in the bank answered'+(a.t>1?(' \u00b7 trophy earned '+a.t+' times'):'')+'.</div></div>';
+    } else {
+      h+='<div class="qb3-fin-next">Clear every question in the bank to earn the '+TITLE+' trophy.</div>';
+    }
+    h+='<div class="qb3-fin-keep">Your XP and level stay exactly as they are: <b>'+xp+' XP</b>'+(rk?(' \u00b7 '+rk):'')+'.</div>';
+    h+='<div class="qb3-fin-btns">';
+    if(wn>0) h+='<button type="button" class="qb3-fin-b1" id="qb3-redo">Redo only the '+wn+' I got wrong</button>';
+    h+='<button type="button" class="qb3-fin-b2" id="qb3-restart">Start the whole bank again</button>';
+    h+='</div>';
+    h+='<div class="qb3-fin-foot">'+(wn>0?('Redo brings back the '+wn+' question'+(wn===1?'':'s')+' you answered incorrectly in this filter; the rest stay solved. '):'A perfect run: nothing wrong in this filter. ')+'Starting the bank again clears every answer and starts you at question 1.</div>';
+    h+='</div>';
+    return h;
+  }
+  function confirmHtml(){
+    var total=(state.displayOrder||[]).length;
+    return '<div class="qb3-fin">'
+      +'<div class="qb3-fin-tr">\u26A0\uFE0F</div>'
+      +'<div class="qb3-fin-h">Start the whole bank again?</div>'
+      +'<div class="qb3-fin-warn">This clears your answers on all '+fmtN(total)+' questions and starts you again at question 1. Review my mistakes and Mastery will start empty, because they are built from those answers.<br><br>Your XP and level stay exactly as they are. This cannot be undone.</div>'
+      +'<div class="qb3-fin-btns"><button type="button" class="qb3-fin-b2" id="qb3-yes">Yes, start the bank again</button><button type="button" class="qb3-fin-b1" id="qb3-cancel">Cancel</button></div>'
+      +'</div>';
+  }
+  function redoWrong(){
+    try{
+      var L=questions(), n=0;
+      (L||[]).forEach(function(q){ var v=state.userAnswers?state.userAnswers[q.id]:undefined; if(v!==undefined&&v!==q.answer){ delete state.userAnswers[q.id]; n++; } });
+      if(!n) return 0;
+      confirmOpen=false; seeded=false; idx=0;
+      try{saveState()}catch(e){}
+      try{if(window.refreshAll)refreshAll()}catch(e){}
+      render();
+      return n;
+    }catch(e){ return -1; }
+  }
+  function fullRestart(){
+    try{
+      state.userAnswers={}; state.srsMap={};
+      var p=S3.getProg(S3.SESS().id);
+      p.ach=p.ach||{t:0,title:TITLE,at:0,round:0,ar:-1};
+      p.ach.round=(p.ach.round|0)+1;
+      S3.saveProg(p);
+      confirmOpen=false; seeded=false; idx=0;
+      try{saveState()}catch(e){}
+      try{if(window.refreshAll)refreshAll()}catch(e){}
+      render();
+      try{refreshChip()}catch(e){}
+      return true;
+    }catch(e){ return false; }
+  }
   function render(){
     var L=questions(), host=$('qb3-focus-card');
     if(!host) return;
@@ -12841,11 +12918,20 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
     var sk=sessKey(); if(sk!==lastSk){ lastSk=sk; seeded=false; idx=0; }
     if(!seeded){ seeded=true; seededUa=uaNow; var fu=firstUnanswered(L,cpOf()); idx=fu>-1?fu:0; }
     idx=Math.max(0,Math.min(idx,L.length-1));
+    var skp=skipSolved(), allDone=skp&&nextUn(L,-1,1)<0;
+    if(allDone){
+      if(!confirmOpen) checkAward();
+      host.innerHTML=confirmOpen?confirmHtml():doneHtml(L);
+      $('qb3-fcount').textContent='All '+fmtN(L.length)+' answered in this filter';
+      $('qb3-fmid').textContent=L.length+' / '+L.length;
+      $('qb3-fprev').disabled=true;
+      $('qb3-fnext').disabled=true;
+      return;
+    }
     var q=L[idx];
     try{if(window.S3A&&S3A.useUnit)S3A.useUnit(q.unit!=null?q.unit:q.u)}catch(e){}
     host.innerHTML=buildQuestionCardHTML(q, idx+1, false, false);
-    var skp=skipSolved(), allDone=skp&&nextUn(L,-1,1)<0;
-    $('qb3-fcount').textContent=allDone?('All '+L.length+' answered in this filter'):('Question '+(idx+1)+' of '+L.length);
+    $('qb3-fcount').textContent='Question '+(idx+1)+' of '+L.length;
     $('qb3-fmid').textContent=(idx+1)+' / '+L.length;
     $('qb3-fprev').disabled=skp?(nextUn(L,idx,-1)<0):(idx===0);
     $('qb3-fnext').disabled=skp?(nextUn(L,idx,1)<0):(idx>=L.length-1);
@@ -12855,6 +12941,10 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
   document.addEventListener('click',function(e){
     var b=e.target.closest?e.target.closest('.qb3-vt button'):null;
     if(b){ e.preventDefault(); setMode(b.getAttribute('data-v')); if(getMode()==='focus'){ seeded=false; render(); } return; }
+    if(e.target.closest && e.target.closest('#qb3-redo')){ e.preventDefault(); redoWrong(); return; }
+    if(e.target.closest && e.target.closest('#qb3-restart')){ e.preventDefault(); confirmOpen=true; render(); return; }
+    if(e.target.closest && e.target.closest('#qb3-cancel')){ e.preventDefault(); confirmOpen=false; render(); return; }
+    if(e.target.closest && e.target.closest('#qb3-yes')){ e.preventDefault(); fullRestart(); return; }
     if(e.target.closest && e.target.closest('#qb3-fnext')){ stepTo(1); return; }
     if(e.target.closest && e.target.closest('#qb3-fprev')){ stepTo(-1); return; }
     var cont=e.target.closest?e.target.closest('#qb3-cont'):null;
@@ -12877,6 +12967,21 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
       if(sw&&!sw.__qb3f){ var w2=function(t){ var r=sw.apply(this,arguments); try{ if(t==='bank') apply(); }catch(e){} return r; }; w2.__qb3f=1; window.switchTab=w2; }
     }catch(e){}
   }
+  try{ var _dc=document.createElement('style'); _dc.id='qb3-fin-css'; _dc.textContent='.qb3-fin{padding:26px 16px;text-align:center;background:#fff;border:1px solid var(--bd,#e5e7eb);border-radius:20px;white-space:normal;box-sizing:border-box;max-width:100%}'
+  +'.qb3-fin-tr{font-size:52px;line-height:1}.qb3-fin-h{font-size:20px;font-weight:800;margin-top:8px;color:var(--tx,#111);line-height:1.3}'
+  +'.qb3-fin-ck{width:56px;height:56px;border-radius:50%;background:#dcfce7;color:#15803d;font-size:30px;font-weight:900;line-height:56px;margin:0 auto}'
+  +'.qb3-fin-s{font-size:13px;color:var(--mu,#6b7280);margin-top:6px}'
+  +'.qb3-fin-next{font-size:12.5px;color:var(--mu,#6b7280);margin-top:10px}'
+  +'.qb3-fin-trophy{margin:14px auto 0;max-width:330px;border:1px solid #f1c46b;background:linear-gradient(180deg,#fffdf7,#fff3d6);border-radius:16px;padding:12px 10px}'
+  +'.qb3-fin-ti{font-size:26px;line-height:1.2}.qb3-fin-tn{font-size:20px;font-weight:900;color:#8a5a00;letter-spacing:.01em}'
+  +'.qb3-fin-td{font-size:11.5px;color:#8a6a2a;margin-top:3px}'
+  +'.qb3-fin-keep{margin-top:14px;font-size:13px;color:var(--tx,#111);background:var(--acs,#f3f4f6);border-radius:12px;padding:9px 12px;display:inline-block;line-height:1.45}'
+  +'.qb3-fin-btns{display:flex;flex-direction:column;gap:9px;margin:16px auto 0;max-width:360px}'
+  +'.qb3-fin-b1,.qb3-fin-b2{border-radius:14px;padding:13px 16px;font-weight:800;font-size:14.5px;cursor:pointer;border:1px solid var(--ac,#2563eb);font-family:inherit}'
+  +'.qb3-fin-b1{background:var(--ac,#2563eb);color:#fff}.qb3-fin-b2{background:#fff;color:#b91c1c;border-color:#fca5a5}'
+  +'.qb3-fin-foot{font-size:11.5px;color:var(--mu,#6b7280);margin-top:12px;line-height:1.55;max-width:360px;margin-left:auto;margin-right:auto}'
+  +'.qb3-fin-warn{font-size:13px;color:#7f1d1d;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:11px 13px;margin:12px auto 0;text-align:left;line-height:1.55;max-width:360px}'
+  ; document.head.appendChild(_dc); }catch(e){}
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(boot,0)}); else setTimeout(boot,0);
 })();
 </script>
@@ -14656,7 +14761,7 @@ function renderHome(){
   cont='<button type="button" class="s3h-cont-bar" id="s3h-review"><span style="min-width:0">'
    +'<span class="eb">All questions answered</span>'
    +'<span class="q">Review my weak points</span>'
-   +'<span class="qm">Keep them fresh so they stick</span></span>'
+   +'<span class="qm">'+(function(){try{var _ss=(window.S3&&window.S3.SESS)?window.S3.SESS():null;var _a=_ss?((window.S3.getProg(_ss.id)||{}).ach||null):null;if(_a&&_a.t)return '<b style="color:#8a5a00">'+String(_a.title||'Full Sweep').replace(/</g,'&lt;')+'</b> \u00b7 trophy earned'+(_a.t>1?(' \u00d7'+_a.t):'');}catch(e){}return 'Keep them fresh so they stick'})()+'</span></span>'
    +'<span class="s3h-play">'+icoFill('play',18)+'</span></button>';
  }else{
   cont='<div class="s3h-card"><div class="s3h-muted">Your questions are loading…</div></div>';
