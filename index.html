@@ -7050,10 +7050,10 @@ window.s3Picker={
  judge(kind,chosen){const cu=S.cur;if(!cu||cu.judged)return;cu.judged=1;const el=(Date.now()-cu.start)/1000;if(kind!=='to'&&el>TLIM){kind='to';chosen=-1;}const t=Math.min(TLIM,el);
   const mu=TIER[cu.tier||'m'].m,p=kind==='ok'?Math.round((10+10*Math.max(0,TLIM-t)/TLIM)*mu):kind==='part'?Math.round(5*mu):0;
   const aid='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k=key(cu.c,cu.name);S.pts[k]=(S.pts[k]||0)+p;
-  S.hist.push({c:cu.c,n:cu.name,p,kind,t:Math.round(t),qid:cu.qid,at:Date.now(),aid,uid:cu.uid,sid:cu.sid,k:cu.k,tier:cu.tier});if(S.hist.length>2000)S.hist=S.hist.slice(-2000);award({id:aid,uid:cu.uid,name:cu.name,n:p,t:Date.now(),q:cu.qid,wrong:(kind==='no'||kind==='to')&&(!cu.k||cu.k==='mcq')});
+  S.hist.push({c:cu.c,n:cu.name,p,kind,t:Math.round(t),qid:cu.qid,at:Date.now(),aid,uid:cu.uid,sid:cu.sid,k:cu.k,tier:cu.tier});if(S.hist.length>2000)S.hist=S.hist.slice(-2000);award({id:aid,uid:cu.uid,name:cu.name,n:p,t:Date.now(),cls:cu.c,q:cu.qid,wrong:(kind==='no'||kind==='to')&&(!cu.k||cu.k==='mcq')});
   const _q=getItem(cu.k,cu.qid);rev={name:cu.name,c:cu.c,qid:cu.qid,k:cu.k,tier:cu.tier,chosen,chosenTxt:(_q&&_q.options&&chosen>=0)?_q.options[chosen]:null,kind,p,t:Math.round(t)};S.cur=null;clearInterval(tick);save();s3Picker.render()},
- partly(){let PP;if(!rev||rev.kind!=='no')return;const h=S.hist[S.hist.length-1];if(!h||h.n!==rev.name)return;const k=key(rev.c,rev.name);S.pts[k]=(S.pts[k]||0)-h.p+(PP=Math.round(5*TIER[h.tier||'m'].m));const _d=PP-h.p;h.p=PP;if(h.aid&&h.uid)award({id:'p'+h.aid,uid:h.uid,name:h.n,n:_d,t:Date.now(),drop:h.aid});h.kind='part';rev.kind='part';rev.p=PP;save();s3Picker.render()},
- undo(){if(Date.now()-(window.__pkU||0)<900)return;window.__pkU=Date.now();const h=S.hist.pop();if(!h)return;if(h.aid&&h.uid)award({id:'u'+h.aid,uid:h.uid,name:h.n,n:-h.p,t:Date.now(),drop:h.aid,undo:1});const k=key(h.c,h.n);S.pts[k]=Math.max(0,(S.pts[k]||0)-h.p);try{if(window.s3Round&&h.sid)window.s3Round.unmark(h.c,h.sid)}catch(e){}S.cur=null;rev=null;msg='↩️ Undid: '+h.n+' ('+h.p+' pts)';save();s3Picker.render()},
+ partly(){let PP;if(!rev||rev.kind!=='no')return;const h=S.hist[S.hist.length-1];if(!h||h.n!==rev.name)return;const k=key(rev.c,rev.name);S.pts[k]=(S.pts[k]||0)-h.p+(PP=Math.round(5*TIER[h.tier||'m'].m));const _d=PP-h.p;h.p=PP;if(h.aid&&h.uid)award({id:'p'+h.aid,uid:h.uid,name:h.n,n:_d,t:Date.now(),cls:h.c,drop:h.aid});h.kind='part';rev.kind='part';rev.p=PP;save();s3Picker.render()},
+ undo(){if(Date.now()-(window.__pkU||0)<900)return;window.__pkU=Date.now();const h=S.hist.pop();if(!h)return;if(h.aid&&h.uid)award({id:'u'+h.aid,uid:h.uid,name:h.n,n:-h.p,t:Date.now(),cls:h.c,drop:h.aid,undo:1});const k=key(h.c,h.n);S.pts[k]=Math.max(0,(S.pts[k]||0)-h.p);try{if(window.s3Round&&h.sid)window.s3Round.unmark(h.c,h.sid)}catch(e){}S.cur=null;rev=null;msg='↩️ Undid: '+h.n+' ('+h.p+' pts)';save();s3Picker.render()},
  newQ(){if(!S.cur)return;const q=nextQ();if(!q)return;S.cur.qid=q.id;S.cur.k=q.k;S.cur.tier=(getItem(q.k,q.id)||{}).tier||'m';S.cur.start=Date.now();save();s3Picker.render()},
  resetRound(){if(!confirm('Start a new round for '+S.cls+'? Everyone present becomes available again (absent students stay out).'))return;try{if(window.s3Round)window.s3Round.reset(S.cls)}catch(e){}S.done[S.cls]=[];S.skip[S.cls]=[];S.cur=null;rev=null;save();s3Picker.render()},
  clearPts(keys){keys.forEach(k=>{delete S.pts[k]});save()},
@@ -8764,7 +8764,7 @@ const roster=()=>((window.S3&&S3.CLS&&S3.CLS().students)||[]).filter(s=>s&&s.nam
 function present(){const ab=new Set();try{(window.s3Att&&s3Att.absentNames?s3Att.absentNames():[]).forEach(n=>ab.add(n))}catch(e){}
  return roster().filter(s=>String(s.cls)===String(curCls())&&!ab.has(s.name)).sort((a,b)=>a.name.localeCompare(b.name))}
 async function aw(name,n,g){if(!n)return;try{const u=(window.s3Att&&s3Att.idOf)?s3Att.idOf(name):null;
- if(u&&window.S3CLOUD&&S3CLOUD.on&&S3CLOUD.award){await S3CLOUD.award({id:'g2'+(g?g+'_':'')+Date.now().toString(36)+Math.random().toString(36).slice(2,6),uid:u,name,n,t:Date.now()});S.toast('☁️ +'+n+' XP to '+name);try{window.s3Cheer&&s3Cheer.award(name,n,g)}catch(e){}}
+ if(u&&window.S3CLOUD&&S3CLOUD.on&&S3CLOUD.award){await S3CLOUD.award({id:'g2'+(g?g+'_':'')+Date.now().toString(36)+Math.random().toString(36).slice(2,6),uid:u,name,n,t:Date.now(),cls:curCls()});S.toast('☁️ +'+n+' XP to '+name);try{window.s3Cheer&&s3Cheer.award(name,n,g)}catch(e){}}
  else S.toast('Points stay on this device (offline).')}catch(e){S.toast('Could not save points for '+name)}}
 const lesEmpty=what=>'<div class="s3sub" style="padding:14px;text-align:center">No '+what+' for '+esc(lesLabel())+' yet. Pick another lesson above, or "All units".</div>';
 const lesHead=()=>'<div class="s3sub" style="margin-bottom:8px">📖 '+esc(lesLabel())+' · everything below is from this lesson only.</div>';
@@ -9269,7 +9269,7 @@ C.load=function(){return (S().isTeacher()||(window.S3_PREVIEW&&C.vTeacher&&C.vTe
 C.loadBoard=async function(){const CLS=S().CLS(),me=S().SESS();try{const q=await fb.F.getDocs(fb.F.collection(fb.db,'board'));const list=[];q.forEach(d=>{const x=d.data();if(me&&d.id===me.id)list.push({id:d.id,name:x.name,cls:x.cls});else list.push({id:d.id,name:x.name,cls:x.cls,sum:{xp:x.xp,wxp:x.wxp,cur:x.cur,best:x.best,ds:x.ds,acc:x.acc,att:x.att,mastered:x.mastered,last:x.last}})});
  CLS.students=list;loadedAt=Date.now()}catch(e){loadedAt=Date.now();S().toast(msg(e))}};
 C.loadTeacher=async function(){const CLS=S().CLS(),F=fb.F;try{const[ss,sc]=await Promise.all([F.getDocs(F.collection(fb.db,'students')),F.getDocs(F.collection(fb.db,'secrets'))]);const secs={};sc.forEach(d=>secs[d.id]=d.data());const list=[],mem={};
- ss.forEach(d=>{const x=d.data(),p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(x.prog,{}));p.note=x.note||'';mem['p'+d.id]=p;mem['b'+d.id]=parse(x.blob,{});mem['t'+d.id]=x.tpLog||{};const c=secs[d.id]||{};list.push({id:d.id,name:x.name,cls:x.cls,un:x.username||c.username||'',pw:c.pw||'',created:x.created||0})});
+ ss.forEach(d=>{const x=d.data(),p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(x.prog,{}));p.note=x.note||'';mem['p'+d.id]=p;mem['b'+d.id]=parse(x.blob,{});mem['t'+d.id]=x.tpLog||{};mem['k'+d.id]=x.pts||null;const c=secs[d.id]||{};list.push({id:d.id,name:x.name,cls:x.cls,un:x.username||c.username||'',pw:c.pw||'',created:x.created||0,pts:x.pts||null})});
  C.mem=mem;CLS.students=list;loadedAt=Date.now();syncPicker(list)}catch(e){loadedAt=Date.now();S().toast(msg(e))}};
 /* v82: READ-ONLY board sync data. Reads board docs and the full student records. Writes nothing. */
 C.syncRead=async function(){const F=fb.F;await C.loadTeacher();const q=await F.getDocs(F.collection(fb.db,'board'));const bd={};q.forEach(d=>{bd[d.id]=d.data()});
@@ -9322,7 +9322,7 @@ C.rename=async function(id){const CLS=S().CLS(),s=CLS.students.find(x=>x.id===id
  const F=fb.F;try{const b=F.writeBatch(fb.db);b.update(F.doc(fb.db,'students',id),{name:n});b.update(F.doc(fb.db,'board',id),{name:n});await b.commit();s.name=n;S().toast('Name changed to '+n)}catch(e){S().toast(msg(e))}
  await C.loadTeacher();C.renderStudents($('view-students'))};
 C.reset=async function(id){const s=S().CLS().students.find(x=>x.id===id);if(!s||!confirm('Reset all progress and XP for '+s.name+'? (Do it when the student is logged out.)'))return;const F=fb.F;
- try{await F.updateDoc(F.doc(fb.db,'students',id),{prog:EMPTYP,blob:'{}',updated:Date.now()});await F.updateDoc(F.doc(fb.db,'board',id),{xp:0,wxp:0,cur:0,best:0,ds:0,acc:0,att:0,mastered:0,last:0});S().toast('Progress reset')}catch(e){S().toast(msg(e))}
+ try{await F.updateDoc(F.doc(fb.db,'students',id),{prog:EMPTYP,blob:'{}',updated:Date.now(),tpLog:{},tmis:{},pts:{v:0,t:0,c:{},x:0,h:[]},pz:Date.now()});await F.updateDoc(F.doc(fb.db,'board',id),{xp:0,wxp:0,cur:0,best:0,ds:0,acc:0,att:0,mastered:0,last:0});S().toast('Progress reset')}catch(e){S().toast(msg(e))}
  await C.loadTeacher();C.renderStudents($('view-students'))};
 C.remove=async function(id){const s=S().CLS().students.find(x=>x.id===id);if(!s||!confirm('Delete '+s.name+' and all their data? This cannot be undone.'))return;const F=fb.F;
  try{await Promise.all(['students','board','secrets'].map(c=>F.deleteDoc(F.doc(fb.db,c,id))));S().toast('Deleted')}catch(e){S().toast(msg(e))}
@@ -9335,11 +9335,11 @@ C.cards=function(){const a=$('cards-area');a.style.display='block';const L=S().C
 C.renderStudents=function(v){if(!S().isTeacher()){v.innerHTML='';return}
  if(!C.fresh()){v.innerHTML='<div class="s3sub" style="padding:20px">Loading… ⏳</div>';C.loadTeacher().then(()=>{loadedAt=Date.now();C.renderStudents(v)});return}
  const L=S().CLS().students.slice().sort((a,b)=>(a.cls||'').localeCompare(b.cls||'')||a.name.localeCompare(b.name));
- const rows=L.map(s=>{const x=S().statsFor(s);return'<tr class="stu-r" data-n="'+esc(((s.name||'')+' '+(s.cls||'')+' '+(s.un||'')).toLowerCase())+'"><td>'+esc(s.cls||'—')+'</td><td><b>'+esc(s.name)+'</b></td><td><code>'+esc(s.un)+'</code></td><td><code>'+esc(s.pw)+'</code></td><td>'+x.xp+' XP'+s3LvTag(x.xp)+'</td><td>'+x.acc+'%</td><td>'+(window.s3PlBadge?s3PlBadge(x.p&&x.p.place):'')+'</td><td style="white-space:nowrap"><button class="s3btn ghost" onclick="S3CLOUD.share(\''+s.id+'\',0)">📋 Copy</button> <button class="s3btn ghost" onclick="S3CLOUD.share(\''+s.id+'\',1)">💬 WhatsApp</button> <button class="s3btn ghost" onclick="s3ViewRep(\''+s.id+'\')">Report</button> <button class="s3btn ghost" onclick="S3CLOUD.replace(\''+s.id+'\')">New login</button> <button class="s3btn ghost" onclick="S3CLOUD.rename(\''+s.id+'\')">Rename</button> <button class="s3btn ghost" onclick="S3CLOUD.reset(\''+s.id+'\')">Reset</button> <button class="s3btn danger" onclick="S3CLOUD.remove(\''+s.id+'\')">✕</button></td></tr>'}).join('');
+ const rows=L.map(s=>{const x=S().statsFor(s);return'<tr class="stu-r" data-n="'+esc(((s.name||'')+' '+(s.cls||'')+' '+(s.un||'')).toLowerCase())+'"><td>'+esc(s.cls||'—')+'</td><td><b>'+esc(s.name)+'</b></td><td><code>'+esc(s.un)+'</code></td><td><code>'+esc(s.pw)+'</code></td><td>'+x.xp+' XP'+s3LvTag(x.xp)+'</td><td>'+((window.s3Pts&&s3Pts.cell)?s3Pts.cell(s):'—')+'</td><td>'+x.acc+'%</td><td>'+(window.s3PlBadge?s3PlBadge(x.p&&x.p.place):'')+'</td><td style="white-space:nowrap"><button class="s3btn ghost" onclick="S3CLOUD.share(\''+s.id+'\',0)">📋 Copy</button> <button class="s3btn ghost" onclick="S3CLOUD.share(\''+s.id+'\',1)">💬 WhatsApp</button> <button class="s3btn ghost" onclick="s3ViewRep(\''+s.id+'\')">Report</button> <button class="s3btn ghost" onclick="S3CLOUD.replace(\''+s.id+'\')">New login</button> <button class="s3btn ghost" onclick="S3CLOUD.rename(\''+s.id+'\')">Rename</button> <button class="s3btn ghost" onclick="s3Pts.reclass(\''+s.id+'\')">Change class</button> <button class="s3btn ghost" onclick="S3CLOUD.reset(\''+s.id+'\')">Reset</button> <button class="s3btn danger" onclick="S3CLOUD.remove(\''+s.id+'\')">✕</button></td></tr>'}).join('');
  v.innerHTML='<div class="s3noprint" style="display:grid;gap:16px"><div class="bg-white rounded-2xl border p-5"><div class="s3h">👥 My Students</div><div class="s3sub">Paste one student per line as <b>Class, Name</b>. Each gets a username and a password. Students never register.</div>'+
  '<textarea id="stu-new" class="s3in" rows="4" style="margin-top:10px" placeholder="3A, Mohamed Eid&#10;3A, Mariam Ali"></textarea><button class="s3btn" style="margin-top:10px" onclick="S3CLOUD.create()">+ Create accounts</button> <label class="s3btn ghost" style="cursor:pointer;display:inline-block;margin-top:10px">📄 Load .txt / .csv<input type="file" accept=".csv,.txt" hidden onchange="S3CLOUD.file(event)"></label><div id="stu-prog" class="s3sub" style="margin-top:8px"></div></div>'+
- '<div class="bg-white rounded-2xl border p-5" style="overflow-x:auto"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px"><div class="s3h" style="font-size:15px">Class list ('+L.length+')</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="s3btn ghost" onclick="S3CLOUD.cards()">🖨️ Print login cards</button><button class="s3btn ghost" onclick="S3CLOUD.csv()">⬇ Logins (CSV)</button><button class="s3btn ghost" onclick="S3CLOUD.refresh()">🔄 Refresh</button></div></div>'+
- (L.length?'<input id="stu-q" class="s3in" placeholder="Search by name, class or username" style="margin-bottom:10px" oninput="var q=this.value.trim().toLowerCase(),n=0;document.querySelectorAll(\'#view-students .stu-r\').forEach(function(r){var m=!q||r.getAttribute(\'data-n\').indexOf(q)>=0;r.style.display=m?\'\':\'none\';if(m)n++});var c=document.getElementById(\'stu-cnt\');if(c)c.textContent=q?n+\' of '+L.length+' shown\':\'\'"><div id="stu-cnt" class="s3sub" style="margin:-4px 0 8px"></div><table class="s3tbl"><tr><th>Class</th><th>Name</th><th>Username</th><th>Password</th><th>XP</th><th>Acc.</th><th>Level</th><th></th></tr>'+rows+'</table>':'<p class="s3sub">No students yet.</p>')+'<p class="s3sub" style="margin-top:10px">Forgot a password? Press <b>New login</b>: it makes a new username and password and keeps the progress. Passwords shown here are the ones created for the student.</p></div></div><div id="cards-area" style="display:none"></div>'};
+ '<div class="bg-white rounded-2xl border p-5" style="overflow-x:auto"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px"><div class="s3h" style="font-size:15px">Class list ('+L.length+')</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="s3btn ghost" onclick="s3Pts.open()">⭐ Class points</button><button class="s3btn ghost" onclick="S3CLOUD.cards()">🖨️ Print login cards</button><button class="s3btn ghost" onclick="S3CLOUD.csv()">⬇ Logins (CSV)</button><button class="s3btn ghost" onclick="S3CLOUD.refresh()">🔄 Refresh</button></div></div>'+
+ (L.length?'<input id="stu-q" class="s3in" placeholder="Search by name, class or username" style="margin-bottom:10px" oninput="var q=this.value.trim().toLowerCase(),n=0;document.querySelectorAll(\'#view-students .stu-r\').forEach(function(r){var m=!q||r.getAttribute(\'data-n\').indexOf(q)>=0;r.style.display=m?\'\':\'none\';if(m)n++});var c=document.getElementById(\'stu-cnt\');if(c)c.textContent=q?n+\' of '+L.length+' shown\':\'\'"><div id="stu-cnt" class="s3sub" style="margin:-4px 0 8px"></div><table class="s3tbl"><tr><th>Class</th><th>Name</th><th>Username</th><th>Password</th><th>XP</th><th>⭐ Points</th><th>Acc.</th><th>Level</th><th></th></tr>'+rows+'</table>':'<p class="s3sub">No students yet.</p>')+'<p class="s3sub" style="margin-top:10px">Forgot a password? Press <b>New login</b>: it makes a new username and password and keeps the progress. Passwords shown here are the ones created for the student.</p></div></div><div id="cards-area" style="display:none"></div>'};
 /* ---------- homework ---------- */
 let hwT=0;
 C.hwStale=()=>Date.now()-hwT>120000;
@@ -9368,7 +9368,7 @@ C.attDel=async function(cls,date){await fb.F.deleteDoc(fb.F.doc(fb.db,'attendanc
 C.attToday=async function(date){const F=fb.F,q=await F.getDocs(F.query(F.collection(fb.db,'attendance'),F.where('date','==',date)));const o={};q.forEach(d=>{const x=d.data();if(x.cls)o[x.cls]={absent:x.absent||[]}});return o};
 C.tp=function(id){const L=(C.mem&&C.mem['t'+id])||S().ls.get('s3_tp_'+id,null)||{};let t=0,w=0;const wk=Date.now()-7*864e5;for(const k in L){const e=L[k]||{};t+=e.n||0;if((e.t||0)>wk)w+=e.n||0}return{t,w}};
 C.award=async function(op){const F=fb.F,sr=F.doc(fb.db,'students',op.uid),br=F.doc(fb.db,'board',op.uid),tt=op.t||Date.now();
- await Promise.race([F.runTransaction(fb.db,async tx=>{const s=await tx.get(sr);if(!s.exists())throw{code:'not-found'};const d=s.data();if((d.tpLog||{})[op.id])return;const b=await tx.get(br);const up={};up['tpLog.'+op.id]={n:op.n||0,t:tt};if(op.wrong&&op.q!=null)up['tmis.'+op.id]={q:op.q,t:tt};if(op.drop)up['tmis.'+op.drop]=F.deleteField();tx.update(sr,up);if(b.exists()&&op.n){const x=b.data();tx.update(br,{xp:Math.max(0,(x.xp||0)+op.n),wxp:Math.max(0,(x.wxp||0)+op.n)})}}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);
+ await Promise.race([F.runTransaction(fb.db,async tx=>{const s=await tx.get(sr);if(!s.exists())throw{code:'not-found'};const d=s.data();if((d.tpLog||{})[op.id])return;const b=await tx.get(br);const up={};if(d.pz&&(Number(op.t)||0)<d.pz)return;up['tpLog.'+op.id]={n:op.n||0,t:tt};const _pv=Number(op.n)||0,_pc=String(op.cls||'');if(_pv){const _o=(d.pts&&typeof d.pts==='object')?d.pts:{},_cm=Object.assign({},_o.c||{});if(_pc){const _e=_cm[_pc]||{v:0,n:0,t:0};_cm[_pc]={v:(_e.v||0)+_pv,n:(_e.n||0)+(_pv>0?1:0),t:tt}}const _h=(Array.isArray(_o.h)?_o.h:[]).slice(-24);_h.push({c:_pc,n:_pv,t:tt});up.pts={v:_pc?(Number(_o.v)||0)+_pv:(Number(_o.v)||0),t:tt,c:_cm,x:(_o.x||0),h:_h}}if(op.wrong&&op.q!=null)up['tmis.'+op.id]={q:op.q,t:tt};if(op.drop)up['tmis.'+op.drop]=F.deleteField();tx.update(sr,up);if(b.exists()&&op.n){const x=b.data();tx.update(br,{xp:Math.max(0,(x.xp||0)+op.n),wxp:Math.max(0,(x.wxp||0)+op.n)})}}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);
  const L=Object.assign({},C.mem['t'+op.uid]||{});L[op.id]={n:op.n||0,t:tt};C.mem['t'+op.uid]=L};
 function applyMis(uid,d){const ent=Object.entries(d.tmis||{});if(!ent.length)return;const ls=S().ls,p=S().getProg(uid),done=new Set(p.tmisApplied||[]),nw=ent.filter(([id])=>!done.has(id));if(!nw.length)return;const b=ls.get(bk(uid),{})||{};b.srsMap=b.srsMap||{};nw.forEach(([id,e])=>{if(e&&e.q!=null)b.srsMap[e.q]={level:0,consecutiveCorrect:0,nextReviewAt:Date.now(),o:'w'};done.add(id)});p.tmisApplied=[...done].slice(-1500);ls.set(bk(uid),b);ls.set(pk(uid),p);lastH=''}
 C.flushNow=function(){return flush()};C.boardNext=boardNext;
@@ -12012,7 +12012,7 @@ async function award2(name,n,tag){
  const k='cg|'+name,st=S.ls.get(CAPK(),{})||{},used=st[k]|0,n2=Math.min(n,15-used);
  if(n2<=0)return 0;
  st[k]=used+n2;S.ls.set(CAPK(),st);
- try{await S3CLOUD.award({id:'tg'+tag+Date.now().toString(36)+Math.random().toString(36).slice(2,6),uid:s3Att.idOf(name),name,n:n2,t:Date.now()});
+ try{await S3CLOUD.award({id:'tg'+tag+Date.now().toString(36)+Math.random().toString(36).slice(2,6),uid:s3Att.idOf(name),name,n:n2,t:Date.now(),cls:curCls()});
   try{window.s3Cheer&&s3Cheer.award(name,n2,tag)}catch(e){}
   return n2}
  catch(e){const s2=S.ls.get(CAPK(),{})||{};s2[k]=Math.max(0,(s2[k]|0)-n2);S.ls.set(CAPK(),s2);return -2}}
@@ -14183,13 +14183,13 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
     var aid='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), k=cur.pc+'|'+cur.pn;
     S.pts[k]=(S.pts[k]||0)+p; (S.done[cur.cls]=S.done[cur.cls]||[]).push(cur.name);
     S.hist.push({c:cur.pc,n:cur.pn,sc:cur.cls,tag:cur.name,p:p,kind:kind,t:Math.round(t),qid:cur.qid,at:Date.now(),aid:aid,uid:cur.uid,tier:cur.tier}); if(S.hist.length>2000) S.hist=S.hist.slice(-2000);
-    award({id:aid,uid:cur.uid,name:cur.pn,n:p,t:Date.now(),q:cur.qid,wrong:kind==='no'||kind==='to'});
+    award({id:aid,uid:cur.uid,name:cur.pn,n:p,t:Date.now(),cls:cur.cls,q:cur.qid,wrong:kind==='no'||kind==='to'});
     res={kind:kind,p:p}; phase='j'; save(); live();
   }
   function partly(){
     if(phase!=='j'||!res||res.kind!=='no') return; fresh(); var h=S.hist[S.hist.length-1]; if(!h||h.aid==null||h.tag!==cur.name) return;
     var PP=Math.round(5*TM[cur.tier||'m']), k=cur.pc+'|'+cur.pn; S.pts[k]=(S.pts[k]||0)-h.p+PP; var d=PP-h.p; h.p=PP; h.kind='part';
-    if(h.aid&&h.uid) award({id:'p'+h.aid,uid:h.uid,name:h.n,n:d,t:Date.now()});
+    if(h.aid&&h.uid) award({id:'p'+h.aid,uid:h.uid,name:h.n,n:d,t:Date.now(),cls:cur.cls});
     res={kind:'part',p:PP}; save(); live();
   }
   function postpone(){
@@ -14203,7 +14203,7 @@ body.cm-act #qb3-fbar>*:not(#cm-live){display:none!important}
   function undo(){
     if(Date.now()-(window.__cmU||0)<900) return; window.__cmU=Date.now(); fresh();
     var h=S.hist.pop(); if(!h){ msg='Nothing to undo.'; draw(); return; }
-    if(h.aid&&h.uid) award({id:'u'+h.aid,uid:h.uid,name:h.n,n:-h.p,t:Date.now(),drop:h.aid,undo:1});
+    if(h.aid&&h.uid) award({id:'u'+h.aid,uid:h.uid,name:h.n,n:-h.p,t:Date.now(),cls:h.c,drop:h.aid,undo:1});
     var k=h.c+'|'+h.n; S.pts[k]=Math.max(0,(S.pts[k]||0)-h.p); var sc=h.sc||h.c, tg=h.tag||h.n; S.done[sc]=(S.done[sc]||[]).filter(function(n){return n!==tg;});
     msg='↩ Undid: '+tg+' ('+h.p+' pts)'; save(); draw();
   }
@@ -17104,6 +17104,211 @@ body.qb3-fm.s3-qc.s3-qc-hid:not(.qb3-fopen) #qb3-fbar{margin-top:16px!important}
  window.s3Dr={teacherMenu:teacherMenu,studentMenu:studentMenu,tgl:tgl,css:css};
 })();
 
+</script>
+<script id="s3-pts">
+/* v177 (additive, teacher only): class points recorded per student per class.
+   - S3CLOUD.award now also writes students/{uid}.pts inside its existing transaction
+     ({v: all-time, t: last, c:{class:{v,n,t}}, x: cleared by resets, h: last 25 awards}).
+   - Reset clears class points only. It never writes prog, board or tpLog, so XP never moves.
+   - Nothing here runs for students: every entry point checks isTeacher(). */
+(function(){
+  const S=()=>window.S3, C=()=>window.S3CLOUD;
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const students=()=>{try{return (S().CLS().students||[]).filter(s=>s&&s.id)}catch(e){return[]}};
+  const clsOf=s=>String((s&&s.cls)||'');
+  function ptsOf(s){let m=null;try{m=C().mem&&C().mem['k'+s.id]}catch(e){}if(!m&&s&&s.pts)m=s.pts;return (m&&typeof m==='object')?m:null}
+  function bucket(p,c){const m=(p&&p.c&&typeof p.c==='object')?p.c:{};const e=m[c];return (e&&typeof e==='object')?e:null}
+  function tpSum(uid){let s=0;try{const L=(C().mem&&C().mem['t'+uid])||{};for(const k in L){s+=(L[k]&&Number(L[k].n))||0}}catch(e){}return s}
+  /* points that were awarded before this update (or without a class) carry no class, so they
+     show as one bucket instead of disappearing: everything in tpLog the class record does not hold. */
+  function before(s){const p=ptsOf(s),v=(p&&Number(p.v))||0,x=(p&&Number(p.x))||0;return Math.max(0,tpSum(s.id)-v-x)}
+  function cleared(p,c){
+    const o=(p&&typeof p==='object')?p:{};
+    const cm=Object.assign({},(o.c&&typeof o.c==='object')?o.c:{});
+    const e=(c&&cm[c]&&typeof cm[c]==='object')?cm[c]:null;
+    const drop=c?((e&&Number(e.v))||0):(Number(o.v)||0);
+    const keep=Object.assign({},cm);if(c)delete keep[c];else for(const k in keep)delete keep[k];
+    return {v:(Number(o.v)||0)-drop,t:Number(o.t)||0,c:keep,x:(Number(o.x)||0)+drop,
+      h:(Array.isArray(o.h)?o.h:[]).filter(z=>!(z&&(c?z.c===c:true)))};
+  }
+  function ago(t){if(!t)return '—';const d=Math.max(0,Date.now()-t);if(d<60000)return 'just now';if(d<3600000)return Math.round(d/60000)+' min ago';if(d<864e5)return Math.round(d/3600000)+' h ago';return Math.round(d/864e5)+' d ago'}
+  function lastAwards(s,c,n){const p=ptsOf(s);const h=(p&&Array.isArray(p.h))?p.h:[];return h.filter(z=>z&&(!c||z.c===c)).slice(-n).reverse()}
+  /* My Students column */
+  function cell(s){
+    const p=ptsOf(s),c=clsOf(s),b=bucket(p,c),own=b?(Number(b.v)||0):0,tot=(p&&Number(p.v))||0,bf=before(s);
+    const tip=[c?c+': '+own:'no class: '+own,tot!==own?'all classes: '+tot:'',bf?'before this update: '+bf+' (kept on XP)':''].filter(Boolean).join(' · ');
+    return '<span title="'+esc(tip)+'" style="font-weight:800">'+(own||0)+'</span>'+(tot!==own?'<span style="color:#64748b;font-size:11px"> / '+tot+'</span>':'');
+  }
+  let ov=null,curCls='';
+  function classes(){return [...new Set(students().map(clsOf).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))}
+  function guess(){try{const c=window.s3Att&&s3Att.curCls&&s3Att.curCls();if(c&&classes().indexOf(c)>-1)return c}catch(e){}
+    const L=students();let best='',bv=-1;classes().forEach(c=>{let t=0;L.forEach(s=>{if(clsOf(s)!==c)return;const b=bucket(ptsOf(s),c);t+=(b&&Number(b.v))||0});if(t>bv){bv=t;best=c}});return best||classes()[0]||''}
+  function rowsFor(c){const L=students().filter(s=>clsOf(s)===c||bucket(ptsOf(s),c)).map(s=>{const b=bucket(ptsOf(s),c);return{s,p:b?Number(b.v)||0:0,n:b?Number(b.n)||0:0,t:b?Number(b.t)||0:0,bf:before(s),now:clsOf(s)}});
+    return L.sort((a,b)=>b.p-a.p||a.s.name.localeCompare(b.s.name))}
+  function open(c){
+    if(!S().isTeacher())return;
+    curCls=c||curCls||guess();
+    if(!ov){ov=document.createElement('div');ov.id='s3-pts-ov';ov.style.cssText='position:fixed;inset:0;z-index:100060;background:var(--bg,#f1f5f9);color:var(--tx,#0f172a);overflow:auto;padding:12px;box-sizing:border-box';document.body.appendChild(ov)}
+    draw();
+  }
+  function close(){if(ov){ov.remove();ov=null}}
+  function draw(){
+    if(!ov)return;
+    const c=curCls,cs=classes(),R=rowsFor(c);
+    const withPts=R.filter(r=>r.p||r.n).length;
+    const bfTot=R.reduce((a,r)=>a+r.bf,0);
+    const chips=cs.map(k=>'<button type="button" onclick="s3Pts.open(\''+esc(k).replace(/'/g,"\\'")+'\')" style="border:1px solid var(--bd,#e2e8f0);border-radius:999px;padding:7px 13px;margin:0 6px 6px 0;font:700 13px system-ui,sans-serif;cursor:pointer;background:'+(k===c?'var(--ac,#4f46e5)':'var(--surf,#fff)')+';color:'+(k===c?'#fff':'var(--tx,#0f172a)')+'">'+esc(k)+'</button>').join('');
+    const body=R.length?R.map(r=>{
+      const la=lastAwards(r.s,c,3).map(z=>'<span style="display:inline-block;background:var(--surf2,#f1f5f9);border-radius:7px;padding:2px 7px;margin:2px 4px 0 0;font-size:11px">'+(Number(z.n)>0?'+':'')+Number(z.n)+' · '+ago(z.t)+'</span>').join('');
+      return '<div style="border:1px solid var(--bd,#e2e8f0);border-radius:14px;padding:10px 12px;margin-bottom:8px;background:var(--surf,#fff)">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="min-width:0"><b style="font-size:15px">'+esc(r.s.name)+'</b>'
+        +'<div style="font-size:11.5px;color:var(--mu,#64748b)">'+r.n+' turn'+(r.n===1?'':'s')+' · last '+ago(r.t)+(r.now&&r.now!==c?' · now in '+esc(r.now):'')+(r.bf?' · not counted in a class: '+r.bf:'')+'</div></div>'
+        +'<div style="text-align:right;flex:none"><b style="font-size:20px;color:var(--ac,#4f46e5)">'+r.p+'</b><div style="font-size:10.5px;color:var(--mu,#64748b)">points</div></div></div>'
+        +(la?'<div style="margin-top:6px">'+la+'</div>':'')
+        +'<div style="margin-top:8px;text-align:right"><button type="button" onclick="s3Pts.resetOne(\''+esc(c).replace(/'/g,"\\'")+'\',\''+r.s.id+'\')" style="border:1px solid var(--bd,#e2e8f0);border-radius:9px;padding:6px 11px;font:700 12px system-ui,sans-serif;cursor:pointer;background:var(--surf2,#f8fafc);color:var(--tx,#0f172a)">Reset '+esc(String(r.s.name||'').split(' ')[0])+'</button></div>'
+        +'</div>'}).join(''):'<div style="padding:18px;text-align:center;color:var(--mu,#64748b)">No students in this class yet.</div>';
+    ov.innerHTML='<div style="max-width:720px;margin:0 auto">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px"><div><div style="font-size:17px;font-weight:800">⭐ Class points</div><div style="font-size:11.5px;color:var(--mu,#64748b)">Recorded on each student\'s account. Reset clears these points only; XP never changes.</div></div><button type="button" onclick="s3Pts.close()" style="border:0;background:none;font:800 22px system-ui,sans-serif;cursor:pointer;color:var(--tx,#0f172a);padding:0 6px">✕</button></div>'
+      +'<div style="margin-bottom:10px">'+chips+'</div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'
+      +'<button type="button" onclick="s3Pts.exportCsv()" style="border:1px solid var(--bd,#e2e8f0);border-radius:10px;padding:8px 12px;font:700 12.5px system-ui,sans-serif;cursor:pointer;background:var(--surf,#fff);color:var(--tx,#0f172a)">⬇ CSV</button>'
+      +'<button type="button" onclick="s3Pts.resetClass()" style="border:1px solid #fecaca;border-radius:10px;padding:8px 12px;font:700 12.5px system-ui,sans-serif;cursor:pointer;background:#fef2f2;color:#b91c1c">🧹 Reset class '+esc(c)+'</button>'
+      +'<button type="button" onclick="s3Pts.resetAll()" style="border:1px solid #fecaca;border-radius:10px;padding:8px 12px;font:700 12.5px system-ui,sans-serif;cursor:pointer;background:#fef2f2;color:#b91c1c">🧹 Reset all classes</button>'
+      +'</div>'
+      +'<div style="font-size:12px;color:var(--mu,#64748b);margin-bottom:10px">Class '+esc(c||'—')+' · '+withPts+' student'+(withPts===1?'':'s')+' with points'+(bfTot?' · '+bfTot+' points are not counted in a class here (this includes everything awarded before this update) and stay on XP':'')+'</div>'
+      +body
+      +'<div style="height:20px"></div></div>';
+  }
+  function applyUpdates(list){
+    const x=(window.S3CLOUD&&S3CLOUD.fbx)?S3CLOUD.fbx():null;
+    if(!x)return Promise.reject(new Error('needs the internet'));
+    let i=0;
+    const step=()=>{
+      if(i>=list.length)return Promise.resolve();
+      const chunk=list.slice(i,i+400);i+=400;
+      let b;try{b=x.F.writeBatch(x.db)}catch(e){return Promise.reject(e)}
+      chunk.forEach(it=>b.update(x.F.doc(x.db,'students',it.uid),{pts:it.pts}));
+      return b.commit().then(step);
+    };
+    return step().then(()=>{
+      list.forEach(it=>{
+        try{if(S3CLOUD.mem)S3CLOUD.mem['k'+it.uid]=it.pts}catch(e){}
+        try{const s=students().find(z=>z.id===it.uid);if(s)s.pts=it.pts}catch(e){}
+      });
+    });
+  }
+  function plan(scope,c,uid){
+    const out=[];
+    students().forEach(s=>{
+      if(scope==='one'&&s.id!==uid)return;
+      if(scope==='cls'&&clsOf(s)!==c)return;
+      if(scope==='one'||scope==='cls'){
+        const p=ptsOf(s);const b=bucket(p,c);
+        if(!b||(!Number(b.v)&&!Number(b.n)))return;
+      } else {
+        const p=ptsOf(s);if(!p||(!Number(p.v)&&!Object.keys(p.c||{}).length))return;
+      }
+      out.push({uid:s.id,pts:cleared(ptsOf(s),scope==='all'?'':c)});
+    });
+    return out;
+  }
+  function done(n,what){
+    try{S().toast('⭐ Class points reset for '+n+' student'+(n===1?'':'s')+' ('+what+'). XP unchanged.')}catch(e){}
+    draw();
+    try{const v=document.getElementById('view-students');if(v&&v.innerHTML)C().renderStudents(v)}catch(e){}
+  }
+  function resetOne(c,uid){
+    const s=students().find(z=>z.id===uid);if(!s)return;
+    const b=bucket(ptsOf(s),c);const p=b?(Number(b.v)||0):0;
+    if(!confirm('Reset the class points of '+s.name+' for class '+c+'?\n\nPoints cleared: '+p+' (1 student).\nNot touched: XP, progress, attendance, the question bank.\n\nContinue?'))return;
+    const list=plan('one',c,uid);
+    if(!list.length)return done(0,c);
+    applyUpdates(list).then(()=>done(list.length,c)).catch(e=>{try{S().toast('Could not reset: '+(e&&e.message||e))}catch(_){}});
+  }
+  function resetClass(){
+    const c=curCls;const list=plan('cls',c);
+    const tot=list.reduce((a,it)=>{const b=bucket(it.pts,c);return a},0);
+    const sum=students().filter(s=>clsOf(s)===c).reduce((a,s)=>{const b=bucket(ptsOf(s),c);return a+((b&&Number(b.v))||0)},0);
+    if(!list.length)return done(0,c);
+    if(!confirm('Reset class points for class '+c+'?\n\nStudents affected: '+list.length+'\nPoints cleared: '+sum+'\n\nNot touched: XP, progress, attendance, the question bank. Student XP stays exactly as it is.\n\nContinue?'))return;
+    applyUpdates(list).then(()=>done(list.length,c)).catch(e=>{try{S().toast('Could not reset: '+(e&&e.message||e))}catch(_){}});
+  }
+  function resetAll(){
+    const list=plan('all','');
+    if(!list.length)return done(0,'all classes');
+    const sum=students().reduce((a,s)=>{const p=ptsOf(s);return a+((p&&Number(p.v))||0)},0);
+    const cs=[...new Set(students().map(clsOf).filter(Boolean))].sort().join(', ');
+    if(!confirm('Reset ALL class points?\n\nClasses: '+cs+'\nStudents affected: '+list.length+'\nPoints cleared: '+sum+'\n\nNot touched: XP, progress, attendance, the question bank. Student XP stays exactly as it is.\n\nContinue?'))return;
+    applyUpdates(list).then(()=>done(list.length,'all classes')).catch(e=>{try{S().toast('Could not reset: '+(e&&e.message||e))}catch(_){}});
+  }
+  function exportCsv(){
+    const c=curCls,R=rowsFor(c);
+    const rows=[['Class','Name','Points','Turns','Last','All classes','Before this update']];
+    R.forEach(r=>rows.push([c,r.s.name,r.p,r.n,r.t?new Date(r.t).toISOString().slice(0,16).replace('T',' '):'',(ptsOf(r.s)&&Number(ptsOf(r.s).v))||0,r.bf]));
+    const csv='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='class-points-'+String(c||'all').replace(/[^A-Za-z0-9]/g,'')+'-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+  }
+
+  /* ---- v182: change a student's class (teacher only). Writes the two existing cls fields. ---- */
+  function closeRc(){var e=document.getElementById('s3-rc-ov');if(e)e.remove()}
+  function reclass(id){
+    if(!S().isTeacher())return;
+    var s=students().find(function(z){return z.id===id});if(!s)return;
+    var from=clsOf(s),cs=classes(),pick=from;
+    var box=document.createElement('div');box.id='s3-rc-ov';
+    box.style.cssText='position:fixed;inset:0;z-index:100070;background:rgba(2,6,23,.55);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box';
+    document.body.appendChild(box);
+    function draw(){
+      var chips=cs.map(function(c){return '<button type="button" data-c="'+esc(c)+'" style="border:1px solid '+(c===pick?'var(--ac,#4f46e5)':'var(--bd,#e2e8f0)')+';background:'+(c===pick?'var(--ac,#4f46e5)':'var(--surf,#fff)')+';color:'+(c===pick?'#fff':'var(--tx,#0f172a)')+';border-radius:999px;padding:8px 14px;font:700 13px system-ui,sans-serif;cursor:pointer">'+esc(c)+'</button>'}).join('');
+      var first=String(s.name||'').split(' ')[0];
+      box.innerHTML='<div style="background:var(--surf,#fff);color:var(--tx,#0f172a);border-radius:18px;padding:16px;max-width:430px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)">'
+        +'<div style="font-size:16px;font-weight:800">Change class</div>'
+        +'<div style="font-size:12.5px;color:var(--mu,#64748b);margin:3px 0 12px">'+esc(s.name)+' · now in '+(from?esc(from):'no class')+'</div>'
+        +(cs.length?'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">'+chips+'</div>':'')
+        +'<label style="font-size:12px;font-weight:700">Or type a class</label>'
+        +'<input id="s3-rc-in" class="s3in" style="width:100%;box-sizing:border-box;margin-top:4px" value="'+esc(pick)+'" autocomplete="off">'
+        +'<div style="font-size:11.5px;line-height:1.5;color:var(--mu,#64748b);margin-top:10px">XP, progress and attendance history stay as they are. Class points already earned stay under the old class; new points go to the new one.</div>'
+        +'<div style="display:flex;gap:8px;margin-top:14px"><button type="button" id="s3-rc-cancel" style="flex:1;border:1px solid var(--bd,#e2e8f0);border-radius:12px;padding:11px;font:700 13px system-ui,sans-serif;cursor:pointer;background:var(--surf2,#f8fafc);color:var(--tx,#0f172a)">Cancel</button>'
+        +'<button type="button" id="s3-rc-go" style="flex:1.4;border:0;border-radius:12px;padding:11px;font:700 13px system-ui,sans-serif;cursor:pointer;background:var(--ac,#4f46e5);color:#fff">Move '+esc(first)+' to '+esc(pick||'…')+'</button></div>'
+        +'</div>';
+      box.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){pick=b.getAttribute('data-c');draw()}});
+      var inp=box.querySelector('#s3-rc-in');
+      inp.oninput=function(){var v=inp.value.trim();pick=v;var g=box.querySelector('#s3-rc-go');if(g)g.textContent='Move '+first+' to '+(v||'…')};
+      box.querySelector('#s3-rc-cancel').onclick=closeRc;
+      box.querySelector('#s3-rc-go').onclick=function(){doReclass(id,box.querySelector('#s3-rc-in').value)};
+      box.onclick=function(e){if(e.target===box)closeRc()};
+      try{inp.focus()}catch(e){}
+    }
+    draw();
+  }
+  function doReclass(id,to){
+    var s=students().find(function(z){return z.id===id});if(!s)return;
+    to=String(to||'').replace(/\s+/g,' ').trim();var from=clsOf(s);
+    var _m=classes().filter(function(c){return c.toLowerCase()===to.toLowerCase()})[0];if(_m)to=_m;
+    if(!to)return;try{S().toast('Pick a class first')}catch(e){}
+    if(to===from){try{S().toast(s.name+' is already in '+to)}catch(e){}return}
+    var x=(window.S3CLOUD&&S3CLOUD.fbx)?S3CLOUD.fbx():null;
+    if(!x){try{S().toast('Changing the class needs the internet')}catch(e){}return}
+    var F=x.F,db=x.db;
+    var b=F.writeBatch(db);
+    b.update(F.doc(db,'students',id),{cls:to});
+    b.update(F.doc(db,'board',id),{cls:to});
+    var ok=function(){
+      s.cls=to;closeRc();
+      try{S().toast('Moved '+s.name+' from '+(from||'no class')+' to '+to+'. XP unchanged.')}catch(e){}
+      try{var v=document.getElementById('view-students');if(v)C().renderStudents(v)}catch(e){}
+    };
+    var bad=function(e){try{S().toast('Could not change the class'+(e&&e.code?' ('+e.code+')':''))}catch(_){}};
+    b.commit().then(ok,function(e){
+      if(/not-found|no document/i.test(String((e&&e.code)||'')+String((e&&e.message)||''))){
+        F.updateDoc(F.doc(db,'students',id),{cls:to}).then(ok,bad);return;
+      }
+      bad(e);
+    });
+  }
+  window.s3Pts={open,close,cell,resetOne,resetClass,resetAll,exportCsv,draw,reclass,doReclass,
+    _bucket:bucket,_before:before,_cleared:cleared,_rows:rowsFor,_classes:classes,_ptsOf:ptsOf,_plan:plan,_tpSum:tpSum};
+})();
 </script>
 <style id="qb3-focus-fit-landscape">
 /* v178 (landscape only, replaces the v176 block): question strip full width on top, then the two
