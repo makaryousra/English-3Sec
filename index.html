@@ -4360,6 +4360,90 @@ window.S3REMAP={V:V,blob:remapBlob};
       showToast("All filters cleared");
     }
 
+    /* v187: ONE place that sets the whole bank filter in a single step. Every Practice jump
+       and every class-scope restore goes through here, so a filter left on by an earlier jump
+       (category, level, status, search) can never keep narrowing the bank unseen. */
+    function s3BankSetFilter(sel) {
+      sel = sel || {};
+      const norm = v => (v === undefined || v === null || v === '' || v === 'all') ? 'all' : String(v);
+      const put = (id, v) => { const e = document.getElementById(id); if (e) e.value = norm(v); };
+      put('filter-unit', sel.unit);
+      put('filter-lesson', sel.lesson);
+      put('filter-category', sel.category);
+      put('filter-level', sel.level);
+      put('filter-status', sel.status);
+      const se = document.getElementById('filter-search'); if (se) se.value = sel.search || '';
+      try { unitMsSync(); } catch (e) {}
+      try { lesMsSync(); } catch (e) {}
+    }
+    window.s3BankSetFilter = s3BankSetFilter;
+
+    /* the filters that are actually on, in words, for the empty state and the Filters button */
+    function s3FilterNames() {
+      const out = [];
+      const g = id => { const e = document.getElementById(id); return e ? String(e.value || 'all') : 'all'; };
+      const u = g('filter-unit'), l = g('filter-lesson');
+      if (u !== 'all') out.push('Unit ' + u.split(',').join(', '));
+      if (l !== 'all') out.push('Lesson ' + l.split(',').map(x => x === 'x' ? 'Extra' : x).join(', '));
+      const cat = g('filter-category'); if (cat !== 'all') out.push(cat);
+      const lv = g('filter-level'); if (lv !== 'all') out.push({ e: 'Easy', m: 'Medium', h: 'Hard' }[lv] || lv);
+      const st = g('filter-status');
+      if (st !== 'all') out.push({ unanswered: 'Unanswered only', wrong: 'Wrong answers', mastered: 'Mastered', bookmarked: 'Bookmarked', custom: 'My questions' }[st] || st);
+      const se = document.getElementById('filter-search');
+      if (se && String(se.value || '').trim()) out.push('Search: ' + String(se.value).trim());
+      return out;
+    }
+    window.s3FilterNames = s3FilterNames;
+    window.s3FilterSummary = function () { try { return s3FilterNames().join(' \u00b7 '); } catch (e) { return ''; } };
+
+    /* the grammar lesson of a unit: the lesson that actually holds that unit's Grammar questions.
+       In the current bank that is Lesson 3 in all 12 units (1,124 grammar questions checked). */
+    function s3GrammarLesson(n) {
+      try {
+        const L = (window.state && state.allQuestions) || [];
+        const c = {};
+        L.forEach(q => {
+          if (String(q.unit) !== String(n) || q.category !== 'Grammar') return;
+          const l = String(q.lesson);
+          if (!/^[1-5]$/.test(l)) return;
+          c[l] = (c[l] || 0) + 1;
+        });
+        let best = '', bn = 0;
+        Object.keys(c).forEach(k => { if (c[k] > bn) { bn = c[k]; best = k; } });
+        if (best) return best;
+      } catch (e) {}
+      return '3';
+    }
+    window.s3GrammarLesson = s3GrammarLesson;
+
+    /* a dot on the Filters button whenever any filter is on, so a filter can never empty the bank invisibly */
+    function s3MarkFilters() {
+      try {
+        const b = document.getElementById('qb3-fflt');
+        if (!b) return;
+        const names = s3FilterNames(), on = names.length > 0;
+        const t = on ? 'Filters \u25cf' : 'Filters';
+        if (b.textContent !== t) b.textContent = t;
+        b.classList.toggle('flt-on', on);
+        b.setAttribute('aria-label', on ? 'Filters, on: ' + names.join(', ') : 'Filters');
+      } catch (e) {}
+    }
+    window.s3MarkFilters = s3MarkFilters;
+    (function hookFilterMark() {
+      const f = window.applyFilters;
+      if (typeof f !== 'function' || f.__flt) return;
+      const w = function () { const r = f.apply(this, arguments); try { s3MarkFilters(); } catch (e) {} return r; };
+      w.__flt = 1;
+      for (const k in f) { try { w[k] = f[k]; } catch (e) {} }
+      window.applyFilters = w;
+    })();
+    document.addEventListener('click', function (e) {
+      const b = e.target && e.target.closest ? e.target.closest('#qb3-clearall') : null;
+      if (!b) return;
+      e.preventDefault();
+      try { resetFilters(); } catch (err) {}
+    });
+
     function shuffleFilteredQuestions() {
       for (let i = state.displayOrder.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -5327,11 +5411,14 @@ window.S3REMAP={V:V,blob:remapBlob};
     }
 
     function practiceUnit(unitNum) {
-      document.getElementById('filter-unit').value = String(unitNum);
-      document.getElementById('filter-lesson').value = 'all';
-      document.getElementById('filter-category').value = 'all';
-      if(document.getElementById('filter-level'))document.getElementById('filter-level').value = 'all';
-      document.getElementById('filter-status').value = 'all';
+      /* v187: set every filter, not just the ones we want, so nothing left on can empty the bank */
+      if (window.s3BankSetFilter) window.s3BankSetFilter({ unit: unitNum }); else {
+        document.getElementById('filter-unit').value = String(unitNum);
+        document.getElementById('filter-lesson').value = 'all';
+        document.getElementById('filter-category').value = 'all';
+        if(document.getElementById('filter-level'))document.getElementById('filter-level').value = 'all';
+        document.getElementById('filter-status').value = 'all';
+      }
       switchTab('bank');
       applyFilters();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -8342,7 +8429,7 @@ const KB='s3_bankscope_v1';
 function bsAll(){try{return JSON.parse(localStorage.getItem(KB)||'{}')||{}}catch(e){return {}}}
 function bsGet(c){const o=bsAll()[c];return o&&typeof o==='object'?o:{u:'all',l:'all',lv:'all'}}
 function bsRead(){const g=id=>{const e=$(id);return e&&e.value?e.value:'all'};return {u:g('filter-unit'),l:g('filter-lesson'),lv:g('filter-level')}}
-function bsApply(o){const set=(id,v)=>{const e=$(id);if(e)e.value=v};set('filter-unit',o.u||'all');set('filter-lesson',o.l||'all');set('filter-level',o.lv||'all');try{if(typeof applyFilters==='function')applyFilters()}catch(e){}}
+function bsApply(o){const set=(id,v)=>{const e=$(id);if(e)e.value=v};set('filter-unit',o.u||'all');set('filter-lesson',o.l||'all');set('filter-level',o.lv||'all');/* v187: a class scope is only unit/lesson/level, so clear the rest instead of inheriting it */set('filter-category','all');set('filter-status','all');const sb=$('filter-search');if(sb)sb.value='';try{if(typeof lesMsSync==='function')lesMsSync()}catch(e){}try{if(typeof applyFilters==='function')applyFilters()}catch(e){}}
 function bsLabel(c){const o=bsGet(c);const u=o.u==='all'?'All units':'Unit '+String(o.u).split(',').join(', ');return u+(o.l&&o.l!=='all'?' · Lesson '+o.l:' · all lessons')+(o.lv&&o.lv!=='all'?' · '+o.lv:'')}
 (function hook(n){const f=window.applyFilters;if(typeof f!=='function'){if(n<60)setTimeout(()=>hook(n+1),300);return}if(f.__bs)return;
  const w=function(){const r=f.apply(this,arguments);try{if(!window.__s3bsLock&&window.__s3stage==='session'&&S.isTeacher()&&st.cls&&typeof state!=='undefined'&&state.currentTab==='bank'){const all=bsAll();all[st.cls]=bsRead();localStorage.setItem(KB,JSON.stringify(all))}}catch(e){}return r};w.__bs=1;
@@ -10174,12 +10261,18 @@ function renderGuide(){
 
 /* --- practice wiring into the live question bank --- */
 window.guidePractice = function(n){
-  var set = function(id,v){var e=document.getElementById(id); if(e) e.value=v;};
-  set('filter-unit', String(n));
-  set('filter-lesson', 'all');
-  set('filter-category', 'Grammar');
-  set('filter-status', 'all');
-  set('filter-search', '');
+  /* v187: open the grammar lesson of this unit, not every lesson in it, and clear every other filter.
+     The grammar lesson is the lesson that holds the unit's Grammar questions (Lesson 3 in all 12 units today). */
+  var les = window.s3GrammarLesson ? s3GrammarLesson(n) : '3';
+  if (window.s3BankSetFilter) window.s3BankSetFilter({ unit: n, lesson: les, category: 'Grammar' });
+  else {
+    var set = function(id,v){var e=document.getElementById(id); if(e) e.value=v;};
+    set('filter-unit', String(n));
+    set('filter-lesson', String(les));
+    set('filter-category', 'Grammar');
+    set('filter-status', 'all');
+    set('filter-search', '');
+  }
   guideCloseDeck();
   switchTab('bank');
   applyFilters();
@@ -10189,16 +10282,22 @@ window.guidePractice = function(n){
 /* v69: Practice questions for any Study Guide lesson (reading, writing). Same filters the Grammar button uses, plus the lesson number. Existing questions only. */
 window.guidePracticeLesson = function(n, lesson){
   try{
-    var qs = (window.state && state.allQuestions) ? state.allQuestions.filter(function(q){ return String(q.unit)===String(n) && String(q.lesson)===String(lesson); }) : null;
+    /* v187: count the passage questions too (they live in S3_PASSQ, not in allQuestions), so a
+       reading lesson is never told it has no questions when it has them */
+    var pool = (window.state && state.allQuestions) ? state.allQuestions.concat(window.S3_PASSQ || []) : null;
+    var qs = pool ? pool.filter(function(q){ return String(q.unit)===String(n) && String(q.lesson)===String(lesson); }) : null;
     if (qs && !qs.length){ try{ S3.toast('No questions for Unit '+n+' Lesson '+lesson+' yet'); }catch(e){} return; }
   }catch(e){}
-  var set = function(id,v){var e=document.getElementById(id); if(e) e.value=v;};
-  set('filter-unit', String(n));
-  set('filter-lesson', String(lesson));
-  set('filter-category', 'all');
-  set('filter-status', 'all');
-  set('filter-search', '');
-  try{ if(window.lesMsSync) lesMsSync(); }catch(e){}
+  if (window.s3BankSetFilter) window.s3BankSetFilter({ unit: n, lesson: lesson, category: 'all' });
+  else {
+    var set = function(id,v){var e=document.getElementById(id); if(e) e.value=v;};
+    set('filter-unit', String(n));
+    set('filter-lesson', String(lesson));
+    set('filter-category', 'all');
+    set('filter-status', 'all');
+    set('filter-search', '');
+    try{ if(window.lesMsSync) lesMsSync(); }catch(e){}
+  }
   guideCloseDeck();
   switchTab('bank');
   applyFilters();
@@ -12559,23 +12658,48 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
     document.body.appendChild(host);
     function chosen(){ return unitSel(); }
     function count(){
+      /* v187: count with every filter that is actually on (category, level, status, search too),
+         so this sheet can never say "30 questions" and then open none of them. */
       var cs=chosen(), ls=lesSel(), c=0;
+      var cat=(document.getElementById('filter-category')||{}).value||'all';
+      var lv=(document.getElementById('filter-level')||{}).value||'all';
+      var stv=(document.getElementById('filter-status')||{}).value||'all';
+      var se=document.getElementById('filter-search')||document.getElementById('search-input');
+      var sv=se?String(se.value||'').trim().toLowerCase():'';
+      var ua=(state.userAnswers||{}), bm=(state.bookmarks||[]);
       try{
         (state.displayOrder||state.allQuestions||[]).forEach(function(q){
           if(cs.length && cs.indexOf(String(q.unit))<0) return;
           if(ls.length && ls.indexOf(lesOf(q))<0) return;
+          if(cat!=='all' && q.category!==cat) return;
+          if(lv!=='all' && window.s3Level && s3Level(q)!==lv) return;
+          if(stv!=='all'){
+            var ans=ua[q.id]!==undefined, wrong=ans&&ua[q.id]!==q.answer, srs=state.srsMap&&state.srsMap[q.id];
+            if(stv==='unanswered'&&ans) return;
+            if(stv==='wrong'&&!wrong) return;
+            if(stv==='mastered'&&!(srs&&srs.level===2)) return;
+            if(stv==='bookmarked'&&bm.indexOf(q.id)<0) return;
+            if(stv==='custom'&&!q.isCustom) return;
+          }
+          if(sv){
+            var hay=(String(q.question)+' '+q.options.join(' ')+' '+q.explanation+' '+q.category+' '+(q.arabicNote||'')).toLowerCase();
+            if(hay.indexOf(sv)<0) return;
+          }
           c++;
         });
       }catch(e){}
       return c;
     }
+    function extraFilters(){
+      try{ return (window.s3FilterNames?window.s3FilterNames():[]).filter(function(x){ return !/^(Unit|Lesson)\b/.test(x); }); }catch(e){ return []; }
+    }
     function cs2(){ return lesSel(); }
     function refresh(){
-      var cs=chosen(), q=count();
+      var cs=chosen(), q=count(), ex=extraFilters();
       var a=$('qb3-usel'), b=$('qb3-uq'), o=$('qb3-uopen');
       if(a) a.textContent=(cs.length?cs.length+' unit'+(cs.length>1?'s':'')+' selected':'All units selected');
-      if(b) b.textContent=q.toLocaleString('en-US')+' questions';
-      if(o) o.textContent='Open '+q.toLocaleString('en-US')+' questions';
+      if(b) b.textContent=q.toLocaleString('en-US')+' questions'+(q?'':(ex.length?' \u00b7 '+ex.join(' \u00b7 ')+' is on':''));
+      if(o) o.textContent=q?('Open '+q.toLocaleString('en-US')+' questions'):(ex.length?'Clear filters and open':'No questions to open');
       var lc=document.querySelectorAll('#qb3-lchips .qb3-lc');
       for(var k=0;k<lc.length;k++){
         var lv=lc[k].getAttribute('data-l'), on2=(lv===''?(!cs2().length):cs2().indexOf(lv)>-1);
@@ -12612,7 +12736,15 @@ html[data-theme=dark] .qb3-seg button.on{color:#fff}
     $('qb3-units-done').addEventListener('click',function(){ applyFilters(); host.remove(); });
     $('qb3-uall').addEventListener('click',function(){ setSel([]); });
     $('qb3uclear').addEventListener('click',function(){ setSel([]); });
-    $('qb3-uopen').addEventListener('click',function(){ applyFilters(); host.remove(); try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(x){} });
+    $('qb3-uopen').addEventListener('click',function(){
+      /* v187: an empty result caused by a filter left on from an earlier Practice is cleared here,
+         so opening a lesson never lands on "no questions match these filters" */
+      if(!count() && extraFilters().length && window.s3BankSetFilter){
+        window.s3BankSetFilter({ unit: chosen(), lesson: lesSel(), category:'all' });
+        refresh();
+      }
+      applyFilters(); host.remove(); try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(x){}
+    });
     $('qb3-u20').addEventListener('click',function(){
       applyFilters(); host.remove();
       try{ var ql=$('quiz-length'); if(ql) ql.value='20'; switchTab('quiz'); if(typeof startFocusQuiz==='function') startFocusQuiz(); }catch(x){}
@@ -12970,7 +13102,13 @@ body.qb3-fm #qb3-focus-card article .grid>div>button:first-child{padding:16px 15
   function render(){
     var L=questions(), host=$('qb3-focus-card');
     if(!host) return;
-    if(!L.length){ host.innerHTML='<div class="bg-white rounded-2xl border p-8 text-center" style="color:var(--mu)">No questions match these filters.</div>'; $('qb3-fcount').textContent=''; $('qb3-fmid').textContent=''; return; }
+    if(!L.length){
+      var _fn=(window.s3FilterNames?window.s3FilterNames():[]);
+      host.innerHTML='<div class="bg-white rounded-2xl border p-8 text-center" style="color:var(--mu)">No questions match these filters.'
+        +(_fn.length?'<div style="margin-top:10px;font:700 13px system-ui,sans-serif;color:var(--tx)">On now: '+_fn.join(' \u00b7 ')+'</div><button type="button" id="qb3-clearall" style="margin-top:12px;border:1px solid var(--ac);background:var(--ac);color:#fff;border-radius:12px;padding:10px 16px;font:700 13px system-ui,sans-serif;cursor:pointer">Clear all filters</button>':'')
+        +'</div>';
+      $('qb3-fcount').textContent=''; $('qb3-fmid').textContent=''; return;
+    }
     var uaNow=(state&&state.userAnswers)||null;
     if(seeded&&uaNow!==seededUa){ seeded=false; } /* the account's answers were (re)loaded: take the position from them again */
     var sk=sessKey(); if(sk!==lastSk){ lastSk=sk; seeded=false; idx=0; }
@@ -13263,6 +13401,11 @@ body:is(:has(#view-bank.qb3-focus:not(.hidden)),:has(#view-attend:not(.hidden) #
 body:is(:has(#view-bank.qb3-focus:not(.hidden)),:has(#view-attend:not(.hidden) #pk-host.pk-f)) header h1,
 body:is(:has(#view-bank.qb3-focus:not(.hidden)),:has(#view-attend:not(.hidden) #pk-host.pk-f)) header .text-xs.font-semibold.leading-tight,
 body:is(:has(#view-bank.qb3-focus:not(.hidden)),:has(#view-attend:not(.hidden) #pk-host.pk-f)) header .w-10.h-10{display:none!important}
+}
+/* v186: the two-column focus layout is a touch-screen (phone turned sideways) layout only.
+   A computer keeps the stacked focus layout at every window size: question, the four options
+   under it, then the explanation and the exact meaning, then Previous/Next. */
+@media (max-height:520px) and (min-aspect-ratio:1/1) and (pointer:coarse){
 body.qb3-fm:not(.qb3-fopen):has(#view-bank.qb3-focus:not(.hidden)) main{padding:4px 10px 6px!important}
 body.qb3-fm:not(.qb3-fopen) #view-bank.qb3-focus:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:8px;row-gap:5px;grid-template-areas:"prog fh" "fbar fh" "card card" "nav nav"}
 body.qb3-fm:not(.qb3-fopen) #view-bank.qb3-focus #qb3-prog{grid-area:prog}
@@ -17314,7 +17457,7 @@ body.qb3-fm.s3-qc.s3-qc-hid:not(.qb3-fopen) #qb3-fbar{margin-top:16px!important}
 /* v178 (landscape only, replaces the v176 block): question strip full width on top, then the two
    columns at 58/40 with a 16px gap. The options column now scrolls inside itself when the viewport
    is too short for four rows, so no option can ever end up under the Previous/Next row. */
-@media (max-height:520px) and (min-aspect-ratio:1/1){
+@media (pointer:coarse) and (max-height:520px) and (min-aspect-ratio:1/1){
 body.qb3-fm:not(.qb3-fopen):has(#view-bank.qb3-focus:not(.hidden)){padding-bottom:0!important}
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card{overflow:hidden!important}
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article{grid-template-columns:minmax(0,1fr) minmax(280px,40%)!important;grid-template-rows:auto auto minmax(0,1fr)!important;grid-template-areas:"b b" "q q" "e g"!important;align-content:stretch!important;column-gap:16px;row-gap:0;height:100%;min-height:100%;box-sizing:border-box;overflow:hidden}
@@ -17327,14 +17470,14 @@ body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid>div>button:first-child
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid>div>button:first-child~button{align-self:center;height:100%;max-height:32px}
 body.qb3-fm:not(.qb3-fopen) #s3bar-nav{display:none!important}
 }
-@media (max-height:330px) and (min-aspect-ratio:1/1){
+@media (pointer:coarse) and (max-height:330px) and (min-aspect-ratio:1/1){
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>h3{margin-bottom:4px!important}
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid{gap:5px}
 }
-@media (max-height:380px) and (min-aspect-ratio:1/1){
+@media (pointer:coarse) and (max-height:380px) and (min-aspect-ratio:1/1){
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid span.opt-ar-wrong{display:none!important}
 }
-@media (max-height:340px) and (min-aspect-ratio:1/1){
+@media (pointer:coarse) and (max-height:340px) and (min-aspect-ratio:1/1){
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article{padding:0!important}
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>div:first-child{margin-bottom:0!important}
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>h3{margin-bottom:0!important;max-height:50px;overflow-y:auto}
@@ -17342,21 +17485,120 @@ body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid{gap:2px!important}
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid>div>button>span:first-child{width:16px!important;height:16px!important;border-radius:4px!important}
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid>div>button:first-child~button{max-height:26px!important}
 }
-@media (max-height:296px) and (min-aspect-ratio:1/1){
+@media (pointer:coarse) and (max-height:296px) and (min-aspect-ratio:1/1){
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>div:first-child{display:none!important}
 }
-@media (max-height:340px) and (min-aspect-ratio:1/1){
+@media (pointer:coarse) and (max-height:340px) and (min-aspect-ratio:1/1){
 body.qb3-fm:not(.qb3-fopen) div:has(> #view-bank.qb3-focus:not(.hidden)){padding-top:0!important;padding-bottom:0!important}
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>h3{line-height:1.25!important;max-height:44px}
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid>div>button>span:last-child{line-height:15px!important}
 }
-@media (max-height:340px) and (min-aspect-ratio:1/1){
+@media (pointer:coarse) and (max-height:340px) and (min-aspect-ratio:1/1){
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>div:first-child>*{padding-top:1px!important;padding-bottom:1px!important}
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid{gap:1px!important}
 }
-@media (max-height:340px) and (min-aspect-ratio:1/1){
+@media (pointer:coarse) and (max-height:340px) and (min-aspect-ratio:1/1){
 body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid>div>button{border-width:0!important}
 }
 </style>
+<script id="s3-passage-close-on-answer">
+/* v186: in focus mode, the moment a question is answered the explanation and the exact meaning have
+   to be what you see. A reading passage that was open closes at that point, and the card scrolls to
+   the explanation when it does not fit. Tapping "Read the text" opens the passage again, answered
+   state untouched. Nothing runs outside focus mode. */
+(function(){
+  /* v188b: once the reader taps "Read the text" on a card, the automatic close leaves that card alone,
+     so a tap made right after answering is not undone by the retry loop. A new answer on the same card
+     starts the automatic close again. */
+  var tappedFor='';
+  function card(){ return document.getElementById('qb3-focus-card'); }
+  function art(){ var c=card(); return c?c.querySelector('article'):null; }
+  function answered(a){ return !!(a&&a.querySelector(':scope>div:last-child:not(.grid)')); }
+  function settle(tries){
+    var c=card(), a=art();
+    if(!c||!a){ return; }
+    if(!answered(a)){ if(tries>0) setTimeout(function(){settle(tries-1)},150); return; }
+    var mine=(tappedFor!==a.id);
+    var d=a.querySelector('details.s3-passage');
+    if(d&&d.open&&mine) d.open=false;
+    var ex=a.querySelector(':scope>div:last-child:not(.grid)');
+    if(ex){
+      var cb=c.getBoundingClientRect(), rb=ex.getBoundingClientRect();
+      if(rb.bottom>cb.bottom-6||rb.top<cb.top){
+        c.scrollTop=Math.max(0,Math.round(c.scrollTop+(rb.top-cb.top)-8));
+      }
+      if(tries>0&&(rb.bottom>cb.bottom-6)&&mine) setTimeout(function(){settle(tries-1)},160);
+    }
+  }
+  document.addEventListener('click',function(e){
+    try{
+      if(!e.target||!e.target.closest) return;
+      var sum=e.target.closest('#qb3-focus-card details.s3-passage>summary');
+      if(sum){
+        var d=sum.parentElement, a=art();
+        tappedFor=a?a.id:'';
+        e.preventDefault();
+        d.open=!d.open;
+        return;
+      }
+      if(e.target.closest('#qb3-focus-card article .grid button')){
+        tappedFor='';
+        setTimeout(function(){settle(6)},60);
+      }
+    }catch(x){}
+  },true);
+})();
+</script>
+
+<style id="qb3-focus-desktop-room">
+/* v186: on a computer, focus mode gets the room it needs. The bottom tab bar steps out and the page
+   stops reserving space for it, so the question, the four answers and the explanation with the exact
+   meaning fit on one screen. Only while focus mode is on, and only on a computer (fine pointer);
+   phones keep their own layouts, and nothing is hidden when focus mode is off. */
+@media not all and (pointer:coarse), (min-width:1024px){
+body.qb3-fm:not(.qb3-fopen):has(#view-bank.qb3-focus:not(.hidden)) nav.s3nav{display:none!important}
+body.qb3-fm:not(.qb3-fopen):has(#view-bank.qb3-focus:not(.hidden)){padding-bottom:0!important}
+}
+/* On a computer the card is a column: if a question's answers are taller than the screen, the
+   answers scroll inside their own box and the explanation with the exact meaning stays on screen. */
+@media not all and (pointer:coarse), (min-width:1024px){
+body.qb3-fm:not(.qb3-fopen) #qb3-focus #qb3-focus-card{display:flex!important;flex-direction:column;overflow:hidden!important}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>h3{flex:none}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>div:first-child{flex:none}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>details.s3-passage{flex:none}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>.grid{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>div:last-child:not(.grid){flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+}
+/* A reading question keeps the layout it has on Live: the answers in the right-hand column, with the
+   question, the passage and then the explanation on the left. The passage scrolls inside its own box,
+   so the explanation and the exact meaning stay on screen. Any other question stays stacked. */
+@media not all and (pointer:coarse), (min-width:1024px){
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article:has(>details.s3-passage){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(320px,46%);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"b g" "q g" "p g" "e g";column-gap:18px;row-gap:0;align-content:stretch}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article:has(>details.s3-passage)>div:first-child{grid-area:b;align-self:start}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article:has(>details.s3-passage)>h3{grid-area:q;align-self:start}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article:has(>details.s3-passage)>details.s3-passage{grid-area:p;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:6px 0 0!important}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article:has(>details.s3-passage)>details.s3-passage>div{max-height:none!important;overflow:visible!important}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article:has(>details.s3-passage)>.grid{grid-area:g;min-height:0;overflow-y:auto;overscroll-behavior:contain;grid-template-columns:minmax(0,1fr)!important}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article:has(>details.s3-passage)>div:last-child:not(.grid){grid-area:e;align-self:end;margin-top:6px!important}
+}
+/* a short computer window (laptop with the browser chrome, or a zoomed page): the card tightens a
+   little so the explanation and the exact meaning still sit above the Previous/Next row. */
+/* v188b: a closed passage must not keep the leftover height of the card. With the passage closed the
+   explanation takes the flexible row instead, so no empty panel sits above it. */
+@media not all and (pointer:coarse), (min-width:1024px){
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article:has(>details.s3-passage:not([open])){grid-template-rows:auto auto auto minmax(0,1fr)!important}
+}
+@media not all and (pointer:coarse) and (max-height:800px){
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article{padding:6px 4px 4px!important}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>div:first-child{margin-bottom:4px!important}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article h3{font-size:18px!important;line-height:1.4!important;margin-bottom:10px!important}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article .grid{gap:8px!important}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article .grid>div>button:first-child{padding:9px 11px!important}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>div:last-child:not(.grid){margin-top:8px!important;padding:9px 11px!important;font-size:13px!important;line-height:1.4!important}
+body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>div:last-child:not(.grid)>*+*{margin-top:5px!important}
+}
+</style>
+
 </body>
 </html>
