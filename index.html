@@ -6057,7 +6057,7 @@ const hash=s=>{let h=5381;for(const c of String(s))h=((h<<5)+h+c.charCodeAt(0))>
 const K_CLASS='s3_class_v1',K_SESS='s3_session_v1',K_THEME='s3_theme',K_VOICE='s3_voice';
 let CLS=ls.get(K_CLASS,{teacher:null,students:[]});let SESS=ls.get(K_SESS,null);
 /* v144: student passwords stay in memory for this session only. Nothing written to localStorage carries pw. */
-const clsStore=()=>{const o=Object.assign({},CLS);if(Array.isArray(o.students))o.students=o.students.map(s=>{if(s&&Object.prototype.hasOwnProperty.call(s,'pw')){const t=Object.assign({},s);delete t.pw;return t}return s});return o};
+const clsStore=()=>{const o=Object.assign({},CLS);if(Array.isArray(o.students))o.students=o.students.map(s=>{if(!s)return s;if(!Object.prototype.hasOwnProperty.call(s,'pw')&&!Object.prototype.hasOwnProperty.call(s,'pwEnc'))return s;const t=Object.assign({},s);delete t.pw;delete t.pwEnc;return t});return o};
 const saveCls=()=>ls.set(K_CLASS,clsStore());
 try{if(Array.isArray(CLS.students)&&CLS.students.some(s=>s&&Object.prototype.hasOwnProperty.call(s,'pw')))ls.set(K_CLASS,clsStore())}catch(e){}
 const blobKey=()=>SESS&&SESS.role==='student'?'sec3_qbank_v2_'+SESS.id:'sec3_qbank_v2_teacher';
@@ -9345,7 +9345,7 @@ function stopSync(){clearInterval(syncT);syncT=null;document.removeEventListener
 const vis=()=>{if(document.visibilityState==='hidden')flush()};
 /* v166: a teacher logout clears the device trust marker and the cached student data. Student devices are untouched. */
 C.wipeTeacherCache=function(){try{var rm=[],i,k;for(i=0;i<localStorage.length;i++){k=localStorage.key(i);if(!k)continue;if(/^s3_prog_/.test(k)||/^sec3_qbank_v2_/.test(k)||/^s3_cloud_/.test(k))rm.push(k)}for(i=0;i<rm.length;i++){try{localStorage.removeItem(rm[i])}catch(e){}}}catch(e){}};
-C.beforeLogout=function(){var _wasT=false;try{var _ss=S().SESS();_wasT=!!(_ss&&_ss.role==='teacher')}catch(e){}
+C.beforeLogout=function(){try{pwLock()}catch(e){}var _wasT=false;try{var _ss=S().SESS();_wasT=!!(_ss&&_ss.role==='teacher')}catch(e){}
  S().ls.set(LAST,null);C.offline=false;idleStop();tabAuth(false);
  if(_wasT){try{setTrusted(false)}catch(e){}}
  const done=async()=>{try{await flushAwards()}catch(e){}try{if(window.s3ClearSession)window.s3ClearSession()}catch(e){}try{if(fb)fb.Au.signOut(fb.auth)}catch(e){}try{if(_wasT)C.wipeTeacherCache()}catch(e){}};
@@ -9355,9 +9355,9 @@ C.fresh=()=>Date.now()-loadedAt<60000;
 C.load=function(){return (S().isTeacher()||(window.S3_PREVIEW&&C.vTeacher&&C.vTeacher()))?C.loadTeacher():C.loadBoard()}; /* v81: teacher's Student View reads the full student records (same numbers as teacher cards) instead of the capped board copy */
 C.loadBoard=async function(){const CLS=S().CLS(),me=S().SESS();try{const q=await fb.F.getDocs(fb.F.collection(fb.db,'board'));const list=[];q.forEach(d=>{const x=d.data();if(me&&d.id===me.id)list.push({id:d.id,name:x.name,cls:x.cls});else list.push({id:d.id,name:x.name,cls:x.cls,sum:{xp:x.xp,wxp:x.wxp,cur:x.cur,best:x.best,ds:x.ds,acc:x.acc,att:x.att,mastered:x.mastered,last:x.last}})});
  CLS.students=list;loadedAt=Date.now()}catch(e){loadedAt=Date.now();S().toast(msg(e))}};
-C.loadTeacher=async function(){const CLS=S().CLS(),F=fb.F;try{const[ss,sc]=await Promise.all([F.getDocs(F.collection(fb.db,'students')),F.getDocs(F.collection(fb.db,'secrets'))]);const secs={};sc.forEach(d=>secs[d.id]=d.data());const list=[],mem={};
- ss.forEach(d=>{const x=d.data(),p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(x.prog,{}));p.note=x.note||'';mem['p'+d.id]=p;mem['b'+d.id]=parse(x.blob,{});mem['t'+d.id]=x.tpLog||{};mem['k'+d.id]=x.pts||null;const c=secs[d.id]||{};list.push({id:d.id,name:x.name,cls:x.cls,un:x.username||c.username||'',pw:c.pw||'',created:x.created||0,pts:x.pts||null})});
- C.mem=mem;CLS.students=list;loadedAt=Date.now();syncPicker(list)}catch(e){loadedAt=Date.now();S().toast(msg(e))}};
+C.loadTeacher=async function(){const CLS=S().CLS(),F=fb.F;try{const[ss,sc]=await Promise.all([F.getDocs(F.collection(fb.db,'students')),F.getDocs(F.collection(fb.db,'secrets'))]);const secs={};sc.forEach(d=>{if(d.id.charAt(0)!=='_')secs[d.id]=d.data()});const list=[],mem={};let plain=0,oldV=false;
+ ss.forEach(d=>{const x=d.data(),p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(x.prog,{}));p.note=x.note||'';mem['p'+d.id]=p;mem['b'+d.id]=parse(x.blob,{});mem['t'+d.id]=x.tpLog||{};mem['k'+d.id]=x.pts||null;const c=secs[d.id]||{};if(typeof c.pw==='string'&&c.pw)plain++;if(c.pwEnc&&c.pwEnc.v!==PW_V)oldV=true;list.push({id:d.id,name:x.name,cls:x.cls,un:x.username||c.username||'',pw:c.pw||'',pwEnc:c.pwEnc||null,created:x.created||0,pts:x.pts||null})});
+ C.mem=mem;CLS.students=list;loadedAt=Date.now();syncPicker(list);C.pwPlainCount=plain;if(oldV&&!C.pwOldWarned){C.pwOldWarned=1;S().toast('Some saved passwords use a newer format. Reload the page to update the site.')}}catch(e){loadedAt=Date.now();S().toast(msg(e))}};
 /* v82: READ-ONLY board sync data. Reads board docs and the full student records. Writes nothing. */
 C.syncRead=async function(){const F=fb.F;await C.loadTeacher();const q=await F.getDocs(F.collection(fb.db,'board'));const bd={};q.forEach(d=>{bd[d.id]=d.data()});
  const rows=(S().CLS().students||[]).map(s=>{const t=S().statsFor({id:s.id}),b=bd[s.id];return{id:s.id,name:s.name||'',cls:s.cls||'',has:!!b,now:b?(b.xp||0):0,nowW:b?(b.wxp||0):0,real:t.xp||0,realW:t.wxp||0}});
@@ -9374,28 +9374,133 @@ C.syncApply=async function(only){const F=fb.F;const r=await C.syncRead();const o
   try{await F.updateDoc(F.doc(fb.db,'board',w.id),px);out.written++;out.ids.push(w.id)}catch(e){out.errors++}}
  return out};
 C.saveNote=async function(id,t){try{await fb.F.updateDoc(fb.F.doc(fb.db,'students',id),{note:t})}catch(e){S().toast(msg(e))}};
+/* ---------- v189: student passwords are stored encrypted (AES-GCM + PBKDF2) ----------
+   secrets/{uid}.pw was only the readable copy shown on this screen. Login is Firebase Auth and
+   never reads it, so nothing here can lock a student out or change a real password. The passphrase
+   lives in memory for this session only: never in storage, the URL, a log, a toast or an export. */
+const PW_V=1,PW_IT=600000,PW_MIN=10,PW_CHECK='s3pw-vault';
+let pwPass='',pwKeys=new Map(),pwHideT=0,pwUnlockP=null;
+const pwSub=()=>(window.crypto&&crypto.subtle&&crypto.getRandomValues)?crypto.subtle:null;
+const pwB64=b=>btoa(String.fromCharCode.apply(null,new Uint8Array(b)));
+const pwRaw=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const pwAad=(uid,v,it)=>new TextEncoder().encode(String(uid)+'|v'+v+'|it'+it);
+async function pwKey(salt,it){const k=pwPass+'|'+salt+'|'+it;if(pwKeys.has(k))return pwKeys.get(k);
+ const base=await pwSub().importKey('raw',new TextEncoder().encode(pwPass),'PBKDF2',false,['deriveKey']);
+ const key=await pwSub().deriveKey({name:'PBKDF2',salt:pwRaw(salt),iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ pwKeys.set(k,key);return key}
+async function pwMetaRead(){try{const s=await fb.F.getDoc(fb.F.doc(fb.db,'secrets','_meta'));if(s.exists()){const d=s.data();if(d&&d.salt&&d.it)return d}}catch(e){}return null}
+async function pwMeta(){const have=await pwMetaRead();if(have)return have;
+ if(!pwPass)throw new Error('passphrase');
+ const F=fb.F,r=F.doc(fb.db,'secrets','_meta');
+ const salt=pwB64(crypto.getRandomValues(new Uint8Array(16)));
+ const chk=await pwMake('_meta',PW_CHECK,salt,PW_IT);
+ const fresh={v:PW_V,it:PW_IT,salt:salt,check:{iv:chk.iv,ct:chk.ct},created:Date.now()};
+ let out=fresh;
+ await F.runTransaction(fb.db,async tx=>{const s=await tx.get(r);
+  if(s.exists()){const d=s.data();if(d&&d.salt&&d.it){out=d;return}}
+  tx.set(r,fresh)});
+ return out}
+async function pwMake(uid,plain,salt,it){const key=await pwKey(salt,it),iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=await pwSub().encrypt({name:'AES-GCM',iv:iv,additionalData:pwAad(uid,PW_V,it)},key,new TextEncoder().encode(plain));
+ return{v:PW_V,it:it,salt:salt,iv:pwB64(iv),ct:pwB64(ct)}}
+async function pwOpen(uid,rec){if(!rec||!rec.ct||!rec.salt||!rec.iv)throw new Error('bad record');
+ const it=rec.it||PW_IT;const key=await pwKey(rec.salt,it);
+ const pt=await pwSub().decrypt({name:'AES-GCM',iv:pwRaw(rec.iv),additionalData:pwAad(uid,rec.v||PW_V,it)},key,pwRaw(rec.ct));
+ return new TextDecoder().decode(pt)}
+function pwLock(){pwPass='';pwKeys=new Map();pwUnlockP=null;clearTimeout(pwHideT);pwHideT=0;
+ try{(S().CLS().students||[]).forEach(s=>{if(s&&s.pwEnc)s.pw=''})}catch(e){}}
+C.pwLock=pwLock;
+C.pwAsk=function(o){o=o||{};return new Promise(function(done){
+ const w=document.createElement('div');w.id='pw-ask';
+ w.style.cssText='position:fixed;inset:0;z-index:100002;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:18px';
+ const iattr='type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true"';
+ const istyle='width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:16px';
+ w.innerHTML='<div style="background:#fff;color:#0f172a;border-radius:18px;padding:18px;max-width:390px;width:100%;font:600 14px/1.45 system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.35)">'
+  +'<div style="font-size:16px;font-weight:800;margin-bottom:6px">'+esc(o.title||'Passphrase')+'</div>'
+  +(o.note?'<div style="font-weight:500;color:#475569;margin-bottom:10px">'+esc(o.note)+'</div>':'')
+  +'<input id="pw-a1" '+iattr+' name="vault_unlock_token" placeholder="Passphrase" style="'+istyle+'">'
+  +(o.confirm?'<input id="pw-a2" '+iattr+' name="vault_unlock_token2" placeholder="Repeat the passphrase" style="'+istyle+';margin-top:8px">':'')
+  +'<div id="pw-err" style="color:#e11d48;font-size:12px;min-height:16px;margin-top:6px"></div>'
+  +'<div style="display:flex;gap:8px;justify-content:flex-end"><button id="pw-no" type="button" class="s3btn ghost">Cancel</button><button id="pw-ok" type="button" class="s3btn">'+esc(o.ok||'Continue')+'</button></div></div>';
+ document.body.appendChild(w);
+ const a=w.querySelector('#pw-a1'),b=w.querySelector('#pw-a2'),e=w.querySelector('#pw-err');
+ let closed=false;
+ const fin=v=>{if(closed)return;closed=true;try{w.remove()}catch(x){}done(v)};
+ const go=()=>{const v=a.value||'';if(v.length<PW_MIN){e.textContent='Use at least '+PW_MIN+' characters';return}
+  if(o.confirm&&v!==(b.value||'')){e.textContent='The two passphrases are different';return}
+  a.value='';if(b)b.value='';fin(v)};
+ w.querySelector('#pw-ok').onclick=go;w.querySelector('#pw-no').onclick=function(){fin(null)};
+ w.onclick=function(ev){if(ev.target===w)fin(null)};
+ w.onkeydown=function(ev){if(ev.key==='Escape'){ev.preventDefault();fin(null)}};
+ a.onkeydown=function(ev){if(ev.key==='Enter'){ev.preventDefault();if(o.confirm&&b)b.focus();else go()}};
+ if(b)b.onkeydown=function(ev){if(ev.key==='Enter'){ev.preventDefault();go()}};
+ setTimeout(function(){try{a.focus()}catch(x){}},60)})};
+async function pwUnlockGo(){if(!pwSub()){S().toast('This browser cannot encrypt passwords. Open the site in Chrome.');return false}
+ const meta=await pwMetaRead();
+ const any=(S().CLS().students||[]).find(s=>s&&s.pwEnc);
+ if(!meta&&!any){const p=await C.pwAsk({title:'Choose a passphrase',note:'It protects the passwords stored on the site. Keep it somewhere safe: it cannot be recovered if you forget it. It stays on this device for this session only.',confirm:true,ok:'Use this passphrase'});
+  if(!p)return false;pwPass=p;pwKeys=new Map();
+  try{await pwMeta()}catch(e){pwPass='';pwKeys=new Map();S().toast('Could not set up the vault. Check the internet and try again.');return false}
+  return true}
+ for(let i=0;i<3;i++){const p=await C.pwAsk({title:'Unlock the passwords',note:'Enter the passphrase you chose for the student passwords.',ok:'Unlock'});
+  if(!p)return false;
+  pwPass=p;pwKeys=new Map();
+  try{if(meta&&meta.check)await pwOpen('_meta',{v:meta.v,it:meta.it,salt:meta.salt,iv:meta.check.iv,ct:meta.check.ct});
+      else if(any)await pwOpen(any.id,any.pwEnc);
+      else return true;
+   return true}catch(e){pwPass='';pwKeys=new Map();if(i<2)S().toast('Wrong passphrase')}}
+ return false}
+C.pwUnlock=function(){if(pwPass)return Promise.resolve(true);
+ if(pwUnlockP)return pwUnlockP;
+ pwUnlockP=pwUnlockGo().then(v=>{pwUnlockP=null;return v},e=>{pwUnlockP=null;throw e});
+ return pwUnlockP};
+C.pwEnsure=async function(ids){const list=S().CLS().students||[];const want=(ids&&ids.length)?list.filter(s=>ids.indexOf(s.id)>=0):list;
+ if(!want.some(s=>s&&s.pwEnc&&!s.pw))return true;
+ if(!await C.pwUnlock())return false;
+ for(const s of want){if(s.pwEnc&&!s.pw){try{s.pw=await pwOpen(s.id,s.pwEnc)}catch(e){s.pw=''}}}
+ return true};
+C.pwEnsureAll=function(){return C.pwEnsure(null)};
+function pwArm(){clearTimeout(pwHideT);pwHideT=setTimeout(function(){try{C.pwHideAll()}catch(e){}},60000)}
+C.pwShow=async function(id){if(!await C.pwEnsure([id]))return;const s=(S().CLS().students||[]).find(x=>x.id===id);
+ if(s&&s.pw){C.renderStudents($('view-students'));pwArm()}};
+C.pwHideAll=function(){clearTimeout(pwHideT);pwHideT=0;let ch=false;
+ (S().CLS().students||[]).forEach(s=>{if(s&&s.pwEnc&&s.pw){s.pw='';ch=true}});
+ if(ch)try{C.renderStudents($('view-students'))}catch(e){}};
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')try{C.pwHideAll()}catch(e){}});
+C.pwMigrate=async function(){const F=fb.F;const list=(S().CLS().students||[]).filter(s=>s&&typeof s.pw==='string'&&s.pw);
+ if(!list.length)return S().toast('Nothing to protect');
+ if(!await C.pwUnlock())return;
+ if(!await C.csv())return;
+ if(!confirm('student_logins.csv was downloaded. Keep that file safe: if you forget the passphrase it is the only way back to the passwords.\n\nProtect the '+list.length+' stored password'+(list.length===1?'':'s')+' now?'))return;
+ let m=null;try{m=await pwMeta()}catch(e){S().toast('Could not set up the vault. Check the internet and try again.');return}
+ let ok=0,bad=0;
+ for(let i=0;i<list.length;i+=400){const chunk=list.slice(i,i+400),b=F.writeBatch(fb.db),made=[];
+  for(const s of chunk){const rec=await pwMake(s.id,s.pw,m.salt,m.it);made.push([s,rec]);b.update(F.doc(fb.db,'secrets',s.id),{pwEnc:rec,pw:F.deleteField()})}
+  try{await b.commit();for(const x of made){x[0].pwEnc=x[1];delete x[0].pw;ok++}}catch(e){bad+=made.length}}
+ await C.loadTeacher();C.renderStudents($('view-students'));
+ S().toast('Protected '+ok+' password'+(ok===1?'':'s')+(bad?' · '+bad+' failed, press Protect now again':''))};
 /* ---------- teacher: accounts ---------- */
 const ALPH='abcdefghjkmnpqrstuvwxyz23456789';
 const genPw=()=>{let s='';const a=crypto.getRandomValues(new Uint32Array(7));for(const n of a)s+=ALPH[n%ALPH.length];return s};
 const slug=n=>((String(n).trim().split(/\s+/)[0]||'').toLowerCase().replace(/[^a-z]/g,'').slice(0,10))||'user';
 const EMPTYP=JSON.stringify({log:[],xp:0,best:0,cur:0,days:{},last:0});
 function uniqueUser(base,taken){for(let i=0;i<200;i++){const u=base+String(Math.floor(10+Math.random()*90)+(i>40?i:0));if(!taken.has(u)){taken.add(u);return u}}return base+Date.now().toString(36)}
-async function makeAccount(name,cls,taken){const F=fb.F,Au=fb.Au,{auth2}=await creator();let un,pw=genPw(),uid=null,tries=0;
+async function makeAccount(name,cls,taken){const F=fb.F,Au=fb.Au,{auth2}=await creator();if(!pwPass)throw new Error('passphrase');let meta=null;try{meta=await pwMeta()}catch(e){throw new Error('could not save the login copy')}let un,pw=genPw(),uid=null,tries=0;
  while(!uid&&tries++<6){un=uniqueUser(slug(name),taken);try{const cr=await Au.createUserWithEmailAndPassword(auth2,un+'@'+DOM,pw);uid=cr.user.uid}catch(e){if(e&&e.code==='auth/email-already-in-use')continue;throw e}}
  if(!uid)throw new Error('username');await Au.signOut(auth2);
  const now=Date.now();
  await F.setDoc(F.doc(fb.db,'students',uid),{name,cls,username:un,created:now,prog:EMPTYP,blob:'{}',updated:0,note:''});
  await F.setDoc(F.doc(fb.db,'board',uid),{name,cls,xp:0,wxp:0,cur:0,best:0,ds:0,acc:0,att:0,mastered:0,last:0});
- await F.setDoc(F.doc(fb.db,'secrets',uid),{username:un,pw});
+ await F.setDoc(F.doc(fb.db,'secrets',uid),{username:un,pwEnc:await pwMake(uid,pw,meta.salt,meta.it)});
  return{id:uid,name,cls,un,pw,created:now}}
 function parseList(txt){const out=[];String(txt||'').split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{const f=l.split(/\t|;|,|\|/).map(x=>x.trim()).filter(Boolean);if(!f.length)return;if(f.length>=2&&/^(class|section|grade|name)$/i.test(f[0]))return;out.push(f.length>=2?{cls:f[0],name:f.slice(1).join(' ')}:{cls:'',name:f[0]})});return out}
-C.create=async function(){if(creating)return;const list=parseList($('stu-new').value);if(!list.length)return S().toast('Paste at least one student.');
+C.create=async function(){if(creating)return;const list=parseList($('stu-new').value);if(!list.length)return S().toast('Paste at least one student.');if(!await C.pwUnlock())return;
  const CLS=S().CLS(),have=new Set(CLS.students.map(s=>(s.cls||'').toLowerCase()+'|'+s.name.toLowerCase())),taken=new Set(CLS.students.map(s=>s.un));
  const todo=list.filter(x=>!have.has(x.cls.toLowerCase()+'|'+x.name.toLowerCase()));const st=$('stu-prog');creating=true;let ok=0,fail=[];
  for(const x of todo){st.textContent='⏳ '+(ok+fail.length+1)+' / '+todo.length+' …';try{const r=await makeAccount(x.name,x.cls,taken);CLS.students.push(r);ok++}catch(e){fail.push(x.name+' ('+msg(e)+')');if(e&&e.code==='auth/too-many-requests')break}}
  creating=false;S().toast('✅ '+ok+' accounts created'+(list.length-todo.length?' · '+(list.length-todo.length)+' already existed':'')+(fail.length?' · '+fail.length+' failed':''));
  await C.loadTeacher();C.renderStudents($('view-students'));if(fail.length){const e=$('stu-prog');if(e)e.innerHTML='<div style="color:#e11d48;font-size:12px">Failed:<br>'+fail.map(esc).join('<br>')+'<br>Paste the failed lines again and press Create (if it says too many requests, wait an hour).</div>'}};
-C.replace=async function(id){const CLS=S().CLS(),s=CLS.students.find(x=>x.id===id);if(!s||!confirm('Replace the account of '+s.name+'?\nA new username and password are created and the progress is copied. The old login stops working.'))return;
+C.replace=async function(id){const CLS=S().CLS(),s=CLS.students.find(x=>x.id===id);if(!s||!confirm('Replace the account of '+s.name+'?\nA new username and password are created and the progress is copied. The old login stops working.'))return;if(!await C.pwUnlock())return;
  const F=fb.F;try{const taken=new Set(CLS.students.map(x=>x.un));const old=await F.getDoc(F.doc(fb.db,'students',id)),ob=await F.getDoc(F.doc(fb.db,'board',id));
   const r=await makeAccount(s.name,s.cls||'',taken);const d=old.data()||{};
   await F.setDoc(F.doc(fb.db,'students',r.id),Object.assign({},d,{username:r.un,created:Date.now(),updated:Date.now()}));
@@ -9415,18 +9520,19 @@ C.remove=async function(id){const s=S().CLS().students.find(x=>x.id===id);if(!s|
  try{await Promise.all(['students','board','secrets'].map(c=>F.deleteDoc(F.doc(fb.db,c,id))));S().toast('Deleted')}catch(e){S().toast(msg(e))}
  await C.loadTeacher();C.renderStudents($('view-students'))};
 const dl=(name,text)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()};
-C.csv=function(){const rows=S().CLS().students.slice().sort((a,b)=>(a.cls||'').localeCompare(b.cls||'')||a.name.localeCompare(b.name)).map(s=>[s.cls,s.name,s.un,s.pw].map(c=>'"'+String(c||'').replace(/"/g,'""')+'"').join(','));dl('student_logins.csv',['Class,Name,Username,Password'].concat(rows).join('\n'))};
-C.cards=function(){const a=$('cards-area');a.style.display='block';const L=S().CLS().students.slice().sort((x,y)=>(x.cls||'').localeCompare(y.cls||'')||x.name.localeCompare(y.name));
+C.csv=async function(){if(!await C.pwEnsureAll())return false;const rows=S().CLS().students.slice().sort((a,b)=>(a.cls||'').localeCompare(b.cls||'')||a.name.localeCompare(b.name)).map(s=>[s.cls,s.name,s.un,s.pw].map(c=>'"'+String(c||'').replace(/"/g,'""')+'"').join(','));dl('student_logins.csv',['Class,Name,Username,Password'].concat(rows).join('\n'));return true};
+C.cards=async function(){if(!await C.pwEnsureAll())return;const a=$('cards-area');a.style.display='block';const L=S().CLS().students.slice().sort((x,y)=>(x.cls||'').localeCompare(y.cls||'')||x.name.localeCompare(y.name));
  a.innerHTML='<div class="paper" style="max-width:none"><h1>Login cards</h1><div class="s3sub">'+esc(location.href.split('?')[0].split('#')[0])+'</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px">'+L.map(s=>'<div style="border:1.5px dashed #333;padding:10px;break-inside:avoid"><b>'+esc(s.name)+'</b> · '+esc(s.cls||'')+'<br>Username: <b style="font-size:16px">'+esc(s.un)+'</b><br>Password: <b style="font-size:16px">'+esc(s.pw)+'</b></div>').join('')+'</div></div>';
  document.body.classList.add('print-cards');setTimeout(()=>{print();document.body.classList.remove('print-cards');a.style.display='none'},150)};
 C.renderStudents=function(v){if(!S().isTeacher()){v.innerHTML='';return}
  if(!C.fresh()){v.innerHTML='<div class="s3sub" style="padding:20px">Loading… ⏳</div>';C.loadTeacher().then(()=>{loadedAt=Date.now();C.renderStudents(v)});return}
  const L=S().CLS().students.slice().sort((a,b)=>(a.cls||'').localeCompare(b.cls||'')||a.name.localeCompare(b.name));
- const rows=L.map(s=>{const x=S().statsFor(s);return'<tr class="stu-r" data-n="'+esc(((s.name||'')+' '+(s.cls||'')+' '+(s.un||'')).toLowerCase())+'"><td>'+esc(s.cls||'—')+'</td><td><b>'+esc(s.name)+'</b></td><td><code>'+esc(s.un)+'</code></td><td><code>'+esc(s.pw)+'</code></td><td>'+x.xp+' XP'+s3LvTag(x.xp)+'</td><td>'+((window.s3Pts&&s3Pts.cell)?s3Pts.cell(s):'—')+'</td><td>'+x.acc+'%</td><td>'+(window.s3PlBadge?s3PlBadge(x.p&&x.p.place):'')+'</td><td style="white-space:nowrap"><button class="s3btn ghost" onclick="S3CLOUD.share(\''+s.id+'\',0)">📋 Copy</button> <button class="s3btn ghost" onclick="S3CLOUD.share(\''+s.id+'\',1)">💬 WhatsApp</button> <button class="s3btn ghost" onclick="s3ViewRep(\''+s.id+'\')">Report</button> <button class="s3btn ghost" onclick="S3CLOUD.replace(\''+s.id+'\')">New login</button> <button class="s3btn ghost" onclick="S3CLOUD.rename(\''+s.id+'\')">Rename</button> <button class="s3btn ghost" onclick="s3Pts.reclass(\''+s.id+'\')">Change class</button> <button class="s3btn ghost" onclick="S3CLOUD.reset(\''+s.id+'\')">Reset</button> <button class="s3btn danger" onclick="S3CLOUD.remove(\''+s.id+'\')">✕</button></td></tr>'}).join('');
- v.innerHTML='<div class="s3noprint" style="display:grid;gap:16px"><div class="bg-white rounded-2xl border p-5"><div class="s3h">👥 My Students</div><div class="s3sub">Paste one student per line as <b>Class, Name</b>. Each gets a username and a password. Students never register.</div>'+
+ const rows=L.map(s=>{const x=S().statsFor(s);return'<tr class="stu-r" data-n="'+esc(((s.name||'')+' '+(s.cls||'')+' '+(s.un||'')).toLowerCase())+'"><td>'+esc(s.cls||'—')+'</td><td><b>'+esc(s.name)+'</b></td><td><code>'+esc(s.un)+'</code></td><td><code>'+(s.pw?esc(s.pw):(s.pwEnc?'••••••':'—'))+'</code>'+(s.pwEnc&&!s.pw?' <button class="s3btn ghost" style="padding:2px 7px;font-size:12px" onclick="S3CLOUD.pwShow(\''+s.id+'\')" title="Show this password">👁</button>':'')+'</td><td>'+x.xp+' XP'+s3LvTag(x.xp)+'</td><td>'+((window.s3Pts&&s3Pts.cell)?s3Pts.cell(s):'—')+'</td><td>'+x.acc+'%</td><td>'+(window.s3PlBadge?s3PlBadge(x.p&&x.p.place):'')+'</td><td style="white-space:nowrap"><button class="s3btn ghost" onclick="S3CLOUD.share(\''+s.id+'\',0)">📋 Copy</button> <button class="s3btn ghost" onclick="S3CLOUD.share(\''+s.id+'\',1)">💬 WhatsApp</button> <button class="s3btn ghost" onclick="s3ViewRep(\''+s.id+'\')">Report</button> <button class="s3btn ghost" onclick="S3CLOUD.replace(\''+s.id+'\')">New login</button> <button class="s3btn ghost" onclick="S3CLOUD.rename(\''+s.id+'\')">Rename</button> <button class="s3btn ghost" onclick="s3Pts.reclass(\''+s.id+'\')">Change class</button> <button class="s3btn ghost" onclick="S3CLOUD.reset(\''+s.id+'\')">Reset</button> <button class="s3btn danger" onclick="S3CLOUD.remove(\''+s.id+'\')">✕</button></td></tr>'}).join('');
+ const _pn=(C.pwPlainCount||0);
+ v.innerHTML='<div class="s3noprint" style="display:grid;gap:16px">'+(_pn?'<div class="bg-white rounded-2xl border p-5" style="border-color:#f59e0b;background:#fffbeb"><div class="s3h" style="font-size:15px">🔐 '+_pn+' password'+(_pn===1?' is':'s are')+' still stored as readable text</div><div class="s3sub" style="margin-top:4px">Protect them with a passphrase only you know. The real login passwords are not touched: this only encrypts the copy kept for this screen.</div><button class="s3btn" style="margin-top:10px" onclick="S3CLOUD.pwMigrate()">Protect now</button></div>':'')+'<div class="bg-white rounded-2xl border p-5"><div class="s3h">👥 My Students</div><div class="s3sub">Paste one student per line as <b>Class, Name</b>. Each gets a username and a password. Students never register.</div>'+
  '<textarea id="stu-new" class="s3in" rows="4" style="margin-top:10px" placeholder="3A, Mohamed Eid&#10;3A, Mariam Ali"></textarea><button class="s3btn" style="margin-top:10px" onclick="S3CLOUD.create()">+ Create accounts</button> <label class="s3btn ghost" style="cursor:pointer;display:inline-block;margin-top:10px">📄 Load .txt / .csv<input type="file" accept=".csv,.txt" hidden onchange="S3CLOUD.file(event)"></label><div id="stu-prog" class="s3sub" style="margin-top:8px"></div></div>'+
- '<div class="bg-white rounded-2xl border p-5" style="overflow-x:auto"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px"><div class="s3h" style="font-size:15px">Class list ('+L.length+')</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="s3btn ghost" onclick="s3Pts.open()">⭐ Class points</button><button class="s3btn ghost" onclick="S3CLOUD.cards()">🖨️ Print login cards</button><button class="s3btn ghost" onclick="S3CLOUD.csv()">⬇ Logins (CSV)</button><button class="s3btn ghost" onclick="S3CLOUD.refresh()">🔄 Refresh</button></div></div>'+
- (L.length?'<input id="stu-q" class="s3in" placeholder="Search by name, class or username" style="margin-bottom:10px" oninput="var q=this.value.trim().toLowerCase(),n=0;document.querySelectorAll(\'#view-students .stu-r\').forEach(function(r){var m=!q||r.getAttribute(\'data-n\').indexOf(q)>=0;r.style.display=m?\'\':\'none\';if(m)n++});var c=document.getElementById(\'stu-cnt\');if(c)c.textContent=q?n+\' of '+L.length+' shown\':\'\'"><div id="stu-cnt" class="s3sub" style="margin:-4px 0 8px"></div><table class="s3tbl"><tr><th>Class</th><th>Name</th><th>Username</th><th>Password</th><th>XP</th><th>⭐ Points</th><th>Acc.</th><th>Level</th><th></th></tr>'+rows+'</table>':'<p class="s3sub">No students yet.</p>')+'<p class="s3sub" style="margin-top:10px">Forgot a password? Press <b>New login</b>: it makes a new username and password and keeps the progress. Passwords shown here are the ones created for the student.</p></div></div><div id="cards-area" style="display:none"></div>'};
+ '<div class="bg-white rounded-2xl border p-5" style="overflow-x:auto"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px"><div class="s3h" style="font-size:15px">Class list ('+L.length+')</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="s3btn ghost" onclick="s3Pts.open()">⭐ Class points</button><button class="s3btn ghost" onclick="S3CLOUD.cards()">🖨️ Print login cards</button><button class="s3btn ghost" onclick="S3CLOUD.csv()">⬇ Logins (CSV)</button><button class="s3btn ghost" onclick="S3CLOUD.refresh()">🔄 Refresh</button>'+(L.some(function(s){return !!s.pw})?'<button class="s3btn ghost" onclick="S3CLOUD.pwHideAll()">🙈 Hide passwords</button>':'')+'</div></div>'+
+ (L.length?'<input id="stu-q" class="s3in" placeholder="Search by name, class or username" style="margin-bottom:10px" oninput="var q=this.value.trim().toLowerCase(),n=0;document.querySelectorAll(\'#view-students .stu-r\').forEach(function(r){var m=!q||r.getAttribute(\'data-n\').indexOf(q)>=0;r.style.display=m?\'\':\'none\';if(m)n++});var c=document.getElementById(\'stu-cnt\');if(c)c.textContent=q?n+\' of '+L.length+' shown\':\'\'"><div id="stu-cnt" class="s3sub" style="margin:-4px 0 8px"></div><table class="s3tbl"><tr><th>Class</th><th>Name</th><th>Username</th><th>Password</th><th>XP</th><th>⭐ Points</th><th>Acc.</th><th>Level</th><th></th></tr>'+rows+'</table>':'<p class="s3sub">No students yet.</p>')+'<p class="s3sub" style="margin-top:10px">Forgot a password? Press <b>New login</b>: it makes a new username and password and keeps the progress. Passwords are stored encrypted: press 👁 to show one, and it hides itself after a minute.</p></div></div><div id="cards-area" style="display:none"></div>'};
 /* ---------- homework ---------- */
 let hwT=0;
 C.hwStale=()=>Date.now()-hwT>120000;
@@ -9443,7 +9549,7 @@ C.hwAdd=async function(o){try{await fb.F.setDoc(fb.F.doc(fb.db,'homework',o.id),
 C.hwDel=async function(id){try{await fb.F.deleteDoc(fb.F.doc(fb.db,'homework',id));await C.hwLoad()}catch(e){S().toast(msg(e))}};
 C.hwGoal=async function(g){try{await fb.F.setDoc(fb.F.doc(fb.db,'homework','_goal'),{goal:g})}catch(e){}};
 C.shareText=function(s){const url=location.href.split('?')[0].split('#')[0];const fn=String(s.name||'').trim().split(/\s+/)[0];return 'Hi '+fn+'! 🎓\nGood news: your English practice is open 24/7. Bad news: no more excuses 😎\nUsername: '+s.un+'\nPassword: '+s.pw+'\nLink: '+url+'\nKeep your password safe, like your Wi-Fi password 🤫'};
-C.share=function(id,mode){const s=S().CLS().students.find(x=>x.id===id);if(!s||!s.un||!s.pw)return S().toast('No login saved for this student');const t=C.shareText(s);
+C.share=async function(id,mode){const s=S().CLS().students.find(x=>x.id===id);if(!s||!s.un)return S().toast('No login saved for this student');if(!await C.pwEnsure([id]))return;if(!s.pw)return S().toast('No login saved for this student');const t=C.shareText(s);
  if(mode){window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');return}
  const ok=()=>S().toast('✅ Copied login for '+s.name),fb2=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok()}catch(e){S().toast('Could not copy')}ta.remove()};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb2);else fb2()};
