@@ -9219,11 +9219,38 @@ C.gate=function(g){
  g.innerHTML='<div class="box"><div style="text-align:center;margin-bottom:14px"><div style="font-size:38px">🎓</div><div class="s3h">E-Squad | Mr. Makaryous</div><div class="s3sub" style="font-weight:700">Secondary 3</div><div class="s3sub">Sign in with the account your teacher gave you</div></div>'+
  (fbFail?'<p class="s3sub" style="text-align:center;color:#e11d48">'+esc(fbFail)+'</p><button class="s3btn" style="width:100%" onclick="location.reload()">Retry</button>':
  busy?'<p class="s3sub" style="text-align:center;margin:20px 0">⏳ …</p>':
- '<label class="s3lbl">Username</label><input id="g-u" class="s3in" autocapitalize="none" autocomplete="username" autocorrect="off" spellcheck="false" oninput="S3CLOUD.remHint()" onkeydown="if(event.key===\'Enter\')document.getElementById(\'g-p\').focus()"><label class="s3lbl" style="margin-top:10px">Password</label><input id="g-p" type="password" class="s3in" autocomplete="current-password" onkeydown="if(event.key===\'Enter\')S3CLOUD.login()"><label id="g-rem" style="display:none;align-items:center;gap:8px;margin-top:12px;font-size:13px;font-weight:600;cursor:pointer"><input id="g-remember" type="checkbox" style="width:16px;height:16px;margin:0" onchange="S3CLOUD.remSet(this.checked)"> Remember this device</label><button class="s3btn" style="width:100%;margin-top:14px" onclick="S3CLOUD.login()">Sign in</button>')+
+ '<label class="s3lbl">Username</label><input id="g-u" class="s3in" autocapitalize="none" autocomplete="username" autocorrect="off" spellcheck="false" oninput="S3CLOUD.remHint()" onkeydown="if(event.key===\'Enter\')document.getElementById(\'g-p\').focus()"><label class="s3lbl" style="margin-top:10px">Password</label><input id="g-p" type="password" class="s3in" autocomplete="current-password" onkeydown="if(event.key===\'Enter\')S3CLOUD.login()"><label id="g-rem" style="display:none;align-items:center;gap:8px;margin-top:12px;font-size:13px;font-weight:600;cursor:pointer"><input id="g-remember" type="checkbox" style="width:16px;height:16px;margin:0" onchange="S3CLOUD.remSet(this.checked)"> Remember this device</label><div id="g-fgt" style="display:none;justify-content:center;margin-top:10px"><button type="button" onclick="S3CLOUD.forgot()" style="background:none;border:0;padding:0;color:#6366f1;font:600 13px system-ui,sans-serif;text-decoration:underline;cursor:pointer">Forgot password?</button></div><div id="g-ask" style="display:none;text-align:center;font-size:12px;margin-top:10px;opacity:.7">Forgot your password? Ask your teacher.</div><button class="s3btn" style="width:100%;margin-top:14px" onclick="S3CLOUD.login()">Sign in</button>')+
  '<div id="g-err" style="color:#e11d48;font-size:12px;margin-top:10px;text-align:center">'+esc(gerr)+'</div></div>';
  try{const cb=$('g-remember');if(cb)cb.checked=remPref;C.remHint()}catch(e){}};
 C.remSet=function(v){remPref=!!v};
-C.remHint=function(){try{const r=$('g-rem');if(!r)return;const u=($('g-u')||{}).value||'';r.style.display=isTeacherEmail(u)?'flex':'none'}catch(e){}};
+/* v190: teacher password recovery. The link is only rendered for the teacher identity and this
+   function refuses every other name, so a student can never reach the reset call. It tries the
+   address that was typed first and then the teacher's other address, because the account's
+   email is being moved to a real mailbox; it never says which address was used. */
+C.forgot=async function(){
+ try{
+  const raw=($('g-u')||{}).value||'';
+  if(!isTeacherEmail(raw)) return false;
+  const first=emailOf(raw),tries=[first].concat(TEACHER_ALTS.filter(a=>a!==first));
+  let ok=false;
+  try{await sdk()}catch(e){}
+  if(fb&&fb.Au&&fb.Au.sendPasswordResetEmail){
+   for(let i=0;i<tries.length&&!ok;i++){
+    try{await fb.Au.sendPasswordResetEmail(fb.auth,tries[i]);ok=true}catch(e){}
+   }
+  }
+  try{S().toast(ok?'If that account exists, a reset email is on its way.':'Could not send the reset email now. Try again in a minute.')}catch(e){}
+  return ok;
+ }catch(e){return false}
+};
+C.remHint=function(){try{const r=$('g-rem');if(!r)return;const u=($('g-u')||{}).value||'',t=isTeacherEmail(u);
+ /* v190: the reset link belongs to the teacher identity only. A student name, or an empty box,
+    gets one quiet line instead, worded so it says nothing about whether an account exists. */
+ r.style.display=t?'flex':'none';
+ const f=$('g-fgt'),a=$('g-ask');
+ if(f)f.style.display=t?'flex':'none';
+ if(a)a.style.display=t?'none':'block';
+}catch(e){}};
 C.login=async function(){const u=$('g-u').value,p=$('g-p').value;if(!u.trim()||!p){gerr='Enter your username and password';return S().gate()}
  gerr='';const isT=isTeacherEmail(u);const rem=isT&&!!(remPref||($('g-remember')&&$('g-remember').checked));
  busy=true;S().gate();
