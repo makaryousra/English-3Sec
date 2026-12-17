@@ -17715,6 +17715,10 @@ body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>div:last-child:not(.grid)>*+
 body.s3-qc #qb3-fbar>#qb3-setg{order:9;margin-left:0;padding:5px 9px!important;font-size:13px!important;min-height:30px;flex:none}
 body.qb3-fm.s3-qc.cm-act #qb3-fbar>#qb3-setg{display:inline-flex!important}
 body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
+#qb3-keyhint{display:none}
+@media (hover:hover) and (pointer:fine){
+  body.qb3-fm #qb3-focus #qb3-keyhint{display:block;text-align:center;font:600 11px/1.4 'Inter',system-ui,sans-serif;color:var(--mu);opacity:.75;margin:4px 0 0}
+}
 </style>
 <script id="s3-v190-focus-gear">
 /* v190: Settings stays reachable while Focus mode is on. The gear is created once and kept
@@ -17736,6 +17740,11 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
       g.addEventListener('click',function(ev){ ev.preventDefault(); ev.stopPropagation(); openSettings(); },true);
     }
     if(g.parentNode!==f.parentNode || g.previousElementSibling!==f){ f.parentNode.insertBefore(g,f.nextSibling); }
+    var fo=document.getElementById('qb3-focus');
+    if(fo&&!document.getElementById('qb3-keyhint')){
+      var h=document.createElement('div'); h.id='qb3-keyhint'; h.textContent='\u2328 1-4 to answer \u00b7 Enter for next';
+      fo.appendChild(h);
+    }
   }
   var t=0;
   function soon(){ if(t) return; t=setTimeout(function(){ t=0; try{place()}catch(e){} },60); }
@@ -17795,6 +17804,72 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
     }
   }catch(e){}
   document.addEventListener('s3-bank-loaded',function(){ try{ fix(); }catch(e){} });
+})();
+</script>
+<script id="s3-v190-keys">
+/* v190: answer a multiple-choice question from a keyboard. 1-4 press the very button a tap
+   would press (selectOption, s3Exam.pick, the game handlers), so scoring, XP and the
+   answered state are exactly the same; Enter presses the screen's own Next / Continue
+   button. Only a real key press reaches this handler, so a phone with no keyboard behaves
+   exactly as before, and typing in any field is left alone. */
+(function(){
+  var OPT=/^(selectOption\(|s3Exam\.pick\(|s3Duel\.pick\(|s3TG\.tcPick\(|s3Picker\.answer\(|s3G2\.[A-Za-z0-9_]+\(|s3Game\.pans\(|pickOpt\(|s3Cm\.[A-Za-z0-9_]+\(|s3Rm\.pick\()/;
+  var NEXT_ONCLICK=/s3Exam\.step\(1\)|s3Exam\.finish|nextQuizQuestion|s3G2\.tbNext|s3G2\.bzNext|s3TG\.next|s3Duel\.next|s3Cm\.next/;
+  var NEXT_TEXT=/^\s*(next|continue|finish|submit|done|show answer|check answer)\b/i;
+  function vis(el){
+    if(!el||el.disabled) return false;
+    var r=el.getBoundingClientRect(); if(r.width<8||r.height<8) return false;
+    var s=window.getComputedStyle(el); if(s.visibility==='hidden'||s.display==='none'||s.pointerEvents==='none') return false;
+    if(r.bottom<2||r.top>window.innerHeight-2) return false;
+    var cx=r.left+r.width/2, cy=r.top+r.height/2;
+    if(cx<0||cy<0||cx>window.innerWidth||cy>window.innerHeight) return false;
+    var top=document.elementFromPoint(cx,cy);
+    return !!(top&&(top===el||el.contains(top)));
+  }
+  function opts(){
+    var all=document.querySelectorAll('[onclick]'), out=[], i, el, oc;
+    for(i=0;i<all.length;i++){
+      el=all[i]; oc=el.getAttribute('onclick')||'';
+      if(!OPT.test(oc)) continue;
+      if(!vis(el)) continue;
+      out.push(el);
+    }
+    if(!out.length) return [];
+    var first=out[0], grp=[];
+    for(i=0;i<out.length;i++){ if(out[i].parentNode===first.parentNode) grp.push(out[i]); }
+    if(grp.length<2){ grp=[first]; for(i=1;i<out.length&&grp.length<6;i++){ if(first.parentNode&&first.parentNode.contains(out[i])) grp.push(out[i]); } }
+    return grp;
+  }
+  function pick(n){
+    var g=opts(); if(!g.length) return false;
+    var el=g[n]; if(!el||!vis(el)) return false;
+    try{ el.click(); return true; }catch(e){ return false; }
+  }
+  function next(){
+    var ids=['qb3-fnext','quiz-next-btn','s3-tg-next'], i, el;
+    for(i=0;i<ids.length;i++){ el=document.getElementById(ids[i]); if(el&&vis(el)){ try{ el.click(); return true; }catch(e){} } }
+    var b=document.querySelectorAll('button'), n;
+    for(n=0;n<b.length;n++){
+      el=b[n]; if(!vis(el)) continue;
+      var oc=el.getAttribute('onclick')||'';
+      if(NEXT_ONCLICK.test(oc)||NEXT_TEXT.test(el.textContent||'')){ try{ el.click(); return true; }catch(e){} }
+    }
+    return false;
+  }
+  function typing(ev){
+    var t=ev.target; if(!t||!t.tagName) return false;
+    var tag=t.tagName.toUpperCase();
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return true;
+    if(t.isContentEditable) return true;
+    return false;
+  }
+  document.addEventListener('keydown',function(ev){
+    if(ev.ctrlKey||ev.altKey||ev.metaKey) return;
+    if(typing(ev)) return;
+    if(ev.key==='Enter'){ if(next()) ev.preventDefault(); return; }
+    if(ev.key>='1'&&ev.key<='4'){ if(pick(Number(ev.key)-1)) ev.preventDefault(); return; }
+  },false);
+  window.s3Keys={pick:pick,next:next,options:opts};
 })();
 </script>
 </body>
