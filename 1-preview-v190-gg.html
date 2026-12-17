@@ -17829,7 +17829,11 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
    the key code and Arabic-Indic numerals, and an option that runs past the bottom of the
    screen still answers because the card, not the button, is hit-tested. */
 (function(){
-  var OPT=/^(selectOption\(|s3Exam\.pick\(|s3Duel\.pick\(|s3TG\.tcPick\(|s3Picker\.answer\(|s3G2\.[A-Za-z0-9_]+\(|s3Game\.pans\(|pickOpt\(|s3Cm\.[A-Za-z0-9_]+\(|s3Rm\.pick\()/;
+  var OPT=/^(selectOption\(|s3Exam\.pick\(|s3Duel\.pick\(|s3TG\.tcPick\(|s3Picker\.answer\(|s3G2\.(?:tfAns|tbPick|bzPick|bossAns|gapAns|hangLet|memFlip|rescLet|rndAsk|unscLet|usAns)\(|s3Game\.pans\(|pickOpt\(|s3Cm\.[A-Za-z0-9_]+\(|s3Rm\.pick\()/;
+  /* the game screens put their close, hear and start buttons next to the answers and the
+     wide s3G2 pattern used to swallow them: in True or False the first "option" was the
+     X button, so pressing 1 closed the game instead of answering */
+  var NOTOPT=/close|menu|hear|start|next|prev|back|skip|quit|exit|leave|print|say|shuffle|restart|open|toggle|reset/i;
   var NEXT_ONCLICK=/s3Exam\.step\(1\)|s3Exam\.finish|nextQuizQuestion|s3G2\.tbNext|s3G2\.bzNext|s3TG\.next|s3Duel\.next|s3Cm\.next/;
   var NEXT_TEXT=/^\s*(next|continue|finish|submit|done|show answer|check answer)\b/i;
   function shown(el){
@@ -17874,7 +17878,7 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
      the card with the most of itself on screen. */
   function group(){
     var all=document.querySelectorAll('[onclick]'), cands=[], i, j, el, oc;
-    for(i=0;i<all.length;i++){ el=all[i]; oc=el.getAttribute('onclick')||''; if(OPT.test(oc)&&shown(el)&&onScreen(el)) cands.push(el); }
+    for(i=0;i<all.length;i++){ el=all[i]; oc=el.getAttribute('onclick')||''; if(OPT.test(oc)&&!NOTOPT.test(oc.split('(')[0])&&shown(el)&&onScreen(el)) cands.push(el); }
     if(!cands.length) return [];
     var groups=[], root, gel, full, r, dup, lst;
     for(i=0;i<cands.length;i++){
