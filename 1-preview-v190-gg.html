@@ -17840,9 +17840,12 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
     if(r.bottom<2||r.top>window.innerHeight-2) return false;
     var cx=r.left+r.width/2, cy=r.top+r.height/2;
     if(cx<0||cy<0||cx>window.innerWidth||cy>window.innerHeight) return false;
-    var stack=document.elementsFromPoint(cx,cy), i=stack.indexOf(el);
-    if(i<0){ for(i=0;i<stack.length;i++){ if(el.contains(stack[i])) break; } if(i>=stack.length) return false; }
-    for(var k=0;k<i;k++){ var s=window.getComputedStyle(stack[k]); if(+s.opacity!==0&&s.pointerEvents!=='none') return false; }
+    var stack=document.elementsFromPoint(cx,cy), i=-1, k;
+    for(k=0;k<stack.length;k++){ if(stack[k]===el||el.contains(stack[k])){ i=k; break; } }
+    if(i<0) return false;
+    /* anything stacked above the button must be invisible or inert, otherwise a sheet,
+       a dialog or a game overlay is in the way and the keys must not answer */
+    for(k=0;k<i;k++){ var s=window.getComputedStyle(stack[k]); if(+s.opacity!==0&&s.pointerEvents!=='none') return false; }
     return true;
   }
   function opts(){
