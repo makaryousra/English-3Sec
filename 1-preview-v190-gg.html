@@ -17821,7 +17821,13 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
    would press (selectOption, s3Exam.pick, the game handlers), so scoring, XP and the
    answered state are exactly the same; Enter presses the screen's own Next / Continue
    button. Only a real key press reaches this handler, so a phone with no keyboard behaves
-   exactly as before, and typing in any field is left alone. */
+   exactly as before, and typing in any field is left alone.
+   v190b: the option group is the card the reader is actually looking at (the first one
+   starting inside the reading area, or the topmost one inside a dialog or game overlay),
+   not simply the first one in the document, so the bank's list view answers the question
+   in front of you instead of the card scrolled off the top; digits are read from the key,
+   the key code and Arabic-Indic numerals, and an option that runs past the bottom of the
+   screen still answers because the card, not the button, is hit-tested. */
 (function(){
   var OPT=/^(selectOption\(|s3Exam\.pick\(|s3Duel\.pick\(|s3TG\.tcPick\(|s3Picker\.answer\(|s3G2\.[A-Za-z0-9_]+\(|s3Game\.pans\(|pickOpt\(|s3Cm\.[A-Za-z0-9_]+\(|s3Rm\.pick\()/;
   var NEXT_ONCLICK=/s3Exam\.step\(1\)|s3Exam\.finish|nextQuizQuestion|s3G2\.tbNext|s3G2\.bzNext|s3TG\.next|s3Duel\.next|s3Cm\.next/;
@@ -17832,46 +17838,65 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
     var s=window.getComputedStyle(el);
     return s.display!=='none'&&s.visibility!=='hidden'&&s.pointerEvents!=='none';
   }
-  /* an option is only usable when nothing real covers it: a settings sheet, a game overlay
-     or a dialog on top must stop the keys from answering the question behind it */
-  function vis(el){
-    if(!shown(el)) return false;
+  function onScreen(el){
     var r=el.getBoundingClientRect();
-    if(r.bottom<2||r.top>window.innerHeight-2) return false;
-    var cx=r.left+r.width/2, cy=r.top+r.height/2;
-    if(cx<0||cy<0||cx>window.innerWidth||cy>window.innerHeight) return false;
-    var stack=document.elementsFromPoint(cx,cy), i=-1, k;
-    for(k=0;k<stack.length;k++){ if(stack[k]===el||el.contains(stack[k])){ i=k; break; } }
-    if(i<0) return false;
-    /* anything stacked above the button must be invisible or inert, otherwise a sheet,
-       a dialog or a game overlay is in the way and the keys must not answer */
-    for(k=0;k<i;k++){ var s=window.getComputedStyle(stack[k]); if(+s.opacity!==0&&s.pointerEvents!=='none') return false; }
-    return true;
+    return r.bottom>2&&r.top<window.innerHeight-2&&r.right>2&&r.left<window.innerWidth-2;
   }
-  function opts(){
-    var all=document.querySelectorAll('[onclick]'), out=[], i, el, oc;
-    for(i=0;i<all.length;i++){
-      el=all[i]; oc=el.getAttribute('onclick')||'';
-      if(!OPT.test(oc)) continue;
-      if(!vis(el)) continue;
-      out.push(el);
+  /* a card is usable when its own visible part is not sitting behind a sheet, a dialog or a
+     game overlay. The card is hit-tested instead of each option, so a card whose options run
+     past the bottom of the screen still answers when you press a key. */
+  function covered(el){
+    var r=el.getBoundingClientRect();
+    var top=Math.max(r.top,2), bot=Math.min(r.bottom,window.innerHeight-2);
+    if(bot-top<16) return true;
+    var x=Math.min(Math.max(r.left+r.width/2,2),window.innerWidth-3);
+    var y=top+Math.min((bot-top)/2,40);
+    var stack=document.elementsFromPoint(x,y), i=-1, k;
+    for(k=0;k<stack.length;k++){ if(stack[k]===el||el.contains(stack[k])){ i=k; break; } }
+    if(i<0) return true;
+    for(k=0;k<i;k++){ var s=window.getComputedStyle(stack[k]); if(+s.opacity!==0&&s.pointerEvents!=='none'&&s.visibility!=='hidden') return true; }
+    return false;
+  }
+  function inOverlay(el){
+    var p=el;
+    while(p&&p!==document.body){ var s=window.getComputedStyle(p); if(s.position==='fixed'&&(+s.zIndex||0)>=900) return true; p=p.parentNode; }
+    return false;
+  }
+  /* the option group in front of the reader: inside a dialog or game overlay the topmost
+     one wins, otherwise the first card whose top edge is inside the reading area, otherwise
+     the card with the most of itself on screen. */
+  function group(){
+    var all=document.querySelectorAll('[onclick]'), cands=[], i, j, el, oc;
+    for(i=0;i<all.length;i++){ el=all[i]; oc=el.getAttribute('onclick')||''; if(OPT.test(oc)&&shown(el)&&onScreen(el)) cands.push(el); }
+    if(!cands.length) return [];
+    var groups=[], root, full, r, dup;
+    for(i=0;i<cands.length;i++){
+      root=cands[i]; full=null;
+      while(root&&root!==document.body){
+        full=[];
+        for(j=0;j<all.length;j++){ var o=all[j]; if(root.contains(o)&&OPT.test(o.getAttribute('onclick')||'')&&shown(o)) full.push(o); }
+        if(full.length>=2&&full.length<=6) break;
+        root=root.parentNode;
+      }
+      if(!full||full.length<2||full.length>6) continue;
+      dup=false;
+      for(j=0;j<groups.length;j++){ if(groups[j].el===root){ dup=true; break; } }
+      if(dup) continue;
+      if(covered(root)) continue;
+      r=root.getBoundingClientRect();
+      groups.push({el:root,opts:full,ov:inOverlay(root),top:r.top,area:Math.min(r.bottom,window.innerHeight)-Math.max(r.top,0)});
     }
-    if(!out.length) return [];
-    /* the option group is the nearest container of the first option that holds 2 to 6 of
-       them, so a second question further down the list never joins the group */
-    var root=out[0], grp=[];
-    while(root&&root!==document.body){
-      grp=[];
-      for(i=0;i<out.length;i++){ if(root.contains(out[i])) grp.push(out[i]); }
-      if(grp.length>=2&&grp.length<=6) break;
-      root=root.parentNode;
-    }
-    if(grp.length<2) return [out[0]];
-    return grp;
+    if(!groups.length) return [];
+    var ovs=groups.filter(function(g){return g.ov});
+    if(ovs.length) return ovs[ovs.length-1].opts;
+    var low=groups.filter(function(g){return g.top>=-4});
+    if(low.length){ low.sort(function(a,b){return a.top-b.top}); return low[0].opts; }
+    groups.sort(function(a,b){return b.area-a.area});
+    return groups[0].opts;
   }
   function pick(n){
-    var g=opts(); if(!g.length) return false;
-    var el=g[n]; if(!el||!vis(el)) return false;
+    var g=group(); if(!g.length) return false;
+    var el=g[n]; if(!el||!shown(el)) return false;
     try{ el.click(); return true; }catch(e){ return false; }
   }
   function next(){
@@ -17892,13 +17917,27 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
     if(t.isContentEditable) return true;
     return false;
   }
+  /* 1-4 from the key itself, from the physical key code (so a non-Latin keyboard layout or
+     the numeric keypad works too) and from Arabic-Indic digits */
+  function digitOf(ev){
+    var k=String(ev.key||''), c;
+    if(k.length===1){
+      c=k.charCodeAt(0);
+      if(c>=49&&c<=52) return c-48;
+      if(c>=0x0661&&c<=0x0664) return c-0x0660;
+      if(c>=0x06F1&&c<=0x06F4) return c-0x06F0;
+    }
+    var m=/^(?:Digit|Numpad)([1-4])$/.exec(String(ev.code||''));
+    return m?Number(m[1]):0;
+  }
   document.addEventListener('keydown',function(ev){
     if(ev.ctrlKey||ev.altKey||ev.metaKey) return;
     if(typing(ev)) return;
     if(ev.key==='Enter'){ if(next()) ev.preventDefault(); return; }
-    if(ev.key>='1'&&ev.key<='4'){ if(pick(Number(ev.key)-1)) ev.preventDefault(); return; }
+    var n=digitOf(ev);
+    if(n&&pick(n-1)) ev.preventDefault();
   },false);
-  window.s3Keys={pick:pick,next:next,options:opts};
+  window.s3Keys={pick:pick,next:next,options:group};
 })();
 </script>
 </body>
