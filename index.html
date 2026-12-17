@@ -6331,11 +6331,14 @@ window.s3Board=m=>{boardMode=m;renderBoard()};
 function ppEnsure(){try{if(!window.S3CLOUD||!S3CLOUD.on||!S3CLOUD.fbx)return;const now=Date.now();if(window.__ppMap&&now-(window.__ppMapT||0)<60000)return;if(window.__ppMapP&&now-window.__ppMapP<15000)return;window.__ppMapP=now;const x=S3CLOUD.fbx();x.F.getDocs(x.F.collection(x.db,'publicProfiles')).then(q=>{const m={};q.forEach(d=>{m[d.id]=d.data()});window.__ppMap=m;window.__ppMapT=Date.now();try{const v=$('view-board');if(v&&v.offsetParent!==null&&v.innerHTML.indexOf('Class Leaderboard')>=0)renderBoard();if(window.s3Cc&&s3Cc.lbR)s3Cc.lbR()}catch(e){}}).catch(()=>{})}catch(e){}}
 function ppAvOf(id,self,teacher){try{const m=window.__ppMap||{};const d=m[id];if(!d||!d.av)return'';const av=String(d.av);if(d.locked&&!self&&!teacher&&av.indexOf('data:')===0)return'';return av}catch(e){return''}}
 function boardHtml(boardMode,boardCls,FC,FM){ppEnsure();const clsSel=()=>(clsList().length>1||isStudent())?'<select class="s3in" style="width:auto" onchange="'+FC+'(this.value)"><option value="all">All classes</option>'+(isStudent()?'<option value="@f" '+(boardCls==='@f'?'selected':'')+'>👥 Friends only</option>':'')+clsList().map(c=>'<option value="'+esc(c)+'" '+(c===boardCls?'selected':'')+'>'+esc(c||'—')+'</option>').join('')+'</select>':'';const rows=CLS.students.filter(s=>boardCls==='all'||(boardCls==='@f'?!!(window.s3Com&&(s3Com.isFriend(s.id)||(SESS&&s.id===SESS.id))):(s.cls||'')===boardCls)).map(statsFor).sort((a,b)=>(boardMode==='week'?b.wxp-a.wxp:b.xp-a.xp)||b.acc-a.acc);
- const val=x=>boardMode==='week'?x.wxp:x.xp,me=isStudent()?SESS.id:null;
- const pod=[1,0,2].filter(i=>rows[i]).map(i=>'<div class="pod p'+(i+1)+'"><div style="font-size:26px">'+['🥇','🥈','🥉'][i]+'</div>'+(window.s3Frx&&window.s3Me?'<div style="width:66px;height:66px;margin:2px auto;position:relative"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.63)">'+s3Frx.av(s3Me._frame(s3Me._lvl(rows[i].xp)),(function(){const pav=(rows[i].p&&rows[i].p.avatar)||ppAvOf(rows[i].s.id,rows[i].s.id===me,isTeacher());if(pav&&window.s3Me&&s3Me._av)return s3Me._av(pav,rows[i].s.name,78);return '<span style="font-size:38px;line-height:78px;display:block;text-align:center">'+((rows[i].p&&rows[i].p.avatar)||'🙂')+'</span>'})(),'a')+'</div></div>':'')+'<b style="cursor:pointer" onclick="s3Com&&s3Com.open(\''+esc(rows[i].s.id)+'\')">'+esc(rows[i].s.name)+'</b><span>'+val(rows[i])+' XP'+s3LvTag(rows[i].xp)+'</span><div style="font-size:11px">🔥 '+rows[i].best+' best</div></div>').join('');
+ const val=x=>boardMode==='week'?x.wxp:x.xp,me=isStudent()?SESS.id:null,stu=isStudent();
+ /* v190: a student sees classmates' XP and weekly XP only; his own row keeps his accuracy and
+    mastery, which his device computes from his own progress, not from the board. */
+ const headRow=stu?'<tr><th>#</th><th>Student</th><th>XP</th><th>Weekly</th></tr>':'<tr><th>#</th><th>Student</th><th>XP</th><th>\uD83D\uDD25 Streak</th><th>Best</th><th>\uD83D\uDCC5 Days</th><th>Accuracy</th><th>Mastered</th><th>Badges</th></tr>';
+ const pod=[1,0,2].filter(i=>rows[i]).map(i=>'<div class="pod p'+(i+1)+'"><div style="font-size:26px">'+['🥇','🥈','🥉'][i]+'</div>'+(window.s3Frx&&window.s3Me?'<div style="width:66px;height:66px;margin:2px auto;position:relative"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.63)">'+s3Frx.av(s3Me._frame(s3Me._lvl(rows[i].xp)),(function(){const pav=(rows[i].p&&rows[i].p.avatar)||ppAvOf(rows[i].s.id,rows[i].s.id===me,isTeacher());if(pav&&window.s3Me&&s3Me._av)return s3Me._av(pav,rows[i].s.name,78);return '<span style="font-size:38px;line-height:78px;display:block;text-align:center">'+((rows[i].p&&rows[i].p.avatar)||'🙂')+'</span>'})(),'a')+'</div></div>':'')+'<b style="cursor:pointer" onclick="s3Com&&s3Com.open(\''+esc(rows[i].s.id)+'\')">'+esc(rows[i].s.name)+'</b><span>'+val(rows[i])+' XP'+s3LvTag(rows[i].xp)+'</span>'+(stu?'':'<div style="font-size:11px">🔥 '+rows[i].best+' best</div>')+'</div>').join('');
  return '<div class="bg-white rounded-2xl border p-5"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><div class="s3h">🏆 Class Leaderboard</div><div class="s3sub">+5 XP per correct answer (8 when you get 5 right in a row) · +20 when you master a question · +15 rewrite · +15 translation (80%+ match)</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+clsSel()+(window.s3Com?'<button class="s3btn ghost" onclick="s3Com.friends()">'+(isTeacher()?'👥 Friendships':'👥 Friends')+'</button>':'')+'<button class="s3btn '+(boardMode==='all'?'':'ghost')+'" onclick="'+FM+'(\'all\')">All time</button><button class="s3btn '+(boardMode==='week'?'':'ghost')+'" onclick="'+FM+'(\'week\')">This week</button></div></div>'+
- (rows.length?'<div class="podium" style="margin:18px 0">'+pod+'</div><div style="overflow-x:auto"><table class="s3tbl"><tr><th>#</th><th>Student</th><th>XP</th><th>🔥 Streak</th><th>Best</th><th>📅 Days</th><th>Accuracy</th><th>Mastered</th><th>Badges</th></tr>'+
- rows.map((x,i)=>'<tr style="'+(x.s.id===me?'background:var(--acs)':'')+'"><td>'+(i+1)+'</td><td>'+(window.s3Frx&&window.s3Me?'<span title="'+s3Me._frame(s3Me._lvl(x.xp))[1]+' frame" style="display:inline-block;width:36px;height:36px;position:relative;vertical-align:middle;margin-right:5px;overflow:hidden;border-radius:50%"><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.33)">'+s3Frx.av(s3Me._frame(s3Me._lvl(x.xp)),(function(){const pav=(x.p&&x.p.avatar)||ppAvOf(x.s.id,x.s.id===me,isTeacher());if(pav&&window.s3Me&&s3Me._av)return s3Me._av(pav,x.s.name,78);return '<span style="font-size:40px;line-height:78px;display:block;text-align:center">'+((x.p&&x.p.avatar)||rankOf(x.xp).ic)+'</span>'})(),'a')+'</span></span> ':rankOf(x.xp).ic+' ')+'<b style="cursor:pointer;text-decoration:underline dotted" onclick="s3Com&&s3Com.open(\''+esc(x.s.id)+'\')">'+esc(x.s.name)+'</b>'+(x.s.cls?' <span class="s3sub">'+esc(x.s.cls)+'</span>':'')+(x.s.id===me?' (you)':'')+'</td><td><b>'+val(x)+'</b>'+s3LvTag(x.xp)+'</td><td>'+x.cur+'</td><td>'+x.best+'</td><td>'+x.ds+'</td><td>'+x.acc+'%</td><td>'+x.mastered+'</td><td style="font-size:13px;white-space:nowrap" title="'+esc(badges(x).join(', '))+'">'+(badges(x).slice(0,6).map(b=>b.split(' ')[0]).join(' ')+(badges(x).length>6?' <span class="s3sub">+'+(badges(x).length-6)+'</span>':'')||'—')+'</td></tr>').join('')+'</table></div>':'<p class="s3sub" style="margin-top:14px">No students yet — the teacher can add them in the Students tab.</p>')+'</div>'}
+ (rows.length?'<div class="podium" style="margin:18px 0">'+pod+'</div><div style="overflow-x:auto">'+'<table class="s3tbl">'+headRow+
+ rows.map((x,i)=>'<tr style="'+(x.s.id===me?'background:var(--acs)':'')+'"><td>'+(i+1)+'</td><td>'+(window.s3Frx&&window.s3Me?'<span title="'+s3Me._frame(s3Me._lvl(x.xp))[1]+' frame" style="display:inline-block;width:36px;height:36px;position:relative;vertical-align:middle;margin-right:5px;overflow:hidden;border-radius:50%"><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.33)">'+s3Frx.av(s3Me._frame(s3Me._lvl(x.xp)),(function(){const pav=(x.p&&x.p.avatar)||ppAvOf(x.s.id,x.s.id===me,isTeacher());if(pav&&window.s3Me&&s3Me._av)return s3Me._av(pav,x.s.name,78);return '<span style="font-size:40px;line-height:78px;display:block;text-align:center">'+((x.p&&x.p.avatar)||rankOf(x.xp).ic)+'</span>'})(),'a')+'</span></span> ':rankOf(x.xp).ic+' ')+'<b style="cursor:pointer;text-decoration:underline dotted" onclick="s3Com&&s3Com.open(\''+esc(x.s.id)+'\')">'+esc(x.s.name)+'</b>'+(x.s.cls?' <span class="s3sub">'+esc(x.s.cls)+'</span>':'')+(x.s.id===me?' (you)':'')+(stu&&x.s.id===me?'<div class="s3sub" style="font-size:11px;margin-top:2px">\uD83C\uDFAF '+x.acc+'% accuracy \u00b7 \uD83C\uDFC6 '+x.mastered+' mastered</div>':'')+'</td>'+(stu?'<td><b>'+val(x)+'</b>'+s3LvTag(x.xp)+'</td><td>'+(x.wxp||0)+'</td></tr>':'<td><b>'+val(x)+'</b>'+s3LvTag(x.xp)+'</td><td>'+x.cur+'</td><td>'+x.best+'</td><td>'+x.ds+'</td><td>'+x.acc+'%</td><td>'+x.mastered+'</td><td style="font-size:13px;white-space:nowrap" title="'+esc(badges(x).join(', '))+'">'+(badges(x).slice(0,6).map(b=>b.split(' ')[0]).join(' ')+(badges(x).length>6?' <span class="s3sub">+'+(badges(x).length-6)+'</span>':'')||'\u2014')+'</td></tr>')).join('')+'</table></div>':'<p class="s3sub" style="margin-top:14px">No students yet — the teacher can add them in the Students tab.</p>')+'</div>'}
 window.s3BoardHtml=boardHtml;
 function renderBoard(){ppEnsure();const v=$('view-board');if(window.S3CLOUD&&S3CLOUD.on&&!S3CLOUD.offline&&!S3CLOUD.fresh()){v.innerHTML='<div class="s3sub" style="padding:20px">Loading… ⏳</div>';S3CLOUD.load().then(()=>renderBoard());return}v.innerHTML=boardHtml(boardMode,boardCls,'s3BoardCls','s3Board')}
 
@@ -9194,10 +9197,14 @@ window.s3Wall={apply,clear,pick,remove,has:()=>!!cur,
 <script id="s3-cloud">
 (function(){
 const CFG=window.S3_FB;const C={offline:false,on:!!(CFG&&CFG.apiKey&&CFG.projectId),mem:{}};window.S3CLOUD=C;if(!C.on)return;
-const DOM=CFG.domain||'s3.example.com',TEACHER='teacher@'+DOM,V='10.14.1',BASE='https://www.gstatic.com/firebasejs/'+V+'/';
+const DOM=CFG.domain||'s3.example.com',TEACHER='teacher@'+DOM,TEACHER_UID='4owWYe6V1JWhfg1YKau45B4HtK52',TEACHER_ALTS=[TEACHER,'makaryousra@gmail.com'],V='10.14.1',BASE='https://www.gstatic.com/firebasejs/'+V+'/';
 const $=id=>document.getElementById(id),S=()=>window.S3,esc=s=>S().esc(s);
 let flushing=false,fb=null,user=null,syncT=null,lastH='',lastSum='',loadedAt=0,busy=false,gerr='',creating=false,fbFail='';
 const emailOf=u=>{u=String(u||'').trim().toLowerCase();return u.indexOf('@')>-1?u:u+'@'+DOM};
+/* v190: the teacher is recognised by UID first (the email can change without touching the rules),
+   then by either address, so teacher@ still works and makaryousra@gmail.com is accepted too. */
+const isTeacherEmail=u=>TEACHER_ALTS.indexOf(emailOf(u))>-1;
+const isTeacherUser=u=>!!u&&(TEACHER_UID===u.uid||TEACHER_ALTS.indexOf(String(u.email||'').toLowerCase())>-1);
 async function sdk(){if(fb)return fb;const[A,Au,F]=await Promise.all([import(BASE+'firebase-app.js'),import(BASE+'firebase-auth.js'),import(BASE+'firebase-firestore.js')]);
  const app=A.initializeApp(CFG),auth=Au.getAuth(app),db=F.getFirestore(app),emu=window.S3_EMU;
  if(emu){Au.connectAuthEmulator(auth,emu.auth,{disableWarnings:true});F.connectFirestoreEmulator(db,emu.fsHost,emu.fsPort)}
@@ -9216,9 +9223,9 @@ C.gate=function(g){
  '<div id="g-err" style="color:#e11d48;font-size:12px;margin-top:10px;text-align:center">'+esc(gerr)+'</div></div>';
  try{const cb=$('g-remember');if(cb)cb.checked=remPref;C.remHint()}catch(e){}};
 C.remSet=function(v){remPref=!!v};
-C.remHint=function(){try{const r=$('g-rem');if(!r)return;const u=($('g-u')||{}).value||'';r.style.display=emailOf(u)===TEACHER?'flex':'none'}catch(e){}};
+C.remHint=function(){try{const r=$('g-rem');if(!r)return;const u=($('g-u')||{}).value||'';r.style.display=isTeacherEmail(u)?'flex':'none'}catch(e){}};
 C.login=async function(){const u=$('g-u').value,p=$('g-p').value;if(!u.trim()||!p){gerr='Enter your username and password';return S().gate()}
- gerr='';const isT=emailOf(u)===TEACHER;const rem=isT&&!!(remPref||($('g-remember')&&$('g-remember').checked));
+ gerr='';const isT=isTeacherEmail(u);const rem=isT&&!!(remPref||($('g-remember')&&$('g-remember').checked));
  busy=true;S().gate();
  try{await sdk();
   /* v144: a teacher session is session-only unless "Remember this device" is ticked. Set BEFORE sign-in. */
@@ -9262,9 +9269,9 @@ async function onUser(u){const CLS=S().CLS();const deliberate=authAttempt;authAt
  if(pvs&&pvs.preview){try{if(window.s3Preview&&s3Preview.resume&&s3Preview.resume())return}catch(e){}return}
  if(!u){idleStop();stopSync();busy=false;if(S().SESS())S().setSESS(null);S().gate();return}
  const cur=S().SESS();
- if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&(u.email||'').toLowerCase()===TEACHER))){if(cur.role==='teacher')idleStart();if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}if((d.updated||0)>S().ls.get(tk(u.uid),0))pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
+ if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&isTeacherUser(u)))){if(cur.role==='teacher')idleStart();if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}if((d.updated||0)>S().ls.get(tk(u.uid),0))pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
  try{
-  if((u.email||'').toLowerCase()===TEACHER){
+  if(isTeacherUser(u)){
   /* v144: a persistent session from before this update (no marker, not this tab) is not trusted: sign in again. */
   if(!deliberate&&!trusted()&&!tabAuth()){gerr='Please sign in again: this device is not marked as trusted.';busy=false;try{await fb.Au.signOut(fb.auth)}catch(e){}S().gate();return}
   if(trusted())S().ls.set(LAST,{uid:u.uid,teacher:1});else S().ls.set(LAST,null);
@@ -9296,7 +9303,9 @@ function boardNext(now,bx,bw,sx,sum,abs){const cur=now||{};
     freeze or overwrite the row; the row can only move up. */
  const xp=abs?Math.max(sum.abs||0,cur.xp||0):Math.max(bx||0,cur.xp||0)+sx;
  const wxp=abs?Math.min(sum.wxp||0,xp):Math.max(cur.wxp||0,Math.min(sum.wxp||0,Math.max(bw||0,cur.wxp||0)+sx,xp));
- return {xp,wxp,cur:sum.cur||0,best:sum.best||0,ds:sum.ds||0,acc:sum.acc||0,att:Math.max(sum.att||0,cur.att||0),mastered:sum.mastered||0,last:sum.last||0}}
+ /* v190 stage 2: a student's board row carries XP and weekly XP only. Accuracy, mastery,
+    streaks, days and last-seen stay in his own progress file and never leave the device. */
+ return {xp:xp,wxp:wxp}}
 async function pushBoard(uid,sum,p){
  if(!LG||LG.uid!==uid||LG.day!==Math.floor(Date.now()/864e5))await ledgerLoad(uid);
  const F=fb.F,d0=LG.day*864e5,E=(p.log||[]).filter(e=>e.t>=d0&&e.t<d0+864e5).sort((a,b)=>a.t-b.t);
@@ -9313,14 +9322,14 @@ async function pushBoard(uid,sum,p){
    const bref=F.doc(fb.db,'board',uid),bs=await tx.get(bref),now=bs.exists()?bs.data():null;
    const nx=boardNext(now,LG.bx,LG.bw,sx,sum,abs);
    if(add.length)tx.set(F.doc(fb.db,'daylog',uid+'_'+LG.day),{a:LG.a.concat(add),xp:LG.dx+sx,t:F.serverTimestamp()});
-   if(now)tx.update(bref,nx);else tx.set(bref,nx);
+   if(now)tx.update(bref,{xp:nx.xp,wxp:nx.wxp});else tx.set(bref,{xp:nx.xp,wxp:nx.wxp});
    written=nx})};
  const wantAbs=!!pulled;
  try{await runBoard(wantAbs)}catch(e){
    if(wantAbs&&/permission|denied|insufficient/i.test(String((e&&e.code)||(e&&e.message)||e))){LG=LG||{};LG.absDenied=true;try{await runBoard(false)}catch(e2){throw e2}}
    else throw e}
  if(add.length){LG.a=LG.a.concat(add);LG.dn+=add.length;LG.dx+=sx;LG.t=Date.now();LG.exists=true}
- if(written){LG.bx=written.xp;LG.bw=written.wxp;LG.ba=written.att}
+ if(written){LG.bx=written.xp;LG.bw=written.wxp}
  LG.pending=LG.dn<E.length&&LG.dx<DCAP}
 /* v130f: a progress file over 900,000 characters used to stop the whole sync silently, which is the
    main way a board row freezes. Now only the progress write is skipped; the board number keeps
@@ -9353,7 +9362,7 @@ C.beforeLogout=function(){try{pwLock()}catch(e){}var _wasT=false;try{var _ss=S()
 /* ---------- data for dashboard / leaderboard ---------- */
 C.fresh=()=>Date.now()-loadedAt<60000;
 C.load=function(){return (S().isTeacher()||(window.S3_PREVIEW&&C.vTeacher&&C.vTeacher()))?C.loadTeacher():C.loadBoard()}; /* v81: teacher's Student View reads the full student records (same numbers as teacher cards) instead of the capped board copy */
-C.loadBoard=async function(){const CLS=S().CLS(),me=S().SESS();try{const q=await fb.F.getDocs(fb.F.collection(fb.db,'board'));const list=[];q.forEach(d=>{const x=d.data();if(me&&d.id===me.id)list.push({id:d.id,name:x.name,cls:x.cls});else list.push({id:d.id,name:x.name,cls:x.cls,sum:{xp:x.xp,wxp:x.wxp,cur:x.cur,best:x.best,ds:x.ds,acc:x.acc,att:x.att,mastered:x.mastered,last:x.last}})});
+C.loadBoard=async function(){const CLS=S().CLS(),me=S().SESS();try{const q=await fb.F.getDocs(fb.F.collection(fb.db,'board'));const list=[];q.forEach(d=>{const x=d.data();if(me&&d.id===me.id)list.push({id:d.id,name:x.name,cls:x.cls});else list.push({id:d.id,name:x.name,cls:x.cls,sum:{xp:x.xp,wxp:x.wxp}})});
  CLS.students=list;loadedAt=Date.now()}catch(e){loadedAt=Date.now();S().toast(msg(e))}};
 C.loadTeacher=async function(){const CLS=S().CLS(),F=fb.F;try{const[ss,sc]=await Promise.all([F.getDocs(F.collection(fb.db,'students')),F.getDocs(F.collection(fb.db,'secrets'))]);const secs={};sc.forEach(d=>{if(d.id.charAt(0)!=='_')secs[d.id]=d.data()});const list=[],mem={};let plain=0,oldV=false;
  ss.forEach(d=>{const x=d.data(),p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(x.prog,{}));p.note=x.note||'';mem['p'+d.id]=p;mem['b'+d.id]=parse(x.blob,{});mem['t'+d.id]=x.tpLog||{};mem['k'+d.id]=x.pts||null;const c=secs[d.id]||{};if(typeof c.pw==='string'&&c.pw)plain++;if(c.pwEnc&&c.pwEnc.v!==PW_V)oldV=true;list.push({id:d.id,name:x.name,cls:x.cls,un:x.username||c.username||'',pw:c.pw||'',pwEnc:c.pwEnc||null,created:x.created||0,pts:x.pts||null})});
@@ -9567,7 +9576,7 @@ function applyMis(uid,d){const ent=Object.entries(d.tmis||{});if(!ent.length)ret
 C.flushNow=function(){return flush()};C.boardNext=boardNext;
 C.logDuel=async function(op){await fb.F.setDoc(fb.F.doc(fb.db,'duelLog',op.id),op.log)};
 C.idToken=async function(){return(fb&&fb.auth.currentUser)?fb.auth.currentUser.getIdToken():null};
-C.vTeacher=function(){return !!(fb&&fb.auth&&fb.auth.currentUser&&(fb.auth.currentUser.email||'').toLowerCase()===TEACHER)};
+C.vTeacher=function(){return !!(fb&&fb.auth&&fb.auth.currentUser&&isTeacherUser(fb.auth.currentUser))};
 C.fbx=function(){return(fb&&fb.auth.currentUser)?{F:fb.F,db:fb.db,uid:fb.auth.currentUser.uid}:null};
 C.refresh=async function(){loadedAt=0;C.renderStudents($('view-students'))};
 C.file=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('stu-new').value=String(r.result).trim();S().toast('File loaded. Press Create accounts')};r.readAsText(f,'utf-8');e.target.value=''};
@@ -15783,8 +15792,9 @@ function lbR(){var e=$('cc-lb');if(e&&e.offsetParent!==null)e.innerHTML=lbTop()}
 /* v103: the dashboard shows only the top 3, as a podium with medals (same look as the full leaderboard page); the full list stays on its own page (tab 'board'). */
 function lbTop(){
  try{
+  var stu=S.isStudent();
   var rows=(S.CLS().students||[]).map(function(x){return S.statsFor(x)}).filter(function(x){return x&&x.s})
-   .sort(function(a,b){return ((b.xp||0)-(a.xp||0))||((b.acc||0)-(a.acc||0))||String(a.s.name).localeCompare(String(b.s.name))}).slice(0,3);
+   .sort(function(a,b){return ((b.xp||0)-(a.xp||0))||(stu?0:((b.acc||0)-(a.acc||0)))||String(a.s.name).localeCompare(String(b.s.name))}).slice(0,3);
   if(!rows.length)return '<div style="padding:10px 2px;color:var(--mu);font-size:13px">No students yet.</div>';
   var me=S.isStudent()?S.SESS().id:null;
   var pod=[1,0,2].filter(function(i){return rows[i]}).map(function(i){
@@ -15792,7 +15802,7 @@ function lbTop(){
    try{av=(window.s3Frx&&window.s3Me)?'<div style="width:66px;height:66px;margin:2px auto;position:relative"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.63)">'+s3Frx.av(s3Me._frame(s3Me._lvl(x.xp)),(function(){var pav=(x.p&&x.p.avatar)||(typeof ppAvOf==='function'?ppAvOf(x.s.id,x.s.id===me,false):null);if(pav&&window.s3Me&&s3Me._av)return s3Me._av(pav,x.s.name,78);return '<span style="font-size:38px;line-height:78px;display:block;text-align:center">'+((x.p&&x.p.avatar)||'\uD83D\uDE42')+'</span>'})(),'a')+'</div></div>':''}catch(e){av=''}
    return '<div class="pod p'+(i+1)+'"><div style="font-size:26px">'+['\uD83E\uDD47','\uD83E\uDD48','\uD83E\uDD49'][i]+'</div>'+av+
     '<b style="cursor:pointer" onclick="s3Com&&s3Com.open(\''+esc(x.s.id)+'\')">'+esc(x.s.name)+'</b>'+
-    '<span>'+(x.xp||0)+' XP'+(window.s3LvTag?s3LvTag(x.xp):'')+'</span><div style="font-size:11px">\uD83D\uDD25 '+(x.best||0)+' best</div></div>'}).join('');
+    '<span>'+(x.xp||0)+' XP'+(window.s3LvTag?s3LvTag(x.xp):'')+'</span>'+(stu?'':'<div style="font-size:11px">\uD83D\uDD25 '+(x.best||0)+' best</div>')+'</div>'}).join('');
   return '<div style="border:1px solid var(--bd);border-radius:16px;background:var(--surf2);padding:0 8px 8px">'+
    '<div class="podium" style="margin:10px 0 2px">'+pod+'</div>'+
    '<button type="button" onclick="s3Cc.go(\'board\')" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 2px;padding:11px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--surf);color:var(--tx);font:800 13.5px system-ui,sans-serif;cursor:pointer">'+
@@ -17706,5 +17716,190 @@ body.qb3-fm:not(.qb3-fopen) #qb3-focus-card article>div:last-child:not(.grid)>*+
 }
 </style>
 
+<style id="qb3-setg-css">
+/* v190: the settings gear beside Filters in Focus mode. Same pill as Filters, so the row it
+   lives in keeps its height; it only borrows a few pixels of the progress track's width. */
+#qb3-setg{border:1px solid var(--bd);background:var(--surf);color:var(--mu);border-radius:999px;padding:8px 12px;font:600 12.5px/1 'Inter',system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:1}
+#qb3-setg:hover{background:var(--acs);color:var(--acink);border-color:var(--acb)}
+#qb3-setg:active{transform:scale(.97)}
+body.s3-qc #qb3-fbar>#qb3-setg{order:9;margin-left:0;padding:5px 9px!important;font-size:13px!important;min-height:30px;flex:none}
+body.qb3-fm.s3-qc.cm-act #qb3-fbar>#qb3-setg{display:inline-flex!important}
+body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
+#qb3-keyhint{display:none}
+@media (hover:hover) and (pointer:fine){
+  body.qb3-fm #qb3-focus #qb3-keyhint{display:block;text-align:center;font:600 11px/1.4 'Inter',system-ui,sans-serif;color:var(--mu);opacity:.75;margin:4px 0 0}
+}
+</style>
+<script id="s3-v190-focus-gear">
+/* v190: Settings stays reachable while Focus mode is on. The gear is created once and kept
+   in the same row as the Filters button: in Focus mode on a phone that is the single
+   progress row, on a wider screen it is the card header row. It is the same pill as
+   Filters, so the row does not grow; nothing else in the focus layout moves, and the
+   answers, explanation and meaning stay exactly where they were. */
+(function(){
+  function openSettings(){
+    try{ if(window.s3Shell&&s3Shell.openS){ s3Shell.openS(); return; } }catch(e){}
+    try{ var b=document.querySelector('button[aria-label="Settings"]'); if(b) b.click(); }catch(e){}
+  }
+  function place(){
+    var f=document.getElementById('qb3-fflt'); if(!f||!f.parentNode) return;
+    var g=document.getElementById('qb3-setg');
+    if(!g){
+      g=document.createElement('button'); g.type='button'; g.id='qb3-setg'; g.className='qb3-fflt';
+      g.textContent='\u2699\uFE0F'; g.title='Settings'; g.setAttribute('aria-label','Settings');
+      g.addEventListener('click',function(ev){ ev.preventDefault(); ev.stopPropagation(); openSettings(); },true);
+    }
+    if(g.parentNode!==f.parentNode || g.previousElementSibling!==f){ f.parentNode.insertBefore(g,f.nextSibling); }
+    var fo=document.getElementById('qb3-focus');
+    if(fo&&!document.getElementById('qb3-keyhint')){
+      var h=document.createElement('div'); h.id='qb3-keyhint'; h.textContent='\u2328 1-4 to answer \u00b7 Enter for next';
+      fo.appendChild(h);
+    }
+  }
+  var t=0;
+  function soon(){ if(t) return; t=setTimeout(function(){ t=0; try{place()}catch(e){} },60); }
+  function hook(){
+    var v=document.getElementById('view-bank');
+    if(!v){ setTimeout(hook,300); return; }
+    try{ new MutationObserver(soon).observe(v,{childList:true,subtree:true}); }catch(e){}
+    place();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(hook,0); });
+  else setTimeout(hook,0);
+  document.addEventListener('click',function(){ setTimeout(function(){ try{place()}catch(e){} },0); },true);
+  window.s3FocusGear=place;
+})();
+</script>
+<script id="s3-v190-grammar-lessons">
+/* v190: the Al-Moasser Extra-bank Grammar items (616, lesson 0 = "Extra practice") and the
+   53 Grammar items that arrive from bank_u01..u06.json (no lesson field at all) were never
+   reachable from a unit's grammar Practice, because Practice opens the unit's grammar lesson
+   (Lesson 3 in every unit). Each item's grammar point was checked against the grammar that
+   its own unit teaches; 636 of them belong in their unit's Lesson 3 and are assigned there.
+   Five are held out on purpose (HOLD below). No question text, option or answer is touched:
+   only the lesson number changes. */
+(function(){
+  /* held out, with the reason (reported to the owner, not silently dropped):
+     30649 paper-10 option (a) is the cut-off text "awe i"
+     31049 stem starts "T have lived" and option (a) reads "Ihave been lived"
+     31053 option (a) carries a stray underscore: "has been burning _"
+     31571 options (a) and (c) read "made I" and "got I" instead of "made me" / "got me"
+     30776 tests question tags, which is Unit 12's grammar, not Unit 5's */
+  var HOLD={30649:1,31049:1,31053:1,31571:1,30776:1};
+  function fix(){
+    try{
+      if(typeof BASE_QUESTIONS==='undefined'||!BASE_QUESTIONS) return 0;
+      var n=0;
+      BASE_QUESTIONS.forEach(function(q){
+        if(!q||q.category!=='Grammar') return;
+        var u=Number(q.unit);
+        if(!(u>=1&&u<=6)) return;
+        if(HOLD[q.id]) return;
+        if(q.lesson===0||q.lesson==null){ q.lesson=3; n++; }
+      });
+      if(n){
+        try{ if(typeof rebuildQuestionPool==='function') rebuildQuestionPool(); }catch(e){}
+        try{ if(typeof updateStats==='function') updateStats(); }catch(e){}
+      }
+      return n;
+    }catch(e){ return 0; }
+  }
+  window.s3GrammarLessonFix=fix;
+  fix();
+  /* the six bank chunks load after the page, so run again whenever one lands */
+  try{
+    if(window.s3Bank&&typeof s3Bank.add==='function'&&!s3Bank.__lv190){
+      var oa=s3Bank.add; s3Bank.__lv190=1;
+      s3Bank.add=function(){ var n=oa.apply(this,arguments); try{ fix(); }catch(e){} return n; };
+    }
+  }catch(e){}
+  document.addEventListener('s3-bank-loaded',function(){ try{ fix(); }catch(e){} });
+})();
+</script>
+<script id="s3-v190-keys">
+/* v190: answer a multiple-choice question from a keyboard. 1-4 press the very button a tap
+   would press (selectOption, s3Exam.pick, the game handlers), so scoring, XP and the
+   answered state are exactly the same; Enter presses the screen's own Next / Continue
+   button. Only a real key press reaches this handler, so a phone with no keyboard behaves
+   exactly as before, and typing in any field is left alone. */
+(function(){
+  var OPT=/^(selectOption\(|s3Exam\.pick\(|s3Duel\.pick\(|s3TG\.tcPick\(|s3Picker\.answer\(|s3G2\.[A-Za-z0-9_]+\(|s3Game\.pans\(|pickOpt\(|s3Cm\.[A-Za-z0-9_]+\(|s3Rm\.pick\()/;
+  var NEXT_ONCLICK=/s3Exam\.step\(1\)|s3Exam\.finish|nextQuizQuestion|s3G2\.tbNext|s3G2\.bzNext|s3TG\.next|s3Duel\.next|s3Cm\.next/;
+  var NEXT_TEXT=/^\s*(next|continue|finish|submit|done|show answer|check answer)\b/i;
+  function shown(el){
+    if(!el||el.disabled) return false;
+    var r=el.getBoundingClientRect(); if(r.width<8||r.height<8) return false;
+    var s=window.getComputedStyle(el);
+    return s.display!=='none'&&s.visibility!=='hidden'&&s.pointerEvents!=='none';
+  }
+  /* an option is only usable when nothing real covers it: a settings sheet, a game overlay
+     or a dialog on top must stop the keys from answering the question behind it */
+  function vis(el){
+    if(!shown(el)) return false;
+    var r=el.getBoundingClientRect();
+    if(r.bottom<2||r.top>window.innerHeight-2) return false;
+    var cx=r.left+r.width/2, cy=r.top+r.height/2;
+    if(cx<0||cy<0||cx>window.innerWidth||cy>window.innerHeight) return false;
+    var stack=document.elementsFromPoint(cx,cy), i=-1, k;
+    for(k=0;k<stack.length;k++){ if(stack[k]===el||el.contains(stack[k])){ i=k; break; } }
+    if(i<0) return false;
+    /* anything stacked above the button must be invisible or inert, otherwise a sheet,
+       a dialog or a game overlay is in the way and the keys must not answer */
+    for(k=0;k<i;k++){ var s=window.getComputedStyle(stack[k]); if(+s.opacity!==0&&s.pointerEvents!=='none') return false; }
+    return true;
+  }
+  function opts(){
+    var all=document.querySelectorAll('[onclick]'), out=[], i, el, oc;
+    for(i=0;i<all.length;i++){
+      el=all[i]; oc=el.getAttribute('onclick')||'';
+      if(!OPT.test(oc)) continue;
+      if(!vis(el)) continue;
+      out.push(el);
+    }
+    if(!out.length) return [];
+    /* the option group is the nearest container of the first option that holds 2 to 6 of
+       them, so a second question further down the list never joins the group */
+    var root=out[0], grp=[];
+    while(root&&root!==document.body){
+      grp=[];
+      for(i=0;i<out.length;i++){ if(root.contains(out[i])) grp.push(out[i]); }
+      if(grp.length>=2&&grp.length<=6) break;
+      root=root.parentNode;
+    }
+    if(grp.length<2) return [out[0]];
+    return grp;
+  }
+  function pick(n){
+    var g=opts(); if(!g.length) return false;
+    var el=g[n]; if(!el||!vis(el)) return false;
+    try{ el.click(); return true; }catch(e){ return false; }
+  }
+  function next(){
+    var ids=['qb3-fnext','quiz-next-btn','s3-tg-next'], i, el;
+    for(i=0;i<ids.length;i++){ el=document.getElementById(ids[i]); if(shown(el)){ try{ el.click(); return true; }catch(e){} } }
+    var b=document.querySelectorAll('button'), n;
+    for(n=0;n<b.length;n++){
+      el=b[n]; if(!shown(el)) continue;
+      var oc=el.getAttribute('onclick')||'';
+      if(NEXT_ONCLICK.test(oc)||NEXT_TEXT.test(el.textContent||'')){ try{ el.click(); return true; }catch(e){} }
+    }
+    return false;
+  }
+  function typing(ev){
+    var t=ev.target; if(!t||!t.tagName) return false;
+    var tag=t.tagName.toUpperCase();
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return true;
+    if(t.isContentEditable) return true;
+    return false;
+  }
+  document.addEventListener('keydown',function(ev){
+    if(ev.ctrlKey||ev.altKey||ev.metaKey) return;
+    if(typing(ev)) return;
+    if(ev.key==='Enter'){ if(next()) ev.preventDefault(); return; }
+    if(ev.key>='1'&&ev.key<='4'){ if(pick(Number(ev.key)-1)) ev.preventDefault(); return; }
+  },false);
+  window.s3Keys={pick:pick,next:next,options:opts};
+})();
+</script>
 </body>
 </html>
