@@ -17850,12 +17850,19 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
     var top=Math.max(r.top,2), bot=Math.min(r.bottom,window.innerHeight-2);
     if(bot-top<16) return true;
     var x=Math.min(Math.max(r.left+r.width/2,2),window.innerWidth-3);
-    var y=top+Math.min((bot-top)/2,40);
-    var stack=document.elementsFromPoint(x,y), i=-1, k;
-    for(k=0;k<stack.length;k++){ if(stack[k]===el||el.contains(stack[k])){ i=k; break; } }
-    if(i<0) return true;
-    for(k=0;k<i;k++){ var s=window.getComputedStyle(stack[k]); if(+s.opacity!==0&&s.pointerEvents!=='none'&&s.visibility!=='hidden') return true; }
-    return false;
+    /* three points down the visible part of the card, because a sticky header or a floating
+       button can sit over the top edge of a card that is otherwise perfectly readable */
+    var ys=[top+Math.min(40,(bot-top)/3),(top+bot)/2,bot-Math.min(40,(bot-top)/3)], n, k, y, stack, i, blocked;
+    for(n=0;n<ys.length;n++){
+      y=Math.max(2,Math.min(window.innerHeight-3,ys[n]));
+      stack=document.elementsFromPoint(x,y); i=-1;
+      for(k=0;k<stack.length;k++){ if(stack[k]===el||el.contains(stack[k])){ i=k; break; } }
+      if(i<0) continue;
+      blocked=false;
+      for(k=0;k<i;k++){ var s=window.getComputedStyle(stack[k]); if(+s.opacity!==0&&s.pointerEvents!=='none'&&s.visibility!=='hidden'){ blocked=true; break; } }
+      if(!blocked) return false;
+    }
+    return true;
   }
   function inOverlay(el){
     var p=el;
@@ -17869,15 +17876,20 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
     var all=document.querySelectorAll('[onclick]'), cands=[], i, j, el, oc;
     for(i=0;i<all.length;i++){ el=all[i]; oc=el.getAttribute('onclick')||''; if(OPT.test(oc)&&shown(el)&&onScreen(el)) cands.push(el); }
     if(!cands.length) return [];
-    var groups=[], root, full, r, dup;
+    var groups=[], root, gel, full, r, dup, lst;
     for(i=0;i<cands.length;i++){
-      root=cands[i]; full=null;
+      root=cands[i]; gel=null; full=null;
+      /* climb while the container still holds just this question's options, and keep the
+         highest one: the option row alone starts where the options start, so a card whose
+         question text is scrolled off would otherwise look like the card in front */
       while(root&&root!==document.body){
-        full=[];
-        for(j=0;j<all.length;j++){ var o=all[j]; if(root.contains(o)&&OPT.test(o.getAttribute('onclick')||'')&&shown(o)) full.push(o); }
-        if(full.length>=2&&full.length<=6) break;
+        lst=[];
+        for(j=0;j<all.length;j++){ var o=all[j]; if(root.contains(o)&&OPT.test(o.getAttribute('onclick')||'')&&shown(o)) lst.push(o); }
+        if(lst.length>6) break;
+        if(lst.length>=2){ full=lst; gel=root; }
         root=root.parentNode;
       }
+      root=gel;
       if(!full||full.length<2||full.length>6) continue;
       dup=false;
       for(j=0;j<groups.length;j++){ if(groups[j].el===root){ dup=true; break; } }
