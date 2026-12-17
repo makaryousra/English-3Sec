@@ -17845,9 +17845,16 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
       out.push(el);
     }
     if(!out.length) return [];
-    var first=out[0], grp=[];
-    for(i=0;i<out.length;i++){ if(out[i].parentNode===first.parentNode) grp.push(out[i]); }
-    if(grp.length<2){ grp=[first]; for(i=1;i<out.length&&grp.length<6;i++){ if(first.parentNode&&first.parentNode.contains(out[i])) grp.push(out[i]); } }
+    /* the option group is the nearest container of the first option that holds 2 to 6 of
+       them, so a second question further down the list never joins the group */
+    var root=out[0], grp=[];
+    while(root&&root!==document.body){
+      grp=[];
+      for(i=0;i<out.length;i++){ if(root.contains(out[i])) grp.push(out[i]); }
+      if(grp.length>=2&&grp.length<=6) break;
+      root=root.parentNode;
+    }
+    if(grp.length<2) return [out[0]];
     return grp;
   }
   function pick(n){
