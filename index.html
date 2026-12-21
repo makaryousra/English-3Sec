@@ -4589,7 +4589,7 @@ window.S3REMAP={V:V,blob:remapBlob};
             </div>
           ` : ''}
           ${(userChoice !== undefined && userChoice !== q.answer && window.S3_OPTAR && (window.S3_OPTAR[q.id]||{})[q.options[userChoice]]) ? `
-            <div class="opt-ar-chosen" dir="rtl">معنى الاختيار الغلط: ${q.options[userChoice]} = ${window.S3_OPTAR[q.id][q.options[userChoice]]}</div>
+            <div class="s3-wmean" dir="rtl">معنى الاختيار الغلط: ${q.options[userChoice]} = ${window.S3_OPTAR[q.id][q.options[userChoice]]}</div>
           ` : ''}
         </div>
       ` : '';
@@ -17909,10 +17909,11 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
    options stay on one screen (the owner's decision of Dec 15). The meaning of the option the
    student actually chose is printed here instead, at the top of the explanation box, which
    already scrolls. Outside that landscape layout the line is not displayed at all, so portrait,
-   desktop and every other screen keep exactly the look they have now. */
-.opt-ar-chosen{display:none}
+   desktop and every other screen keep exactly the look they have now. The class name avoids the
+   "opt-ar" substring on purpose: the focus CSS styles [class*="opt-ar"] on phones. */
+.s3-wmean{display:none}
 @media (pointer:coarse) and (max-height:380px) and (min-aspect-ratio:1/1){
-  body.qb3-fm:not(.qb3-fopen) .opt-ar-chosen{display:block;direction:rtl;text-align:right;font-family:Cairo,sans-serif;font-weight:700;font-size:12.5px;line-height:1.6;color:var(--noink,#881337);background:color-mix(in srgb,var(--noink,#881337) 8%,transparent);border:1px solid color-mix(in srgb,var(--noink,#881337) 20%,transparent);border-radius:8px;padding:3px 8px;margin:0 0 4px}
+  body.qb3-fm:not(.qb3-fopen) .s3-wmean{display:block;direction:rtl;text-align:right;font-family:Cairo,sans-serif;font-weight:700;font-size:12.5px;line-height:1.6;color:var(--noink,#881337);background:color-mix(in srgb,var(--noink,#881337) 8%,transparent);border:1px solid color-mix(in srgb,var(--noink,#881337) 20%,transparent);border-radius:8px;padding:3px 8px;margin:0 0 4px}
 }
 </style>
 </body>
