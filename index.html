@@ -72,7 +72,7 @@ body{background:radial-gradient(1200px 500px at 85% -10%,var(--glow),transparent
 .bg-slate-900,.bg-slate-800{background-color:var(--acbtn,var(--ac))!important;color:var(--acfg,#fff)!important}
 .bg-emerald-50,.bg-emerald-100,[class*="bg-emerald-50/"]{background-color:var(--okbg)!important}
 .text-emerald-950,.text-emerald-900,.text-emerald-800,.text-emerald-700{color:var(--okink)!important}
-.bg-rose-50,.bg-rose-100{background-color:var(--nobg)!important}.text-rose-950,.text-rose-800{color:var(--noink)!important}.opt-ar-wrong{display:inline-block;vertical-align:middle;max-width:100%;box-sizing:border-box;direction:rtl;unicode-bidi:plaintext;margin:2px 0 2px 10px;padding:1px 10px;border-radius:999px;font-family:Cairo,sans-serif;font-size:14px;font-weight:700;line-height:1.7;color:var(--noink,#881337);background:color-mix(in srgb,var(--noink,#881337) 10%,transparent);border:1px solid color-mix(in srgb,var(--noink,#881337) 22%,transparent);animation:s3arin .35s ease-out both}@keyframes s3arin{from{opacity:0;transform:translateX(6px)}to{opacity:1;transform:none}}
+.bg-rose-50,.bg-rose-100{background-color:var(--nobg)!important}.text-rose-950,.text-rose-800{color:var(--noink)!important}.opt-ar-wrong{display:inline-block;vertical-align:middle;max-width:100%;box-sizing:border-box;direction:rtl;unicode-bidi:plaintext;margin:2px 0 2px 10px;padding:1px 10px;border-radius:999px;font-family:Cairo,sans-serif;font-size:14px;font-weight:700;line-height:1.7;color:var(--noink,#881337);background:color-mix(in srgb,var(--noink,#881337) 10%,transparent);border:1px solid color-mix(in srgb,var(--noink,#881337) 22%,transparent);animation:s3arin .35s ease-out}@keyframes s3arin{from{opacity:0;transform:translateX(6px)}to{opacity:1;transform:none}}
 .bg-amber-50,.bg-amber-100,[class*="bg-amber-50/"]{background-color:var(--wnbg)!important}.text-amber-950,.text-amber-900,.text-amber-800{color:var(--wnink)!important}
 .bg-gradient-to-r,.bg-gradient-to-br{--tw-gradient-from:var(--acd)!important}
 #stats-ribbon{background:linear-gradient(120deg,var(--acd),color-mix(in srgb,var(--ac) 45%,var(--acd)))!important;border:0!important}
@@ -4570,6 +4570,7 @@ window.S3REMAP={V:V,blob:remapBlob};
 
       const explanationHTML = isAnswered ? `
         <div class="mt-4 p-4 rounded-xl bg-indigo-50/80 border border-indigo-100 text-sm text-slate-700 space-y-2">
+            ${(userChoice !== undefined && userChoice !== q.answer && window.S3_OPTAR && (window.S3_OPTAR[q.id]||{})[q.options[userChoice]]) ? `<div class="s3-wmean" dir="rtl">معنى الاختيار الغلط: ${q.options[userChoice]} = ${window.S3_OPTAR[q.id][q.options[userChoice]]}</div>` : ''}
           <div class="flex items-start justify-between gap-2" style="flex-wrap:wrap">
             <div class="flex items-start gap-2" style="flex:1 1 260px;min-width:0">
               <span class="text-indigo-600 font-bold text-base leading-none mt-0.5">💡</span>
@@ -17901,5 +17902,17 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
   window.s3Keys={pick:pick,next:next,options:opts};
 })();
 </script>
+<style id="s3-optar-landscape">
+/* In the landscape Focus layout the small Arabic chip under a wrong option is hidden so all four
+   options stay on one screen (the owner's decision of Dec 15). The meaning of the option the
+   student actually chose is printed here instead, at the top of the explanation box, which
+   already scrolls. Outside that landscape layout the line is not displayed at all, so portrait,
+   desktop and every other screen keep exactly the look they have now. The class name avoids the
+   "opt-ar" substring on purpose: the focus CSS styles [class*="opt-ar"] on phones. */
+.s3-wmean{display:none}
+@media (pointer:coarse) and (max-height:380px) and (min-aspect-ratio:1/1){
+  body.qb3-fm:not(.qb3-fopen) .s3-wmean{display:block;direction:rtl;text-align:right;font-family:Cairo,sans-serif;font-weight:700;font-size:12.5px;line-height:1.6;color:var(--noink,#881337);background:color-mix(in srgb,var(--noink,#881337) 8%,transparent);border:1px solid color-mix(in srgb,var(--noink,#881337) 20%,transparent);border-radius:8px;padding:3px 8px;margin:0 0 4px}
+}
+</style>
 </body>
 </html>
