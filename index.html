@@ -4570,6 +4570,7 @@ window.S3REMAP={V:V,blob:remapBlob};
 
       const explanationHTML = isAnswered ? `
         <div class="mt-4 p-4 rounded-xl bg-indigo-50/80 border border-indigo-100 text-sm text-slate-700 space-y-2">
+            ${(userChoice !== undefined && userChoice !== q.answer && window.S3_OPTAR && (window.S3_OPTAR[q.id]||{})[q.options[userChoice]]) ? `<div class="s3-wmean" dir="rtl">معنى الاختيار الغلط: ${q.options[userChoice]} = ${window.S3_OPTAR[q.id][q.options[userChoice]]}</div>` : ''}
           <div class="flex items-start justify-between gap-2" style="flex-wrap:wrap">
             <div class="flex items-start gap-2" style="flex:1 1 260px;min-width:0">
               <span class="text-indigo-600 font-bold text-base leading-none mt-0.5">💡</span>
@@ -4587,9 +4588,6 @@ window.S3REMAP={V:V,blob:remapBlob};
             <div dir="rtl" class="font-ar text-sm sm:text-base font-bold text-emerald-900 bg-emerald-50/90 border border-emerald-200 px-3 py-2 rounded-lg" style="line-height:1.8;text-align:right">
               ${q.isIdiom ? '✨ تعبير اصطلاحي (غير حرفي): ' : '🌍 المعنى الدقيق: '}${q.arabicNote}
             </div>
-          ` : ''}
-          ${(userChoice !== undefined && userChoice !== q.answer && window.S3_OPTAR && (window.S3_OPTAR[q.id]||{})[q.options[userChoice]]) ? `
-            <div class="s3-wmean" dir="rtl">معنى الاختيار الغلط: ${q.options[userChoice]} = ${window.S3_OPTAR[q.id][q.options[userChoice]]}</div>
           ` : ''}
         </div>
       ` : '';
