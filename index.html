@@ -7460,7 +7460,7 @@ function paper(P){const c=EP.cfg;let h='';
  if(P.rc){const p=P.rc.p,n=P.rc.items.length;h+=secHead(3,'Read the passage, then answer the questions.',MARKS.read)+'<div class="epsub">Written part: '+n+' questions, one mark each. Answer in complete sentences.</div><div class="pass"><b>'+esc(p.title)+'</b>'+p.text.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+P.rc.items.map((x,i)=>'<div class="q"><b>'+(i+1)+'.</b> '+esc(x.q)+'<div class="line"></div><div class="line"></div></div>').join('')}
  if(P.dlg){const d=P.dlg;let bn=0;h+=secHead(4,'Complete the dialogue.',MARKS.dlg)+'<div class="epsub">Written part. Write a suitable reply in each space. One mark each.</div><div class="dlgbox"><div style="margin-bottom:6px"><i>'+esc(d.prompt||'')+'</i></div>'+d.turns.map(t=>{if(t.blank&&bn<5){bn++;return'<div class="dl"><b>'+esc(t.who)+':</b> <span class="n">('+bn+')</span> <span class="dots"></span></div>'}return'<div class="dl"><b>'+esc(t.who)+':</b> '+esc(t.blank?t.model:t.text)+'</div>'}).join('')+'</div>'}
  h+=secHead(5,'Translation.',MARKS.tr)+'<div class="epsub">Written part. Each sentence is 2 marks.</div><div class="epsubh">A. Translate into Arabic.</div>'+P.tea.map((d,i)=>'<div class="q"><b>'+(i+1)+'.</b> '+esc(d.sourceText)+'<div class="line"></div><div class="line"></div></div>').join('')+'<div class="epsubh">B. Translate into English.</div>'+P.tae.map((d,i)=>'<div class="q" dir="rtl" style="text-align:right"><b>'+(i+1)+'.</b> <span class="ar">'+esc(d.sourceText)+'</span><div class="line"></div><div class="line"></div></div>').join('');
- if(P.wq){const w=P.wq;h+='<div style="break-inside:avoid">'+secHead(6,'Writing.',MARKS.wr)+'<div class="epsub">Written part.</div><div class="q"><b>'+esc(w.type)+':</b> '+esc(w.prompt)+(w.points&&w.points.length?'<ul class="pts">'+w.points.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>':'')+(w.range?'<div class="epsub">Write about '+esc(w.range.replace('-',' to '))+' words.</div>':'')+'</div>'+'<div class="line"></div>'.repeat(8)+'</div>'}
+ if(P.wq){const w=P.wq;h+='<div style="break-inside:avoid">'+secHead(6,'Writing.',MARKS.wr)+'<div class="epsub">Written part.</div><div class="q"><b>'+esc(w.type)+':</b> '+esc(w.prompt)+(w.points&&w.points.length?'<ul class="pts">'+w.points.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>':'')+(w.range?'<div class="epsub">Write about '+esc(w.range.replace('-',' to '))+' words.</div>':'')+'</div>'+'<div class="line"></div>'.repeat(16)+'</div>'}
  /* key */
  let k='<div class="key"><h1>Teacher answer key</h1><div class="epsub">'+esc(c.title)+' | '+esc(c.cls)+' | Level: '+LVN[c.level]+' | Paper code: '+esc(EP.seed)+' | Total 40 marks: Objective 14 (35%) + Written 26 (65%)</div>';
  k+='<div class="sec"><span>Question 1. MCQ</span><span>('+fmt(MARKS.mcq)+' marks, 1 each)</span></div><div class="epsub">Composition: Grammar '+P.comp.Grammar+', Writing skills '+P.comp['Writing skills']+', Idioms '+P.comp.Idioms+', Vocabulary '+P.comp.Vocabulary+'</div><div class="keygrid">'+P.mcq.map((q,i)=>'<div><b>'+(i+1)+'.</b> '+L[q.answer].toUpperCase()+') '+esc(q.options[q.answer])+' <span class="tg">['+P.kind(q)+']</span></div>').join('')+'</div>';
@@ -7479,7 +7479,7 @@ function controls(){const c=EP.cfg;const inp=(id,l,v)=>'<div><label class="s3lbl
  const ul=[...Array(12)].map((_,i)=>chip(c.units.has(i+1),i+1,'s3EP.tu('+(i+1)+')')).join('');
  const ls=[1,2,3,4,5].map(i=>chip(c.lessons.has(i),'Lesson '+i,'s3EP.tl('+i+')')).join('')+chip(c.lessons.has(0),'Extra practice','s3EP.tl(0)');
  const lv=['e','m','h','x'].map(l=>chip(c.level===l,LVN[l],"s3EP.lv('"+l+"')")).join('');
- return'<div class="bg-white rounded-2xl border p-5 no-print" id="ep-controls"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><div><div class="s3h">📝 Final Exam Paper</div><div class="s3sub">40 marks: 14 MCQ, 4 fill-in, reading, dialogue, 2+2 translation and a writing question. Objective 14 marks (35%), written 26 marks (65%). Choose what can come in the exam, then print.</div></div><div style="display:flex;gap:6px"><button class="s3btn ghost" onclick="s3EP.shuffle()">🎲 New paper</button><button class="s3btn" onclick="s3EP.print()">🖨️ Print / Save PDF</button></div></div>'+
+ return'<div class="bg-white rounded-2xl border p-5 no-print" id="ep-controls"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><div><div class="s3h">📝 Final Exam Paper</div><div class="s3sub">40 marks: 14 MCQ, 4 fill-in, reading, dialogue, 2+2 translation and a writing question. Objective 14 marks (35%), written 26 marks (65%). Choose what can come in the exam, then print or download it as a Word file.</div></div><div style="display:flex;gap:6px"><button class="s3btn ghost" onclick="s3EP.shuffle()">🎲 New paper</button><button class="s3btn" onclick="s3EP.print()">🖨️ Print / Save PDF</button><button class="s3btn ghost" id="ep-b-word" onclick="s3EP.word()" title="Download this exam as an editable Word file (.docx)">⬇️ Word</button></div></div>'+
  '<div class="s3lbl">Units (none selected = all units)</div><div>'+ul+chip(!c.units.size,'All','s3EP.tu(0)')+'</div>'+
  '<div class="s3lbl" style="margin-top:8px">Lessons (for the MCQ and fill-in questions)</div><div>'+ls+chip(!c.lessons.size,'All','s3EP.tl(-1)')+'</div>'+
  '<div class="s3lbl" style="margin-top:8px">Level</div><div>'+lv+'</div>'+
@@ -7501,12 +7501,318 @@ Object.assign(EP,{
  tl(n){const s=EP.cfg.lessons;if(n===-1)s.clear();else s.has(n)?s.delete(n):s.add(n);refreshControls();render()},
  lv(l){EP.cfg.level=l;refreshControls();render()},
  shuffle(){EP.seed=Math.random().toString(36).slice(2,6).toUpperCase();render()},
- print(){EP.force=1;build().then(P=>{$('worksheet-render-area').innerHTML='<div class="paper eppaper" style="font-size:13px">'+paper(P)+'</div>';EP.force=0;setTimeout(()=>print(),150)})}
+ print(){EP.force=1;build().then(P=>{$('worksheet-render-area').innerHTML='<div class="paper eppaper" style="font-size:13px">'+paper(P)+'</div>';EP.force=0;setTimeout(()=>print(),150)})},
+ word(){
+  const btn=$('ep-b-word');
+  build().then(P=>{
+   try{
+    const blob=S3DOCX.fromPaper(P,EP.cfg,EP.seed);
+    const name=S3DOCX.fileName(EP.cfg,EP.seed);
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';
+    document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},4000);
+    if(typeof toast==='function')toast('Word file: '+name);
+   }catch(e){
+    if(typeof toast==='function')toast('Could not make the Word file: '+e.message);
+    else alert('Could not make the Word file: '+e.message);
+   }
+   if(btn)btn.disabled=false;
+  }).catch(e=>{if(btn)btn.disabled=false;if(typeof toast==='function')toast('Could not build the paper: '+e.message)});
+  if(btn)btn.disabled=true;
+ }
 });
 const css=document.createElement('style');css.textContent='.eppaper,.eppaper *{box-sizing:border-box}.eppaper .dl{break-inside:avoid}.eppaper .eptbl{width:100%;border-collapse:collapse;margin:0 0 10px}.eppaper .eptbl th,.eppaper .eptbl td{border:1.5px solid #222;text-align:center;padding:3px 4px;font-size:11px}.eppaper .eptbl td{height:34px}.eppaper .eptbl .of{font-size:11px;float:right;margin-top:6px}.eppaper .epins{border:1px solid #222;padding:6px 10px;font-size:12px;margin-bottom:6px}.eppaper .epsub{font-size:11.5px;font-style:italic;margin:-2px 0 6px}.eppaper .epsubh{font-weight:700;margin:8px 0 4px}.eppaper .wbank{border:1.5px solid #222;padding:8px 10px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:6px 18px;font-weight:700;justify-content:center}.eppaper .pass{border:1px solid #222;padding:8px 12px;margin:0 0 8px;break-inside:auto}.eppaper .pass p{margin:6px 0 0;text-align:justify}.eppaper .dlgbox{border:1px solid #222;padding:8px 12px}.eppaper .dl{margin:5px 0}.eppaper .dl .dots{display:inline-block;width:68%;border-bottom:1px dotted #222;height:14px}.eppaper .pts{margin:4px 0 4px 20px;padding:0;list-style:disc}.eppaper .keygrid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 12px;font-size:12px}.eppaper .tg{font-size:9px;color:#666!important}.eppaper .sec{break-after:avoid}.epwarn{background:#fff7e6;border:1px solid #f1c46b;border-radius:10px;padding:6px 10px;font-size:12px;color:#7a5200}@media print{.eppaper .key{break-before:page}.eppaper .q{break-inside:avoid}}';document.head.appendChild(css);
 })();
 </script>
 
+<script id="s3-exam-docx">
+/* Exam paper -> .docx, built in the browser with no library: a small stored (uncompressed) ZIP writer
+   plus the WordprocessingML for the paper the screen is showing. Text comes from the same P object the
+   screen renders, so the document and the paper can never disagree. */
+(function(){
+'use strict';
+const TEXTW=10658; /* A4 width minus the 11 mm margins, in twips */
+
+function x(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')}
+
+/* ---------- runs and paragraphs ---------- */
+function r(text,o){o=o||{};let pr='';
+ if(o.b)pr+='<w:b/>';
+ if(o.i)pr+='<w:i/>';
+ if(o.u)pr+='<w:u w:val="single"/>';
+ if(o.rtl)pr+='<w:rtl/>';
+ if(o.caps)pr+='<w:caps/>';
+ if(o.color)pr+='<w:color w:val="'+o.color+'"/>';
+ if(o.sz)pr+='<w:sz w:val="'+o.sz+'"/><w:szCs w:val="'+o.sz+'"/>';
+ if(o.font)pr+='<w:rFonts w:ascii="'+o.font+'" w:hAnsi="'+o.font+'" w:cs="'+o.font+'"/>';
+ return '<w:r>'+(pr?'<w:rPr>'+pr+'</w:rPr>':'')+'<w:t xml:space="preserve">'+x(text)+'</w:t></w:r>'}
+function brk(){return '<w:r><w:br/></w:r>'}
+function p(runs,o){o=o||{};let pr='';
+ if(o.keepNext)pr+='<w:keepNext/>';
+ if(o.pageBreak)pr+='<w:pageBreakBefore/>';
+ if(o.tabs)pr+='<w:tabs>'+o.tabs+'</w:tabs>';
+ if(o.border)pr+='<w:pBdr>'+o.border+'</w:pBdr>';
+ if(o.shd)pr+='<w:shd w:val="clear" w:color="auto" w:fill="'+o.shd+'"/>';
+ if(o.spacing)pr+=o.spacing;
+ if(o.ind)pr+='<w:ind '+o.ind+'/>';
+ if(o.bidi)pr+='<w:bidi/>';
+ if(o.align)pr+='<w:jc w:val="'+o.align+'"/>';
+ return '<w:p>'+(pr?'<w:pPr>'+pr+'</w:pPr>':'')+(runs||'')+'</w:p>'}
+const SP=(b,a,line)=>'<w:spacing w:before="'+(b||0)+'" w:after="'+(a||0)+'"'+(line?' w:line="'+line+'" w:lineRule="auto"':'')+'/>';
+function pageBreak(){return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'}
+/* ruled writing lines: one table row each, because Word merges the identical bottom borders of
+   consecutive paragraphs into a single line, which turned 16 lines into one */
+function ruled(n,h){
+ h=h||330;
+ const b='<w:tblBorders><w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:bottom w:val="dotted" w:sz="4" w:space="0" w:color="404040"/><w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/><w:insideH w:val="dotted" w:sz="4" w:space="0" w:color="404040"/><w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/></w:tblBorders>';
+ const rows=[];
+ for(let i=0;i<n;i++)rows.push([cell(p('',{spacing:SP(0,0),keepNext:i<n-1}),{w:TEXTW})]);
+ return table([TEXTW],rows,{borderXml:b,trPr:'<w:cantSplit/><w:trHeight w:val="'+h+'" w:hRule="atLeast"/>',mar:'<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar>'})}
+const BOX=['top','left','bottom','right'].map(s=>'<w:'+s+' w:val="single" w:sz="6" w:space="4" w:color="333333"/>').join('');
+
+/* ---------- tables ---------- */
+function cell(textXml,o){o=o||{};let pr='<w:tcW w:w="'+o.w+'" w:type="dxa"/>';
+ if(o.span>1)pr+='<w:gridSpan w:val="'+o.span+'"/>';
+ if(o.vmerge)pr+='<w:vMerge'+(o.vmerge==='restart'?' w:val="restart"':'')+'/>';
+ if(o.shade)pr+='<w:shd w:val="clear" w:color="auto" w:fill="'+o.shade+'"/>';
+ pr+='<w:vAlign w:val="'+(o.valign||'top')+'"/>';
+ return '<w:tc><w:tcPr>'+pr+'</w:tcPr>'+(textXml||p(''))+'</w:tc>'}
+function table(grid,rows,o){o=o||{};
+ const borders=o.borderXml?o.borderXml:(o.borders===false
+  ?'<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(s=>'<w:'+s+' w:val="none" w:sz="0" w:space="0" w:color="auto"/>').join('')+'</w:tblBorders>'
+  :'<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(s=>'<w:'+s+' w:val="single" w:sz="6" w:space="0" w:color="333333"/>').join('')+'</w:tblBorders>');
+ const mar=o.mar||'<w:tblCellMar><w:top w:w="30" w:type="dxa"/><w:left w:w="60" w:type="dxa"/><w:bottom w:w="30" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar>';
+ const tblpr='<w:tblPr><w:tblW w:w="'+(o.width||TEXTW)+'" w:type="dxa"/>'+borders+'<w:tblLayout w:type="fixed"/>'+mar+'</w:tblPr>';
+ const trpr=o.trPr?'<w:trPr>'+o.trPr+'</w:trPr>':(o.noSplit?'<w:trPr><w:cantSplit/></w:trPr>':'');
+ return '<w:tbl>'+tblpr+'<w:tblGrid>'+grid.map(w=>'<w:gridCol w:w="'+w+'"/>').join('')+'</w:tblGrid>'+rows.map(cells=>'<w:tr>'+trpr+cells.join('')+'</w:tr>').join('')+'</w:tbl>'}
+const gap=()=>p('',{spacing:SP(0,0,240)});
+
+/* section heading: bold title left, marks right, rule underneath */
+function secHead(no,txt,marks){return p(r('Question '+no+'. '+txt,{b:true,sz:24})+r('\t('+marks+' marks)',{sz:24}),
+ {tabs:'<w:tab w:val="right" w:pos="'+TEXTW+'"/>',border:'<w:bottom w:val="single" w:sz="8" w:space="2" w:color="333333"/>',spacing:SP(180,60),keepNext:true})}
+function sub(t){return p(r(t,{i:true,sz:19,color:'333333'}),{spacing:SP(0,60),keepNext:true})}
+
+/* ---------- the paper ---------- */
+function build(P,cfg,seed){
+ const L='abcd';
+ const out=[];
+ /* header */
+ const meta=p(r(cfg.cls,{b:true,sz:20})+brk()+r('Time: '+cfg.time,{sz:20})+brk()+r('Total: 40 marks',{sz:20}),{align:'right',spacing:SP(0,0,240)});
+ out.push(table([7300,3358],[[
+  cell(p(r(cfg.school,{sz:16,color:'444444',caps:true}),{spacing:SP(0,20)})+p(r(cfg.title,{b:true,sz:40}),{spacing:SP(0,20)}),{w:7300}),
+  cell(meta,{w:3358})
+ ]],{borders:false}));
+ out.push(table([5300,2700,2658],[[
+  cell(p(r('Name: ................................................................',{sz:20}),{spacing:SP(60,0)}),{w:5300}),
+  cell(p(r('Class: ..............',{sz:20}),{spacing:SP(60,0)}),{w:2700}),
+  cell(p(r('Date: '+(cfg.date||'....../....../........'),{sz:20}),{spacing:SP(60,0)}),{w:2658})
+ ]],{borders:false}));
+ out.push(gap());
+ /* marks table */
+ const secs=[['1. MCQ',14],['2. Fill in',4],['3. Reading',5],['4. Dialogue',5],['5. Translation',8],['6. Writing',4]];
+ const grid=[1750,1500,1500,1500,1500,1500,1408];
+ out.push(table(grid,[
+  [cell(p(r('Objective',{b:true,sz:17}),{align:'center'}),{w:1750,shade:'F2F2F2',valign:'center'}),
+   cell(p(r('Written',{b:true,sz:17}),{align:'center'}),{w:7500,span:5,shade:'F2F2F2',valign:'center'}),
+   cell(p(''),{w:1408,shade:'F2F2F2'})],
+  secs.map((s,i)=>cell(p(r(s[0],{b:true,sz:17}),{align:'center'}),{w:grid[i],valign:'center'})).concat([cell(p(r('Total',{b:true,sz:17}),{align:'center'}),{w:1408,valign:'center'})]),
+  secs.map((s,i)=>cell(p(r('/ '+s[1],{sz:17}),{align:'right',spacing:SP(220,0)}),{w:grid[i]})).concat([cell(p(r('/ 40',{b:true,sz:17}),{align:'right',spacing:SP(220,0)}),{w:1408})])
+ ],{noSplit:true}));
+ out.push(gap());
+ /* instructions */
+ out.push(table([TEXTW],[[cell(p(r('Instructions: ',{b:true,sz:19})+r('Answer all the questions. Write clearly. Read each question carefully before you answer. Use a pen for your final answers. The marks for each question are shown next to it. Good luck!',{sz:19}),{spacing:SP(20,20)}),{w:TEXTW})]],{noSplit:true}));
+ out.push(gap());
+ /* Q1 MCQ */
+ out.push(secHead(1,'Choose the correct answer.',14));
+ out.push(sub('Objective part: 14 questions, one mark each.'));
+ P.mcq.forEach(function(q,i){
+  out.push(p(r((i+1)+'. ',{b:true,sz:22})+r(q.question,{sz:22}),{spacing:SP(60,20),keepNext:true}));
+  const short=q.options.every(o=>String(o).length<=14);
+  const opts=q.options.map((o,j)=>'<w:p><w:pPr>'+SP(0,0)+'</w:pPr>'+r(L[j]+') ',{b:true,sz:22})+r(o,{sz:22})+'</w:p>');
+  if(short){
+   out.push(table([2650,2650,2650,2650],[[
+    cell(opts[0],{w:2650}),cell(opts[1],{w:2650}),cell(opts[2],{w:2650}),cell(opts[3],{w:2650})
+   ]],{borders:false}));
+  }else{
+   out.push(table([5300,5300],[[cell(opts[0],{w:5300}),cell(opts[1],{w:5300})],[cell(opts[2],{w:5300}),cell(opts[3],{w:5300})]],{borders:false}));
+  }
+ });
+ /* Q2 fill-in */
+ out.push(secHead(2,'Complete each sentence with a word from the box. There are extra words.',4));
+ out.push(sub('Written part: 4 sentences, one mark each.'));
+ out.push(table([TEXTW],[[cell(p(P.bank.map(w=>r(w,{b:true,sz:22})).join(r('        ',{sz:22})),{align:'center',spacing:SP(60,60)}),{w:TEXTW})]],{noSplit:true}));
+ out.push(gap());
+ P.fill.forEach(function(q,i){
+  out.push(p(r((i+1)+'. ',{b:true,sz:22})+r(q.question,{sz:22}),{spacing:SP(30,30)}));
+ });
+ /* Q3 reading */
+ if(P.rc){
+  const ps=P.rc.p;
+  out.push(secHead(3,'Read the passage, then answer the questions.',5));
+  out.push(sub('Written part: '+P.rc.items.length+' questions, one mark each. Answer in complete sentences.'));
+  let pass=p(r(ps.title,{b:true,sz:22}),{spacing:SP(20,20)});
+  (ps.text||[]).forEach(t=>{pass+=p(r(t,{sz:20}),{align:'both',spacing:SP(0,40)})});
+  out.push(table([TEXTW],[[cell(pass,{w:TEXTW})]],{noSplit:true}));
+  out.push(gap());
+  P.rc.items.forEach(function(it,i){
+   out.push(p(r((i+1)+'. ',{b:true,sz:22})+r(it.q,{sz:22}),{spacing:SP(40,10),keepNext:true}));
+   out.push(ruled(2,342));
+  });
+ }
+ /* Q4 dialogue */
+ if(P.dlg){
+  const d=P.dlg;let bn=0;let body='';
+  if(d.prompt)body+=p(r(d.prompt,{i:true,sz:20}),{spacing:SP(0,60)});
+  d.turns.forEach(function(t){
+   if(t.blank&&bn<5){bn++;body+=p(r(t.who+': ',{b:true,sz:22})+r('('+bn+') ...........................................................',{sz:22}),{spacing:SP(30,30)})}
+   else{body+=p(r(t.who+': ',{b:true,sz:22})+r(t.blank?t.model:t.text,{sz:22}),{spacing:SP(30,30)})}
+  });
+  out.push(secHead(4,'Complete the dialogue.',5));
+  out.push(sub('Written part. Write a suitable reply in each space. One mark each.'));
+  out.push(table([TEXTW],[[cell(body,{w:TEXTW})]],{noSplit:true}));
+ }
+ /* Q5 translation */
+ out.push(secHead(5,'Translation.',8));
+ out.push(sub('Written part. Each sentence is 2 marks.'));
+ out.push(p(r('A. Translate into Arabic.',{b:true,sz:22}),{spacing:SP(60,30),keepNext:true}));
+ P.tea.forEach(function(d,i){
+  out.push(p(r((i+1)+'. ',{b:true,sz:22})+r(d.sourceText,{sz:22}),{spacing:SP(30,10),keepNext:true}));
+  out.push(ruled(2,342));
+ });
+ out.push(p(r('B. Translate into English.',{b:true,sz:22}),{spacing:SP(100,30),keepNext:true}));
+ P.tae.forEach(function(d,i){
+  out.push(p(r((i+1)+'. ',{b:true,sz:22})+r(d.sourceText,{sz:22,rtl:true,font:'Arial'}),{bidi:true,align:'right',spacing:SP(30,10),keepNext:true}));
+  out.push(ruled(2,342));
+ });
+ /* Q6 writing */
+ if(P.wq){
+  const w=P.wq;let body=p(r(w.type+': ',{b:true,sz:22})+r(w.prompt,{sz:22}),{spacing:SP(30,20),keepNext:true});
+  (w.points||[]).forEach(pt=>{body+=p(r('•  '+pt,{sz:20}),{ind:'w:left="340" w:hanging="220"',spacing:SP(0,20),keepNext:true})});
+  if(w.range)body+=p(r('Write about '+String(w.range).replace('-',' to ')+' words.',{i:true,sz:19}),{spacing:SP(20,20),keepNext:true});
+  out.push(secHead(6,'Writing.',4));
+  out.push(sub('Written part.'));
+  out.push(body);
+  out.push(ruled(16,388));
+ }
+ /* answer key */
+ if(cfg.key){
+  out.push(pageBreak());
+  out.push(p(r('Teacher answer key',{b:true,sz:34}),{spacing:SP(0,40)}));
+  out.push(p(r(cfg.title+' | '+cfg.cls+' | Level: '+({e:'Easy',m:'Medium',h:'Hard',x:'Mixed'}[cfg.level]||'Mixed')+' | Paper code: '+seed+' | Total 40 marks: Objective 14 (35%) + Written 26 (65%)',{i:true,sz:18,color:'333333'}),{spacing:SP(0,80)}));
+  out.push(secHead(1,'MCQ',14));
+  out.push(p(r('Composition: Grammar '+P.comp.Grammar+', Writing skills '+P.comp['Writing skills']+', Idioms '+P.comp.Idioms+', Vocabulary '+P.comp.Vocabulary,{i:true,sz:18}),{spacing:SP(0,60)}));
+  out.push(table([3550,3550,3558],[
+   [0,1,2].map(k=>cell(P.mcq[k]?p(r((k+1)+'. ',{b:true,sz:20})+r(L[P.mcq[k].answer].toUpperCase()+') '+P.mcq[k].options[P.mcq[k].answer],{sz:20})+r('  ['+P.kind(P.mcq[k])+']',{sz:16,color:'666666'}),{spacing:SP(0,20)}):p(''),{w:3550})),
+   [3,4,5].map(k=>cell(P.mcq[k]?p(r((k+1)+'. ',{b:true,sz:20})+r(L[P.mcq[k].answer].toUpperCase()+') '+P.mcq[k].options[P.mcq[k].answer],{sz:20})+r('  ['+P.kind(P.mcq[k])+']',{sz:16,color:'666666'}),{spacing:SP(0,20)}):p(''),{w:3550})),
+   [6,7,8].map(k=>cell(P.mcq[k]?p(r((k+1)+'. ',{b:true,sz:20})+r(L[P.mcq[k].answer].toUpperCase()+') '+P.mcq[k].options[P.mcq[k].answer],{sz:20})+r('  ['+P.kind(P.mcq[k])+']',{sz:16,color:'666666'}),{spacing:SP(0,20)}):p(''),{w:3550})),
+   [9,10,11].map(k=>cell(P.mcq[k]?p(r((k+1)+'. ',{b:true,sz:20})+r(L[P.mcq[k].answer].toUpperCase()+') '+P.mcq[k].options[P.mcq[k].answer],{sz:20})+r('  ['+P.kind(P.mcq[k])+']',{sz:16,color:'666666'}),{spacing:SP(0,20)}):p(''),{w:3550})),
+   [12,13].map(k=>cell(P.mcq[k]?p(r((k+1)+'. ',{b:true,sz:20})+r(L[P.mcq[k].answer].toUpperCase()+') '+P.mcq[k].options[P.mcq[k].answer],{sz:20})+r('  ['+P.kind(P.mcq[k])+']',{sz:16,color:'666666'}),{spacing:SP(0,20)}):p(''),{w:3550})).concat([cell(p(''),{w:3558})])
+  ],{borders:false}));
+  out.push(gap());
+  out.push(secHead(2,'Fill in',4));
+  out.push(p(P.fill.map((q,i)=>r((i+1)+'. ',{b:true,sz:20})+r(q.options[q.answer],{sz:20})).join(r('      ',{sz:20})),{spacing:SP(0,40)}));
+  out.push(p(r('Extra words in the box: '+P.dis.join(', '),{i:true,sz:18}),{spacing:SP(0,60)}));
+  if(P.rc){
+   out.push(secHead(3,'Reading',5));
+   P.rc.items.forEach(function(it,i){
+    out.push(p(r((i+1)+'. ',{b:true,sz:20})+r(it.a,{sz:20}),{spacing:SP(0,20)}));
+    if(it.alt&&it.alt.length)out.push(p(r('Also accept: '+it.alt.join(' / '),{i:true,sz:18,color:'333333'}),{spacing:SP(0,40)}));
+   });
+   out.push(p(r('Accept any answer with the same meaning, written in a correct sentence. Understanding questions may be answered in the student\u2019s own words.',{i:true,sz:18,color:'333333'}),{spacing:SP(0,60)}));
+  }
+  if(P.dlg){
+   out.push(secHead(4,'Dialogue',5));
+   let bn=0;
+   P.dlg.turns.filter(t=>t.blank).slice(0,5).forEach(function(t){
+    bn++;const alt=(t.accept||[]).filter(a=>a!==t.model);
+    out.push(p(r('('+bn+') ',{b:true,sz:20})+r(t.who+': '+t.model,{sz:20}),{spacing:SP(0,20)}));
+    if(alt.length)out.push(p(r('Also accept: '+alt.join(' / '),{i:true,sz:18,color:'333333'}),{spacing:SP(0,40)}));
+   });
+  }
+  out.push(secHead(5,'Translation',8));
+  out.push(p(r('A. English to Arabic',{b:true,sz:20}),{spacing:SP(60,20)}));
+  P.tea.forEach(function(d,i){out.push(p(r((i+1)+'. ',{b:true,sz:20})+r(d.modelAnswer,{sz:20,rtl:true,font:'Arial'}),{bidi:true,align:'right',spacing:SP(0,20)}))});
+  out.push(p(r('B. Arabic to English',{b:true,sz:20}),{spacing:SP(60,20)}));
+  P.tae.forEach(function(d,i){out.push(p(r((i+1)+'. ',{b:true,sz:20})+r(d.modelAnswer,{sz:20}),{spacing:SP(0,20)}))});
+  if(P.wq){
+   out.push(secHead(6,'Writing',4));
+   out.push(p(r('Model answer: ',{b:true,sz:20})+r(P.wq.model||'',{sz:20}),{spacing:SP(0,20)}));
+   if(P.wq.rubric)out.push(p(r('Marking points: '+P.wq.rubric.join(' | '),{i:true,sz:18,color:'333333'}),{spacing:SP(0,40)}));
+  }
+ }
+ return out.join('');
+}
+
+/* ---------- the .docx container ---------- */
+const CT='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>';
+const RELS='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>';
+const DOCRELS='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+const STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Arial" w:eastAsia="Times New Roman"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="en-GB" w:bidi="ar-EG"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>';
+function core(cfg){return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'+x(cfg.title)+'</dc:title><dc:subject>'+x(cfg.cls)+'</dc:subject><cp:category>Exam paper</cp:category></cp:coreProperties>'}
+const APP='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>E-Squad</Application></Properties>';
+function docXml(body){return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="624" w:right="624" w:bottom="624" w:left="624" w:header="360" w:footer="360" w:gutter="0"/><w:cols w:space="708"/><w:docGrid w:linePitch="360"/></w:sectPr></w:body></w:document>'}
+
+/* CRC32 + stored ZIP */
+const CRCT=(function(){const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0}return t})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRCT[(c^u8[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zip(files){
+ const enc=new TextEncoder();const now=new Date();
+ const dt=((now.getHours()<<11)|(now.getMinutes()<<5)|(Math.floor(now.getSeconds()/2)))&0xFFFF;
+ const dd=(((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate())&0xFFFF;
+ const chunks=[],central=[];let off=0;
+ files.forEach(function(f){
+  const name=enc.encode(f.name),data=typeof f.data==='string'?enc.encode(f.data):f.data;
+  const crc=crc32(data),size=data.length;
+  const lh=new Uint8Array(30+name.length),dv=new DataView(lh.buffer);
+  dv.setUint32(0,0x04034b50,true);dv.setUint16(4,20,true);dv.setUint16(6,0x0800,true);dv.setUint16(8,0,true);
+  dv.setUint16(10,dt,true);dv.setUint16(12,dd,true);dv.setUint32(14,crc,true);
+  dv.setUint32(18,size,true);dv.setUint32(22,size,true);dv.setUint16(26,name.length,true);dv.setUint16(28,0,true);
+  lh.set(name,30);
+  chunks.push(lh,data);
+  const ch=new Uint8Array(46+name.length),dv2=new DataView(ch.buffer);
+  dv2.setUint32(0,0x02014b50,true);dv2.setUint16(4,20,true);dv2.setUint16(6,20,true);dv2.setUint16(8,0x0800,true);
+  dv2.setUint16(10,0,true);dv2.setUint16(12,dt,true);dv2.setUint16(14,dd,true);
+  dv2.setUint32(16,crc,true);dv2.setUint32(20,size,true);dv2.setUint32(24,size,true);
+  dv2.setUint16(28,name.length,true);dv2.setUint16(30,0,true);dv2.setUint16(32,0,true);
+  dv2.setUint16(34,0,true);dv2.setUint16(36,0,true);dv2.setUint32(38,0,true);dv2.setUint32(42,off,true);
+  ch.set(name,46);
+  central.push(ch);
+  off+=lh.length+size;
+ });
+ const cdSize=central.reduce((a,b)=>a+b.length,0);
+ const eocd=new Uint8Array(22),de=new DataView(eocd.buffer);
+ de.setUint32(0,0x06054b50,true);de.setUint16(4,0,true);de.setUint16(6,0,true);
+ de.setUint16(8,files.length,true);de.setUint16(10,files.length,true);
+ de.setUint32(12,cdSize,true);de.setUint32(16,off,true);de.setUint16(20,0,true);
+ const all=chunks.concat(central,[eocd]);
+ const total=all.reduce((a,b)=>a+b.length,0);
+ const out=new Uint8Array(total);let pos=0;
+ all.forEach(function(c){out.set(c,pos);pos+=c.length});
+ return out;
+}
+function bytes(P,cfg,seed){
+ return zip([
+  {name:'[Content_Types].xml',data:CT},
+  {name:'_rels/.rels',data:RELS},
+  {name:'word/document.xml',data:docXml(build(P,cfg,seed))},
+  {name:'word/_rels/document.xml.rels',data:DOCRELS},
+  {name:'word/styles.xml',data:STYLES},
+  {name:'docProps/core.xml',data:core(cfg)},
+  {name:'docProps/app.xml',data:APP}
+ ]);
+}
+function fileName(cfg,seed){
+ const t=String(cfg.title||'Exam').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'Exam';
+ return t+'-'+(seed||'')+'.docx';
+}
+window.S3DOCX={bytes:bytes,fileName:fileName,fromPaper:function(P,cfg,seed){
+ const b=bytes(P,cfg||{},seed||'');
+ return new Blob([b],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}};
+})();
+
+</script>
 <script id="s3-exam">
 /* Exam tab: (1) Exam simulation, (2) Review my mistakes, (3) Lesson test. Uses the same question bank, SRS rule and XP log as the rest of the site. */
 (function(){
@@ -17836,9 +18142,19 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
    would press (selectOption, s3Exam.pick, the game handlers), so scoring, XP and the
    answered state are exactly the same; Enter presses the screen's own Next / Continue
    button. Only a real key press reaches this handler, so a phone with no keyboard behaves
-   exactly as before, and typing in any field is left alone. */
+   exactly as before, and typing in any field is left alone.
+   v190b: the option group is the card the reader is actually looking at (the first one
+   starting inside the reading area, or the topmost one inside a dialog or game overlay),
+   not simply the first one in the document, so the bank's list view answers the question
+   in front of you instead of the card scrolled off the top; digits are read from the key,
+   the key code and Arabic-Indic numerals, and an option that runs past the bottom of the
+   screen still answers because the card, not the button, is hit-tested. */
 (function(){
-  var OPT=/^(selectOption\(|s3Exam\.pick\(|s3Duel\.pick\(|s3TG\.tcPick\(|s3Picker\.answer\(|s3G2\.[A-Za-z0-9_]+\(|s3Game\.pans\(|pickOpt\(|s3Cm\.[A-Za-z0-9_]+\(|s3Rm\.pick\()/;
+  var OPT=/^(selectOption\(|s3Exam\.pick\(|s3Duel\.pick\(|s3TG\.tcPick\(|s3Picker\.answer\(|s3G2\.(?:tfAns|tbPick|bzPick|bossAns|gapAns|hangLet|memFlip|rescLet|rndAsk|unscLet|usAns)\(|s3Game\.pans\(|pickOpt\(|s3Cm\.[A-Za-z0-9_]+\(|s3Rm\.pick\()/;
+  /* the game screens put their close, hear and start buttons next to the answers and the
+     wide s3G2 pattern used to swallow them: in True or False the first "option" was the
+     X button, so pressing 1 closed the game instead of answering */
+  var NOTOPT=/close|menu|hear|start|next|prev|back|skip|quit|exit|leave|print|say|shuffle|restart|open|toggle|reset/i;
   var NEXT_ONCLICK=/s3Exam\.step\(1\)|s3Exam\.finish|nextQuizQuestion|s3G2\.tbNext|s3G2\.bzNext|s3TG\.next|s3Duel\.next|s3Cm\.next/;
   var NEXT_TEXT=/^\s*(next|continue|finish|submit|done|show answer|check answer)\b/i;
   function shown(el){
@@ -17847,46 +18163,77 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
     var s=window.getComputedStyle(el);
     return s.display!=='none'&&s.visibility!=='hidden'&&s.pointerEvents!=='none';
   }
-  /* an option is only usable when nothing real covers it: a settings sheet, a game overlay
-     or a dialog on top must stop the keys from answering the question behind it */
-  function vis(el){
-    if(!shown(el)) return false;
+  function onScreen(el){
     var r=el.getBoundingClientRect();
-    if(r.bottom<2||r.top>window.innerHeight-2) return false;
-    var cx=r.left+r.width/2, cy=r.top+r.height/2;
-    if(cx<0||cy<0||cx>window.innerWidth||cy>window.innerHeight) return false;
-    var stack=document.elementsFromPoint(cx,cy), i=-1, k;
-    for(k=0;k<stack.length;k++){ if(stack[k]===el||el.contains(stack[k])){ i=k; break; } }
-    if(i<0) return false;
-    /* anything stacked above the button must be invisible or inert, otherwise a sheet,
-       a dialog or a game overlay is in the way and the keys must not answer */
-    for(k=0;k<i;k++){ var s=window.getComputedStyle(stack[k]); if(+s.opacity!==0&&s.pointerEvents!=='none') return false; }
+    return r.bottom>2&&r.top<window.innerHeight-2&&r.right>2&&r.left<window.innerWidth-2;
+  }
+  /* a card is usable when its own visible part is not sitting behind a sheet, a dialog or a
+     game overlay. The card is hit-tested instead of each option, so a card whose options run
+     past the bottom of the screen still answers when you press a key. */
+  function covered(el){
+    var r=el.getBoundingClientRect();
+    var top=Math.max(r.top,2), bot=Math.min(r.bottom,window.innerHeight-2);
+    if(bot-top<16) return true;
+    var x=Math.min(Math.max(r.left+r.width/2,2),window.innerWidth-3);
+    /* three points down the visible part of the card, because a sticky header or a floating
+       button can sit over the top edge of a card that is otherwise perfectly readable */
+    var ys=[top+Math.min(40,(bot-top)/3),(top+bot)/2,bot-Math.min(40,(bot-top)/3)], n, k, y, stack, i, blocked;
+    for(n=0;n<ys.length;n++){
+      y=Math.max(2,Math.min(window.innerHeight-3,ys[n]));
+      stack=document.elementsFromPoint(x,y); i=-1;
+      for(k=0;k<stack.length;k++){ if(stack[k]===el||el.contains(stack[k])){ i=k; break; } }
+      if(i<0) continue;
+      blocked=false;
+      for(k=0;k<i;k++){ var s=window.getComputedStyle(stack[k]); if(+s.opacity!==0&&s.pointerEvents!=='none'&&s.visibility!=='hidden'){ blocked=true; break; } }
+      if(!blocked) return false;
+    }
     return true;
   }
-  function opts(){
-    var all=document.querySelectorAll('[onclick]'), out=[], i, el, oc;
-    for(i=0;i<all.length;i++){
-      el=all[i]; oc=el.getAttribute('onclick')||'';
-      if(!OPT.test(oc)) continue;
-      if(!vis(el)) continue;
-      out.push(el);
+  function inOverlay(el){
+    var p=el;
+    while(p&&p!==document.body){ var s=window.getComputedStyle(p); if(s.position==='fixed'&&(+s.zIndex||0)>=900) return true; p=p.parentNode; }
+    return false;
+  }
+  /* the option group in front of the reader: inside a dialog or game overlay the topmost
+     one wins, otherwise the first card whose top edge is inside the reading area, otherwise
+     the card with the most of itself on screen. */
+  function group(){
+    var all=document.querySelectorAll('[onclick]'), cands=[], i, j, el, oc;
+    for(i=0;i<all.length;i++){ el=all[i]; oc=el.getAttribute('onclick')||''; if(OPT.test(oc)&&!NOTOPT.test(oc.split('(')[0])&&shown(el)&&onScreen(el)) cands.push(el); }
+    if(!cands.length) return [];
+    var groups=[], root, gel, full, r, dup, lst;
+    for(i=0;i<cands.length;i++){
+      root=cands[i]; gel=null; full=null;
+      /* climb while the container still holds just this question's options, and keep the
+         highest one: the option row alone starts where the options start, so a card whose
+         question text is scrolled off would otherwise look like the card in front */
+      while(root&&root!==document.body){
+        lst=[];
+        for(j=0;j<all.length;j++){ var o=all[j]; if(root.contains(o)&&OPT.test(o.getAttribute('onclick')||'')&&shown(o)) lst.push(o); }
+        if(lst.length>6) break;
+        if(lst.length>=2){ full=lst; gel=root; }
+        root=root.parentNode;
+      }
+      root=gel;
+      if(!full||full.length<2||full.length>6) continue;
+      dup=false;
+      for(j=0;j<groups.length;j++){ if(groups[j].el===root){ dup=true; break; } }
+      if(dup) continue;
+      if(covered(root)) continue;
+      r=root.getBoundingClientRect();
+      groups.push({el:root,opts:full,ov:inOverlay(root),top:r.top,area:Math.min(r.bottom,window.innerHeight)-Math.max(r.top,0)});
     }
-    if(!out.length) return [];
-    /* the option group is the nearest container of the first option that holds 2 to 6 of
-       them, so a second question further down the list never joins the group */
-    var root=out[0], grp=[];
-    while(root&&root!==document.body){
-      grp=[];
-      for(i=0;i<out.length;i++){ if(root.contains(out[i])) grp.push(out[i]); }
-      if(grp.length>=2&&grp.length<=6) break;
-      root=root.parentNode;
-    }
-    if(grp.length<2) return [out[0]];
-    return grp;
+    if(!groups.length) return [];
+    var ovs=groups.filter(function(g){return g.ov});
+    if(ovs.length) return ovs[ovs.length-1].opts;
+    var low=groups.filter(function(g){return g.top>=-4});
+    if(low.length){ low.sort(function(a,b){return a.top-b.top}); return low[0].opts; }
+    groups.sort(function(a,b){return b.area-a.area});
+    return groups[0].opts;
   }
   function pick(n){
-    var g=opts(); if(!g.length) return false;
-    var el=g[n]; if(!el||!vis(el)) return false;
+    var g=group(); if(!g.length) return false;
+    var el=g[n]; if(!el||!shown(el)) return false;
     try{ el.click(); return true; }catch(e){ return false; }
   }
   function next(){
@@ -17907,13 +18254,27 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
     if(t.isContentEditable) return true;
     return false;
   }
+  /* 1-4 from the key itself, from the physical key code (so a non-Latin keyboard layout or
+     the numeric keypad works too) and from Arabic-Indic digits */
+  function digitOf(ev){
+    var k=String(ev.key||''), c;
+    if(k.length===1){
+      c=k.charCodeAt(0);
+      if(c>=49&&c<=52) return c-48;
+      if(c>=0x0661&&c<=0x0664) return c-0x0660;
+      if(c>=0x06F1&&c<=0x06F4) return c-0x06F0;
+    }
+    var m=/^(?:Digit|Numpad)([1-4])$/.exec(String(ev.code||''));
+    return m?Number(m[1]):0;
+  }
   document.addEventListener('keydown',function(ev){
     if(ev.ctrlKey||ev.altKey||ev.metaKey) return;
     if(typing(ev)) return;
     if(ev.key==='Enter'){ if(next()) ev.preventDefault(); return; }
-    if(ev.key>='1'&&ev.key<='4'){ if(pick(Number(ev.key)-1)) ev.preventDefault(); return; }
+    var n=digitOf(ev);
+    if(n&&pick(n-1)) ev.preventDefault();
   },false);
-  window.s3Keys={pick:pick,next:next,options:opts};
+  window.s3Keys={pick:pick,next:next,options:group};
 })();
 </script>
 <style id="s3-optar-landscape">
