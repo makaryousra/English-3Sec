@@ -11140,7 +11140,7 @@ function ckLoad(){
 }
 function ckRows(by){
  var ids=ckIds(),out=[];
- shown().forEach(function(s){(by[s.id]||[]).forEach(function(d){
+ students().forEach(function(s){(by[s.id]||[]).forEach(function(d){
   var r=ckOne(d.data,ids);r.s=s;r.day=d.day;if(r.n||r.xp)out.push(r)})});
  out.sort(function(a,b){return b.score-a.score||b.xp-a.xp});
  return out;
@@ -11161,7 +11161,8 @@ function renderCheat(v){
  else if(CH.err)body='<p class="s3sub">Could not read the day records: '+esc(CH.err)+'</p>';
  else if(!CH.rows||!CH.rows.length)body='<p class="s3sub">Nothing to check in this period: no day record holds an answer.</p>';
  else{
-  var flagged=CH.rows.filter(function(r){return r.score>0}),clean=CH.rows.length-flagged.length;
+  var mine=CH.rows.filter(function(r){return st.cls==='all'||(r.s.cls||'')===st.cls});
+  var flagged=mine.filter(function(r){return r.score>0}),clean=mine.length-flagged.length;
   var tbl=flagged.length?'<div style="overflow-x:auto"><table class="s3tbl"><thead><tr><th>Class</th><th>Student</th><th>Day</th><th>Answers</th><th>XP</th><th>What looks wrong</th></tr></thead><tbody>'+
    flagged.map(function(r){return '<tr><td>'+esc(r.s.cls||'-')+'</td><td><b>'+esc(r.s.name)+'</b></td><td>'+ckDay(r.day)+'</td><td>'+r.n+'</td><td>'+r.xp+'</td><td style="font-size:12px">'+r.flags.map(function(f){return '<div style="margin:2px 0">'+f+'</div>'}).join('')+'</td></tr>'}).join('')+
    '</tbody></table></div>':'<p class="s3sub">Nothing flagged in this period.</p>';
