@@ -6219,7 +6219,7 @@ const _tr=window.checkTranslationAnswer;window.checkTranslationAnswer=function(i
 
 /* ---------- STATS HELPERS ---------- */
 function dayStreak(days){let n=0,t=Date.now();if(!days[dayKey(t)])t-=864e5;while(days[dayKey(t)]){n++;t-=864e5}return n}
-function statsFor(s){if(s.sum){const m=s.sum;return{s,p:{log:[],days:{},xp:m.xp||0},b:{},xp:m.xp||0,wxp:m.wxp||0,att:m.att||0,ok:0,acc:m.acc||0,cur:m.cur||0,best:m.best||0,ds:m.ds||0,mastered:m.mastered||0,last:m.last||0}}const p=getProg(s.id),b=(window.S3CLOUD&&S3CLOUD.mem['b'+s.id])||ls.get('sec3_qbank_v2_'+s.id,{})||{};
+function statsFor(s){if(s.sum){const m=s.sum;return{s,p:{log:[],days:{},xp:m.xp||0},b:{},xp:m.xp||0,wxp:m.wxp||0,att:m.att||0,ok:0,acc:(m.acc==null?null:m.acc),cur:m.cur||0,best:(m.best==null?null:m.best),ds:m.ds||0,mastered:(m.mastered==null?null:m.mastered),last:m.last||0}}const p=getProg(s.id),b=(window.S3CLOUD&&S3CLOUD.mem['b'+s.id])||ls.get('sec3_qbank_v2_'+s.id,{})||{};
  const real=p.log.filter(e=>e.k!=='srs'&&e.k!=='bonus'),ok=real.filter(e=>e.ok).length,wk=Date.now()-7*864e5;
  const mastered=Object.values(b.srsMap||{}).filter(x=>x.level===2).length;
  const _tp=(window.S3CLOUD&&S3CLOUD.tp)?S3CLOUD.tp(s.id):{t:0,w:0};return{s,p,b,xp:(p.xp||0)+_tp.t,wxp:p.log.filter(e=>e.t>wk).reduce((a,e)=>a+e.xp,0)+_tp.w,att:real.length,ok,acc:real.length?Math.round(ok/real.length*100):0,cur:p.cur||0,best:p.best||0,ds:dayStreak(p.days||{}),mastered,last:p.last||0}}
@@ -6335,11 +6335,11 @@ function boardHtml(boardMode,boardCls,FC,FM){ppEnsure();const clsSel=()=>(clsLis
  const val=x=>boardMode==='week'?x.wxp:x.xp,me=isStudent()?SESS.id:null,stu=isStudent();
  /* v190: a student sees classmates' XP and weekly XP only; his own row keeps his accuracy and
     mastery, which his device computes from his own progress, not from the board. */
- const headRow=stu?'<tr><th>#</th><th>Student</th><th>XP</th><th>Weekly</th></tr>':'<tr><th>#</th><th>Student</th><th>XP</th><th>\uD83D\uDD25 Streak</th><th>Best</th><th>\uD83D\uDCC5 Days</th><th>Accuracy</th><th>Mastered</th><th>Badges</th></tr>';
+ const headRow=stu?'<tr><th>#</th><th>Student</th><th>XP</th><th>Weekly</th><th>\uD83C\uDFAF Accuracy</th><th>\uD83C\uDF93 Mastered</th><th>\uD83D\uDD25 Best streak</th></tr>':'<tr><th>#</th><th>Student</th><th>XP</th><th>\uD83D\uDD25 Streak</th><th>Best</th><th>\uD83D\uDCC5 Days</th><th>Accuracy</th><th>Mastered</th><th>Badges</th></tr>';
  const pod=[1,0,2].filter(i=>rows[i]).map(i=>'<div class="pod p'+(i+1)+'"><div style="font-size:26px">'+['🥇','🥈','🥉'][i]+'</div>'+(window.s3Frx&&window.s3Me?'<div style="width:66px;height:66px;margin:2px auto;position:relative"><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.63)">'+s3Frx.av(s3Me._frame(s3Me._lvl(rows[i].xp)),(function(){const pav=(rows[i].p&&rows[i].p.avatar)||ppAvOf(rows[i].s.id,rows[i].s.id===me,isTeacher());if(pav&&window.s3Me&&s3Me._av)return s3Me._av(pav,rows[i].s.name,78);return '<span style="font-size:38px;line-height:78px;display:block;text-align:center">'+((rows[i].p&&rows[i].p.avatar)||'🙂')+'</span>'})(),'a')+'</div></div>':'')+'<b style="cursor:pointer" onclick="s3Com&&s3Com.open(\''+esc(rows[i].s.id)+'\')">'+esc(rows[i].s.name)+'</b><span>'+val(rows[i])+' XP'+s3LvTag(rows[i].xp)+'</span>'+(stu?'':'<div style="font-size:11px">🔥 '+rows[i].best+' best</div>')+'</div>').join('');
  return '<div class="bg-white rounded-2xl border p-5"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><div class="s3h">🏆 Class Leaderboard</div><div class="s3sub">+5 XP per correct answer (8 when you get 5 right in a row) · +20 when you master a question · +15 rewrite · +15 translation (80%+ match)</div></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+clsSel()+(window.s3Com?'<button class="s3btn ghost" onclick="s3Com.friends()">'+(isTeacher()?'👥 Friendships':'👥 Friends')+'</button>':'')+'<button class="s3btn '+(boardMode==='all'?'':'ghost')+'" onclick="'+FM+'(\'all\')">All time</button><button class="s3btn '+(boardMode==='week'?'':'ghost')+'" onclick="'+FM+'(\'week\')">This week</button></div></div>'+
  (rows.length?'<div class="podium" style="margin:18px 0">'+pod+'</div><div style="overflow-x:auto">'+'<table class="s3tbl">'+headRow+
- rows.map((x,i)=>'<tr style="'+(x.s.id===me?'background:var(--acs)':'')+'"><td>'+(i+1)+'</td><td>'+(window.s3Frx&&window.s3Me?'<span title="'+s3Me._frame(s3Me._lvl(x.xp))[1]+' frame" style="display:inline-block;width:36px;height:36px;position:relative;vertical-align:middle;margin-right:5px;overflow:hidden;border-radius:50%"><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.33)">'+s3Frx.av(s3Me._frame(s3Me._lvl(x.xp)),(function(){const pav=(x.p&&x.p.avatar)||ppAvOf(x.s.id,x.s.id===me,isTeacher());if(pav&&window.s3Me&&s3Me._av)return s3Me._av(pav,x.s.name,78);return '<span style="font-size:40px;line-height:78px;display:block;text-align:center">'+((x.p&&x.p.avatar)||rankOf(x.xp).ic)+'</span>'})(),'a')+'</span></span> ':rankOf(x.xp).ic+' ')+'<b style="cursor:pointer;text-decoration:underline dotted" onclick="s3Com&&s3Com.open(\''+esc(x.s.id)+'\')">'+esc(x.s.name)+'</b>'+(x.s.cls?' <span class="s3sub">'+esc(x.s.cls)+'</span>':'')+(x.s.id===me?' (you)':'')+(stu&&x.s.id===me?'<div class="s3sub" style="font-size:11px;margin-top:2px">\uD83C\uDFAF '+x.acc+'% accuracy \u00b7 \uD83C\uDFC6 '+x.mastered+' mastered</div>':'')+'</td>'+(stu?'<td><b>'+val(x)+'</b>'+s3LvTag(x.xp)+'</td><td>'+(x.wxp||0)+'</td></tr>':'<td><b>'+val(x)+'</b>'+s3LvTag(x.xp)+'</td><td>'+x.cur+'</td><td>'+x.best+'</td><td>'+x.ds+'</td><td>'+x.acc+'%</td><td>'+x.mastered+'</td><td style="font-size:13px;white-space:nowrap" title="'+esc(badges(x).join(', '))+'">'+(badges(x).slice(0,6).map(b=>b.split(' ')[0]).join(' ')+(badges(x).length>6?' <span class="s3sub">+'+(badges(x).length-6)+'</span>':'')||'\u2014')+'</td></tr>')).join('')+'</table></div>':'<p class="s3sub" style="margin-top:14px">No students yet — the teacher can add them in the Students tab.</p>')+'</div>'}
+ rows.map((x,i)=>'<tr style="'+(x.s.id===me?'background:var(--acs)':'')+'"><td>'+(i+1)+'</td><td>'+(window.s3Frx&&window.s3Me?'<span title="'+s3Me._frame(s3Me._lvl(x.xp))[1]+' frame" style="display:inline-block;width:36px;height:36px;position:relative;vertical-align:middle;margin-right:5px;overflow:hidden;border-radius:50%"><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.33)">'+s3Frx.av(s3Me._frame(s3Me._lvl(x.xp)),(function(){const pav=(x.p&&x.p.avatar)||ppAvOf(x.s.id,x.s.id===me,isTeacher());if(pav&&window.s3Me&&s3Me._av)return s3Me._av(pav,x.s.name,78);return '<span style="font-size:40px;line-height:78px;display:block;text-align:center">'+((x.p&&x.p.avatar)||rankOf(x.xp).ic)+'</span>'})(),'a')+'</span></span> ':rankOf(x.xp).ic+' ')+'<b style="cursor:pointer;text-decoration:underline dotted" onclick="s3Com&&s3Com.open(\''+esc(x.s.id)+'\')">'+esc(x.s.name)+'</b>'+(x.s.cls?' <span class="s3sub">'+esc(x.s.cls)+'</span>':'')+(x.s.id===me?' (you)':'')+'</td>'+(stu?'<td><b>'+val(x)+'</b>'+s3LvTag(x.xp)+'</td><td>'+(x.wxp||0)+'</td><td>'+(x.acc==null?'\u2013':x.acc+'%')+'</td><td>'+(x.mastered==null?'\u2013':x.mastered)+'</td><td>'+(x.best==null?'\u2013':x.best)+'</td></tr>':'<td><b>'+val(x)+'</b>'+s3LvTag(x.xp)+'</td><td>'+x.cur+'</td><td>'+x.best+'</td><td>'+x.ds+'</td><td>'+x.acc+'%</td><td>'+x.mastered+'</td><td style="font-size:13px;white-space:nowrap" title="'+esc(badges(x).join(', '))+'">'+(badges(x).slice(0,6).map(b=>b.split(' ')[0]).join(' ')+(badges(x).length>6?' <span class="s3sub">+'+(badges(x).length-6)+'</span>':'')||'\u2014')+'</td></tr>')).join('')+'</table></div>':'<p class="s3sub" style="margin-top:14px">No students yet — the teacher can add them in the Students tab.</p>')+'</div>'}
 window.s3BoardHtml=boardHtml;
 function renderBoard(){ppEnsure();const v=$('view-board');if(window.S3CLOUD&&S3CLOUD.on&&!S3CLOUD.offline&&!S3CLOUD.fresh()){v.innerHTML='<div class="s3sub" style="padding:20px">Loading… ⏳</div>';S3CLOUD.load().then(()=>renderBoard());return}v.innerHTML=boardHtml(boardMode,boardCls,'s3BoardCls','s3Board')}
 
@@ -9630,7 +9630,7 @@ function boardNext(now,bx,bw,sx,sum,abs){const cur=now||{};
 async function pushBoard(uid,sum,p){
  if(!LG||LG.uid!==uid||LG.day!==Math.floor(Date.now()/864e5))await ledgerLoad(uid);
  const F=fb.F,d0=LG.day*864e5,E=(p.log||[]).filter(e=>e.t>=d0&&e.t<d0+864e5).sort((a,b)=>a.t-b.t);
- const k=E.length-LG.dn,allow=LG.exists?Math.max(0,Math.floor((Date.now()-LG.t)/3000)-1):40,take=Math.max(0,Math.min(k,allow,400-LG.dn)),add=[];let sx=0;
+ const k=E.length-LG.dn,allow=LG.exists?Math.max(0,Math.floor((Date.now()-LG.t)/3000)-1):8,take=Math.max(0,Math.min(k,allow,8,400-LG.dn)),add=[];let sx=0;
  for(const e of E.slice(LG.dn,LG.dn+take)){const x=Math.max(0,Math.min(Math.round(e.xp||0),ECAP,DCAP-LG.dx-sx));sx+=x;add.push({q:String(e.q==null?'':e.q),ok:e.ok?1:0,x,k:String(e.k||''),t:Math.round(e.t||0)})}
  /* v130f: the board is read inside the transaction, so a class point awarded while this tab was
     open is never erased by a stale baseline. boardNext() only lets XP grow.
@@ -9643,12 +9643,18 @@ async function pushBoard(uid,sum,p){
    const bref=F.doc(fb.db,'board',uid),bs=await tx.get(bref),now=bs.exists()?bs.data():null;
    const nx=boardNext(now,LG.bx,LG.bw,sx,sum,abs);
    if(add.length)tx.set(F.doc(fb.db,'daylog',uid+'_'+LG.day),{a:LG.a.concat(add),xp:LG.dx+sx,t:F.serverTimestamp()});
-   if(now)tx.update(bref,{xp:nx.xp,wxp:nx.wxp});else tx.set(bref,{xp:nx.xp,wxp:nx.wxp});
+   /* v196: the row also carries the three fresh public stats the class leaderboard reads.
+      A device still running an older ruleset is refused those keys; the caller retries without them. */
+   const pay=Object.assign({xp:nx.xp,wxp:nx.wxp},LG.statsOff?{}:{pacc:Math.max(0,Math.min(100,Math.round(sum.acc||0))),pmst:Math.max(0,Math.round(sum.mastered||0)),pbst:Math.max(0,Math.round(sum.best||0))});
+   if(now)tx.update(bref,pay);else tx.set(bref,pay);
    written=nx})};
- const wantAbs=!!pulled;
- try{await runBoard(wantAbs)}catch(e){
-   if(wantAbs&&/permission|denied|insufficient/i.test(String((e&&e.code)||(e&&e.message)||e))){LG=LG||{};LG.absDenied=true;try{await runBoard(false)}catch(e2){throw e2}}
-   else throw e}
+  const wantAbs=!!pulled,perm=e=>/permission|denied|insufficient/i.test(String((e&&e.code)||(e&&e.message)||e));
+  try{await runBoard(wantAbs)}catch(e){
+   if(!perm(e))throw e;
+   let ok=false;
+   if(!LG.statsOff){LG.statsOff=true;try{await runBoard(wantAbs);ok=true}catch(e2){if(!perm(e2))throw e2}}
+   if(!ok&&wantAbs&&!LG.absDenied){LG.absDenied=true;try{await runBoard(false)}catch(e3){throw e3}}
+   if(!ok&&!wantAbs)throw e}
  if(add.length){LG.a=LG.a.concat(add);LG.dn+=add.length;LG.dx+=sx;LG.t=Date.now();LG.exists=true}
  if(written){LG.bx=written.xp;LG.bw=written.wxp}
  LG.pending=LG.dn<E.length&&LG.dx<DCAP}
@@ -9661,14 +9667,16 @@ function bigSyncWarn(uid){try{const k='s3_bigwarn_'+uid,d=Math.floor(Date.now()/
   if(!shown){try{if(window.S3&&S3.toast){S3.toast(m);shown=true}}catch(e){}}
   if(!shown){try{if(typeof showToast==='function'){showToast(m);shown=true}}catch(e){}}
   console.warn('progress file too big, board still syncing (notice shown: '+shown+')')}catch(e){}}
-async function flush(){const ss=S().SESS();if(!ss||ss.role!=='student'||!fb||!user||user.uid!==ss.id)return;const uid=ss.id,{p,b,js}=snapshotOf(uid);
+async function flush(){const ss=S().SESS();if(!ss||ss.role!=='student'||!fb||!user||user.uid!==ss.id)return;const uid=ss.id,{p,b,js}=snapshotOf(uid);const dn0=(LG&&LG.uid===uid)?LG.dn:0;
  if(js===lastH&&!(LG&&LG.pending))return;if(flushing||!navigator.onLine)return;flushing=true;const ts=Date.now(),prev=lastH;
  const big=js.length>900000;
  try{if(!big){await Promise.race([fb.F.updateDoc(fb.F.doc(fb.db,'students',uid),{prog:JSON.stringify(p),blob:JSON.stringify(b),updated:ts}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);S().ls.set(tk(uid),ts);S().ls.set('s3_cloud_h_'+uid,hs(js))}
   const x=S().statsFor({id:uid}),sum={xp:x.xp,abs:x.xp,wxp:x.wxp,cur:x.cur,best:x.best,ds:x.ds,acc:x.acc,att:x.att,mastered:x.mastered,last:x.last},sj=JSON.stringify(sum);
   if(big||sj!==lastSum||(LG&&LG.pending)){await pushBoard(uid,sum,p);lastSum=(LG&&LG.pending)?'':sj}
   if(big)bigSyncWarn(uid);
-  lastH=js}catch(e){lastH=prev;LG=null;console.warn('sync failed',e&&e.code)}flushing=false}
+  lastH=js}catch(e){lastH=prev;LG=null;console.warn('sync failed',e&&e.code)}
+  const more=!!(LG&&LG.pending&&LG.dn>dn0&&LG.dx<DCAP&&LG.dn<400);flushing=false;
+  if(more)setTimeout(()=>{try{flush()}catch(e){}},4500)}
 C.flush=flush;
 function startSync(){stopSync();syncT=setInterval(flush,90000);addEventListener('online',flush);document.addEventListener('visibilitychange',vis);addEventListener('pagehide',flush)}
 function stopSync(){clearInterval(syncT);syncT=null;document.removeEventListener('visibilitychange',vis)}
@@ -9683,7 +9691,7 @@ C.beforeLogout=function(){try{pwLock()}catch(e){}var _wasT=false;try{var _ss=S()
 /* ---------- data for dashboard / leaderboard ---------- */
 C.fresh=()=>Date.now()-loadedAt<60000;
 C.load=function(){return (S().isTeacher()||(window.S3_PREVIEW&&C.vTeacher&&C.vTeacher()))?C.loadTeacher():C.loadBoard()}; /* v81: teacher's Student View reads the full student records (same numbers as teacher cards) instead of the capped board copy */
-C.loadBoard=async function(){const CLS=S().CLS(),me=S().SESS();try{const q=await fb.F.getDocs(fb.F.collection(fb.db,'board'));const list=[];q.forEach(d=>{const x=d.data();if(me&&d.id===me.id)list.push({id:d.id,name:x.name,cls:x.cls});else list.push({id:d.id,name:x.name,cls:x.cls,sum:{xp:x.xp,wxp:x.wxp}})});
+C.loadBoard=async function(){const CLS=S().CLS(),me=S().SESS();try{const q=await fb.F.getDocs(fb.F.collection(fb.db,'board'));const list=[];q.forEach(d=>{const x=d.data();if(me&&d.id===me.id)list.push({id:d.id,name:x.name,cls:x.cls});else list.push({id:d.id,name:x.name,cls:x.cls,sum:{xp:x.xp,wxp:x.wxp,acc:(x.pacc==null?null:x.pacc),best:(x.pbst==null?null:x.pbst),mastered:(x.pmst==null?null:x.pmst)}})});
  CLS.students=list;loadedAt=Date.now()}catch(e){loadedAt=Date.now();S().toast(msg(e))}};
 C.loadTeacher=async function(){const CLS=S().CLS(),F=fb.F;try{const[ss,sc]=await Promise.all([F.getDocs(F.collection(fb.db,'students')),F.getDocs(F.collection(fb.db,'secrets'))]);const secs={};sc.forEach(d=>{if(d.id.charAt(0)!=='_')secs[d.id]=d.data()});const list=[],mem={};let plain=0,oldV=false;
  ss.forEach(d=>{const x=d.data(),p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(x.prog,{}));p.note=x.note||'';mem['p'+d.id]=p;mem['b'+d.id]=parse(x.blob,{});mem['t'+d.id]=x.tpLog||{};mem['k'+d.id]=x.pts||null;const c=secs[d.id]||{};if(typeof c.pw==='string'&&c.pw)plain++;if(c.pwEnc&&c.pwEnc.v!==PW_V)oldV=true;list.push({id:d.id,name:x.name,cls:x.cls,un:x.username||c.username||'',pw:c.pw||'',pwEnc:c.pwEnc||null,created:x.created||0,pts:x.pts||null})});
@@ -9820,7 +9828,7 @@ async function makeAccount(name,cls,taken){const F=fb.F,Au=fb.Au,{auth2}=await c
  if(!uid)throw new Error('username');await Au.signOut(auth2);
  const now=Date.now();
  await F.setDoc(F.doc(fb.db,'students',uid),{name,cls,username:un,created:now,prog:EMPTYP,blob:'{}',updated:0,note:''});
- await F.setDoc(F.doc(fb.db,'board',uid),{name,cls,xp:0,wxp:0,cur:0,best:0,ds:0,acc:0,att:0,mastered:0,last:0});
+ await F.setDoc(F.doc(fb.db,'board',uid),{name,cls,xp:0,wxp:0});
  await F.setDoc(F.doc(fb.db,'secrets',uid),{username:un,pwEnc:await pwMake(uid,pw,meta.salt,meta.it)});
  return{id:uid,name,cls,un,pw,created:now}}
 function parseList(txt){const out=[];String(txt||'').split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{const f=l.split(/\t|;|,|\|/).map(x=>x.trim()).filter(Boolean);if(!f.length)return;if(f.length>=2&&/^(class|section|grade|name)$/i.test(f[0]))return;out.push(f.length>=2?{cls:f[0],name:f.slice(1).join(' ')}:{cls:'',name:f[0]})});return out}
@@ -9844,7 +9852,7 @@ C.rename=async function(id){const CLS=S().CLS(),s=CLS.students.find(x=>x.id===id
  const F=fb.F;try{const b=F.writeBatch(fb.db);b.update(F.doc(fb.db,'students',id),{name:n});b.update(F.doc(fb.db,'board',id),{name:n});await b.commit();s.name=n;S().toast('Name changed to '+n)}catch(e){S().toast(msg(e))}
  await C.loadTeacher();C.renderStudents($('view-students'))};
 C.reset=async function(id){const s=S().CLS().students.find(x=>x.id===id);if(!s||!confirm('Reset all progress and XP for '+s.name+'? (Do it when the student is logged out.)'))return;const F=fb.F;
- try{await F.updateDoc(F.doc(fb.db,'students',id),{prog:EMPTYP,blob:'{}',updated:Date.now(),tpLog:{},tmis:{},pts:{v:0,t:0,c:{},x:0,h:[]},pz:Date.now()});await F.updateDoc(F.doc(fb.db,'board',id),{xp:0,wxp:0,cur:0,best:0,ds:0,acc:0,att:0,mastered:0,last:0});S().toast('Progress reset')}catch(e){S().toast(msg(e))}
+ try{await F.updateDoc(F.doc(fb.db,'students',id),{prog:EMPTYP,blob:'{}',updated:Date.now(),tpLog:{},tmis:{},pts:{v:0,t:0,c:{},x:0,h:[]},pz:Date.now()});await F.updateDoc(F.doc(fb.db,'board',id),{xp:0,wxp:0,pacc:0,pmst:0,pbst:0});S().toast('Progress reset')}catch(e){S().toast(msg(e))}
  await C.loadTeacher();C.renderStudents($('view-students'))};
 C.remove=async function(id){const s=S().CLS().students.find(x=>x.id===id);if(!s||!confirm('Delete '+s.name+' and all their data? This cannot be undone.'))return;const F=fb.F;
  try{await Promise.all(['students','board','secrets'].map(c=>F.deleteDoc(F.doc(fb.db,c,id))));S().toast('Deleted')}catch(e){S().toast(msg(e))}
@@ -9987,7 +9995,7 @@ function titlesSec(W){const own=id=>(W.own||[]).includes(id);
 async function profile(){const s=SS();if(!s||s.role==='teacher'||needNet())return;const x=fx();ov('My profile','<div class="mc">Loading…</div>');
  try{const [W,b]=await Promise.all([wget(x.uid),x.F.getDoc(x.F.doc(x.db,'board',x.uid))]);const B=b.exists()?b.data():{},xp=B.xp||0,L=lvl(xp),fr=frame(L),dt=dtitle(W.w),fvb=(W.own||[]).includes('fxb');
   const tl=W.eq.t?((SHOP.find(i=>i[0]===W.eq.t)||[])[2]||'').replace('Title: ','')||W.eq.t:(dt?dt[2]:'Student');
-  const acc=B.att>=10?Math.round(B.acc||0):null,col=acc==null?'#cbd5e1':acc>=75?'#16a34a':acc>=50?'#f59e0b':'#dc2626';
+  const _ps=S3.statsFor(SS()),acc=_ps.att>=10?Math.round(_ps.acc||0):null,col=acc==null?'#cbd5e1':acc>=75?'#16a34a':acc>=50?'#f59e0b':'#dc2626';
   const bg=W.eq.g&&BG[W.eq.g]?'background:'+BG[W.eq.g]:'',nc=W.eq.n&&NC[W.eq.n]?'color:'+NC[W.eq.n]:'';
   const badge=W.eq.b?'<span class="s3bd" style="display:inline-block;padding:5px 10px;border-radius:12px;background:rgba(127,127,127,.15);margin:3px;font-size:13px">'+esc((SHOP.find(i=>i[0]===W.eq.b)||[])[2].replace(' badge',''))+'</span>':'<span class="s3sub">No badge yet. Pick one in the Shop tab.</span>';
   try{if(window.s3Com&&s3Com.pubAv)s3Com.pubAv(W.av||avCur(s.id))}catch(_){ }
@@ -10977,7 +10985,7 @@ function classes(){var m={};students().forEach(function(s){if(s.cls)m[s.cls]=1})
 function byId(id){return students().filter(function(s){return s.id===id})[0]}
 function shown(){return students().filter(function(s){return st.cls==='all'||s.cls===st.cls}).slice().sort(function(a,b){return (a.cls||'').localeCompare(b.cls||'')||String(a.name).localeCompare(String(b.name))})}
 function chips(){var h='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">';['all'].concat(classes()).forEach(function(c){h+='<button class="s3btn '+(c===st.cls?'':'ghost')+'" style="padding:5px 12px;font-size:12px" onclick="s3Track.cls(\''+c+'\')">'+(c==='all'?'All classes':'Class '+esc(c))+'</button>'});return h+'</div>'}
-function head(){return card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between"><h2 style="font-size:20px;font-weight:800">📈 Tracker</h2><div style="display:flex;gap:6px"><button class="s3btn '+(st.mode==='students'?'':'ghost')+'" onclick="s3Track.mode(\'students\')">Students</button><button class="s3btn '+(st.mode==='classes'?'':'ghost')+'" onclick="s3Track.mode(\'classes\')">Classes</button><button class="s3btn '+(st.mode==='activity'?'':'ghost')+'" onclick="s3Track.mode(\'activity\')">Activity</button></div></div><div class="s3sub">Everything here comes from recorded answers, speaking results and placement tests. Nothing is guessed.</div>'+chips())}
+function head(){return card('<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between"><h2 style="font-size:20px;font-weight:800">📈 Tracker</h2><div style="display:flex;gap:6px"><button class="s3btn '+(st.mode==='students'?'':'ghost')+'" onclick="s3Track.mode(\'students\')">Students</button><button class="s3btn '+(st.mode==='classes'?'':'ghost')+'" onclick="s3Track.mode(\'classes\')">Classes</button><button class="s3btn '+(st.mode==='activity'?'':'ghost')+'" onclick="s3Track.mode(\'activity\')">Activity</button><button class="s3btn '+(st.mode==='cheat'?'':'ghost')+'" onclick="s3Track.mode(\'cheat\')">🕵️ Cheat report</button></div></div><div class="s3sub">Everything here comes from recorded answers, speaking results and placement tests. Nothing is guessed.</div>'+chips())}
 /* ---------- students list ---------- */
 function listRows(){var q=(st.q||'').toLowerCase();var rows=shown().filter(function(s){return !q||String(s.name).toLowerCase().indexOf(q)>=0}).map(function(s){var a=analyze(s),f=flag(a),sp=a.speak&&a.speak.lv?a.speak.lv[2]+' '+a.speak.lv[1]+' · '+a.speak.score+'%':'-',L=overall(a);
  return '<tr style="cursor:pointer" onclick="s3Track.open(\''+esc(s.id)+'\')"><td>'+esc(s.cls||'-')+'</td><td><b>'+esc(s.name)+'</b></td><td>'+(a.acc==null?'-':a.acc+'%')+' <span class="s3sub">'+a.n+' ans.</span></td><td>'+pill(L)+'</td><td>'+sp+'</td><td>'+esc(ago(a.x.last))+'</td><td><span class="s3pill" style="border-color:'+f.c+';color:'+f.c+'">'+f.t+'</span></td></tr>'}).join('');
@@ -11083,14 +11091,97 @@ function renderActivity(v){
 /* ---------- render, actions ---------- */
 function render(){var v=$('view-track');if(!v)return;if(!S.isTeacher()){v.innerHTML='';return}
  if(!ready()){v.innerHTML='<div class="s3sub" style="padding:20px">Loading... ⏳</div>';S3CLOUD.load().then(render);return}
- try{if(st.mode==='classes')renderClass(v);else if(st.mode==='activity')renderActivity(v);else if(st.id)renderProfile(v);else renderList(v)}catch(e){console.warn('tracker',e);v.innerHTML='<div class="bg-white rounded-2xl border p-5">The tracker could not load. Use Reports instead.<div class="s3sub">'+esc(e&&e.message||'')+'</div></div>'}}
+ try{if(st.mode==='cheat'){renderCheat(v);if(!CH.busy&&!CH.rows&&!CH.err)cheatGo(0)}else if(st.mode==='classes')renderClass(v);else if(st.mode==='activity')renderActivity(v);else if(st.id)renderProfile(v);else renderList(v)}catch(e){console.warn('tracker',e);v.innerHTML='<div class="bg-white rounded-2xl border p-5">The tracker could not load. Use Reports instead.<div class="s3sub">'+esc(e&&e.message||'')+'</div></div>'}}
 function summaryText(a){var I=insights(a),t='📘 English progress: '+a.s.name+(a.s.cls?' ('+a.s.cls+')':'')+'\n⭐ XP '+a.x.xp+' · Accuracy '+(a.acc==null?'-':a.acc+'%')+' ('+a.n+' answers)\n';
  SKILLS.forEach(function(k){var o=a.sk[k[0]];if(o.n)t+='• '+k[0]+': '+pct(o.ok,o.n)+'% ('+o.n+')\n'});
  if(a.speak&&a.speak.score!=null)t+='• Speaking: '+a.speak.score+'%'+(a.speak.lv?' '+a.speak.lv[1]:'')+'\n';
  if(I.str.length)t+='💪 Strengths: '+I.str.map(function(i){return i.t}).join(', ')+'\n';
  if(I.weak.length)t+='🎯 To improve: '+I.weak.map(function(i){return i.t}).join(', ')+'\n';
  if(a.p.note)t+='📝 Teacher: '+a.p.note;return t}
+/* ---------- v196: cheat report. Reads the server-side daylog (one record per student per day,
+   the same record the rules use to allow board XP) and flags what a forged record looks like. ---------- */
+var CH={days:7,rows:null,busy:false,err:'',when:0};
+function ckIds(){
+ var s={};
+ try{Object.keys(qIdx()).forEach(function(k){s[String(k)]=1})}catch(e){}
+ students().forEach(function(x){try{var b=(mem()['b'+x.id])||{};(b.customQuestions||[]).forEach(function(q){s[String(q.id)]=1})}catch(e){}});
+ return s;
+}
+function ckOne(doc,ids){
+ var a=(doc&&doc.a)||[],n=a.length,xp=(doc&&doc.xp)||0,i;
+ var r={n:n,xp:xp,fast:0,dup:0,run:0,burst:0,unk:0,unkIds:[],flags:[],score:0,minGap:null};
+ /* Mastery review (k='srs') is a rapid review of questions the student already knows, so its
+    answers are naturally seconds apart. Timing and run checks use the normal answers only. */
+ var m=a.filter(function(e){return e&&e.k!=='srs'});
+ var ts=[];
+ for(i=0;i<n;i++)ts.push(Number(a[i]&&a[i].t)||0);
+ var mt=m.map(function(e){return Number(e.t)||0}),mn=mt.length;
+ for(i=1;i<mn;i++){var g=mt[i]-mt[i-1];if(mt[i]>0&&mt[i-1]>0&&g>=0){if(r.minGap==null||g<r.minGap)r.minGap=g;if(g<2500)r.fast++;if(g===0)r.dup++}}
+ var run=0;
+ for(i=0;i<mn;i++){if(m[i].ok){run++;if(run>r.run)r.run=run}else run=0}
+ for(i=0;i+4<mn;i++){if(mt[i+4]-mt[i]<=2000)r.burst++}
+ var PRE=/^(rw|tr|dc|ls|bonus)/;
+ for(i=0;i<n;i++){var q=String((a[i]&&a[i].q)||'');if(!q)continue;
+  if(/^\d+$/.test(q)){if(!ids[q]){r.unk++;if(r.unkIds.length<5)r.unkIds.push(q)}}
+  else if(!PRE.test(q)&&q.indexOf('-')<0){r.unk++;if(r.unkIds.length<5)r.unkIds.push(q)}}
+ /* a real day: answers spread over the session, a few fast taps, short bursts. A forged
+    record is written in one go, so nearly every gap is tiny and the bursts cover the day. */
+ var fastShare=mn>1?r.fast/(mn-1):0,burstShare=mn>4?r.burst/(mn-4):0;
+ if(mn>=30&&fastShare>=0.5){r.flags.push('\u26a1 '+Math.round(fastShare*100)+'% of the answers are under 2.5 s apart (fastest '+(r.minGap==null?'?':(r.minGap/1000).toFixed(1))+' s)');r.score+=3}
+ if(mn>=30&&burstShare>=0.25){r.flags.push('\ud83d\udca5 '+r.burst+' bursts of 5 answers inside 2 s ('+Math.round(burstShare*100)+'% of the day)');r.score+=3}
+ if(r.dup>=5){r.flags.push('\ud83d\udd01 '+r.dup+' pairs of answers with the same timestamp');r.score+=2}
+ if(mn>=60&&r.run>=100){r.flags.push('\u2705 '+r.run+' correct answers in a row');r.score+=2}
+ if(n>0&&xp>n*25){r.flags.push('\ud83d\udcb0 '+xp+' XP from '+n+' answers ('+Math.round(xp/n)+' per answer)');r.score+=3}
+ if(n===0&&xp>0){r.flags.push('\ud83d\udcb0 '+xp+' XP recorded with no answers at all');r.score+=4}
+ if(r.unk>0){r.flags.push('\u2753 '+r.unk+' answer'+(r.unk===1?'':'s')+' with a question id that is not in the bank'+(r.unkIds.length?' ('+esc(r.unkIds.join(', '))+')':''));r.score+=3}
+ return r;
+}
+function ckLoad(){
+ var f=(window.S3CLOUD&&S3CLOUD.fbx)?S3CLOUD.fbx():null;
+ if(!f)return Promise.reject(new Error('no connection'));
+ var since=new Date(Date.now()-CH.days*DAY);
+ return f.F.getDocs(f.F.query(f.F.collection(f.db,'daylog'),f.F.where('t','>=',since))).then(function(q){
+  var by={};q.forEach(function(d){var id=String(d.id||''),k=id.lastIndexOf('_');
+   var uid=k>0?id.slice(0,k):id,day=k>0?Number(id.slice(k+1)):0;
+   (by[uid]=by[uid]||[]).push({day:day,data:d.data()})});
+  return by});
+}
+function ckRows(by){
+ var ids=ckIds(),out=[];
+ students().forEach(function(s){(by[s.id]||[]).forEach(function(d){
+  var r=ckOne(d.data,ids);r.s=s;r.day=d.day;if(r.n||r.xp)out.push(r)})});
+ out.sort(function(a,b){return b.score-a.score||b.xp-a.xp});
+ return out;
+}
+function ckDay(n){try{return new Date(n*864e5).toLocaleDateString('en-GB',{timeZone:'Africa/Cairo',day:'2-digit',month:'short'})}catch(e){return String(n)}}
+function cheatGo(days){
+ if(days)CH.days=days;
+ if(CH.busy)return;
+ CH.busy=true;CH.err='';CH.rows=null;
+ var v=$('view-track');if(v)renderCheat(v);
+ ckLoad().then(function(by){CH.busy=false;CH.rows=ckRows(by);CH.when=Date.now();var w=$('view-track');if(w)renderCheat(w)})
+ .catch(function(e){CH.busy=false;CH.err=(e&&e.message)||String(e);var w=$('view-track');if(w)renderCheat(w)});
+}
+function renderCheat(v){
+ var rng=[[1,'Today'],[7,'7 days'],[14,'14 days']].map(function(r){return '<button class="s3btn '+(CH.days===r[0]?'':'ghost')+'" style="padding:5px 12px;font-size:12px" onclick="s3Track.cheat('+r[0]+')">'+r[1]+'</button>'}).join(' ');
+ var body;
+ if(CH.busy)body='<p class="s3sub">Reading the day records… ⏳</p>';
+ else if(CH.err)body='<p class="s3sub">Could not read the day records: '+esc(CH.err)+'</p>';
+ else if(!CH.rows||!CH.rows.length)body='<p class="s3sub">Nothing to check in this period: no day record holds an answer.</p>';
+ else{
+  var mine=CH.rows.filter(function(r){return st.cls==='all'||(r.s.cls||'')===st.cls});
+  var flagged=mine.filter(function(r){return r.score>0}),clean=mine.length-flagged.length;
+  var tbl=flagged.length?'<div style="overflow-x:auto"><table class="s3tbl"><thead><tr><th>Class</th><th>Student</th><th>Day</th><th>Answers</th><th>XP</th><th>What looks wrong</th></tr></thead><tbody>'+
+   flagged.map(function(r){return '<tr><td>'+esc(r.s.cls||'-')+'</td><td><b>'+esc(r.s.name)+'</b></td><td>'+ckDay(r.day)+'</td><td>'+r.n+'</td><td>'+r.xp+'</td><td style="font-size:12px">'+r.flags.map(function(f){return '<div style="margin:2px 0">'+f+'</div>'}).join('')+'</td></tr>'}).join('')+
+   '</tbody></table></div>':'<p class="s3sub">Nothing flagged in this period.</p>';
+  body='<div class="s3sub" style="margin-bottom:8px">'+flagged.length+' student-day record'+(flagged.length===1?'':'s')+' need a look · '+clean+' look normal · highest first</div>'+tbl;
+ }
+ v.innerHTML='<div style="display:grid;gap:12px;max-width:1100px;margin:0 auto">'+head()+
+  card('<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between"><div style="font-weight:800">🕵️ Cheat report</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+rng+'<button class="s3btn ghost" onclick="s3Track.cheat()">↻ Rescan</button></div></div>'+
+  '<div class="s3sub" style="margin-top:6px">Reads the day record each device writes, one per student per day. A normal student writes a few answers at a time over the session; a forged record arrives in one block. Mastery review answers are left out of the timing checks, because they are quick by design. This only reports; it changes nothing.</div>'+body+'</div>');
+}
 window.s3Track={render:render,
+ cheat:function(d){if(d&&d!==CH.days){CH.rows=null;CH.err='';cheatGo(d);return}st.mode='cheat';st.id=null;render()},
  mode:function(m){st.mode=m;st.id=null;if(m!=='activity')st.af=null;st.lim=30;render()},
  range:function(d){st.range=d;st.lim=30;render()},
  more:function(){st.lim+=30;render()},
