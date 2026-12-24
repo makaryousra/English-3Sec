@@ -9645,14 +9645,15 @@ async function pushBoard(uid,sum,p){
    if(add.length)tx.set(F.doc(fb.db,'daylog',uid+'_'+LG.day),{a:LG.a.concat(add),xp:LG.dx+sx,t:F.serverTimestamp()});
    /* v196: the row also carries the three fresh public stats the class leaderboard reads.
       A device still running an older ruleset is refused those keys; the caller retries without them. */
-   const pay=Object.assign({xp:nx.xp,wxp:nx.wxp},LG.statsOff?{}:{pacc:Math.max(0,Math.min(100,Math.round(sum.acc||0))),pmst:Math.max(0,Math.round(sum.mastered||0)),pbst:Math.max(0,Math.round(sum.best||0))});
+   const statsDue=!LG.statsOff||Date.now()-LG.statsOff>600000;
+   const pay=Object.assign({xp:nx.xp,wxp:nx.wxp},statsDue?{pacc:Math.max(0,Math.min(100,Math.round(sum.acc||0))),pmst:Math.max(0,Math.round(sum.mastered||0)),pbst:Math.max(0,Math.round(sum.best||0))}:{});
    if(now)tx.update(bref,pay);else tx.set(bref,pay);
    written=nx})};
   const wantAbs=!!pulled,perm=e=>/permission|denied|insufficient/i.test(String((e&&e.code)||(e&&e.message)||e));
   try{await runBoard(wantAbs)}catch(e){
    if(!perm(e))throw e;
    let ok=false;
-   if(!LG.statsOff){LG.statsOff=true;try{await runBoard(wantAbs);ok=true}catch(e2){if(!perm(e2))throw e2}}
+   if(!LG.statsOff||Date.now()-LG.statsOff>600000){LG.statsOff=Date.now();try{await runBoard(wantAbs);ok=true}catch(e2){if(!perm(e2))throw e2}}
    if(!ok&&wantAbs&&!LG.absDenied){LG.absDenied=true;try{await runBoard(false)}catch(e3){throw e3}}
    if(!ok&&!wantAbs)throw e}
  if(add.length){LG.a=LG.a.concat(add);LG.dn+=add.length;LG.dx+=sx;LG.t=Date.now();LG.exists=true}
