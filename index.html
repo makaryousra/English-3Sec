@@ -3860,6 +3860,10 @@ window.S3REMAP={V:V,blob:remapBlob};
       // Spaced-Repetition Mastery Map: { [qId]: { level: 0|1|2, consecutiveCorrect: 0|1|2, nextReviewAt: timestamp } }
       srsMap: {},
       srsForceAll: false,
+      // v197: the Mastery question whose answer is on screen, and the questions already answered
+      // in the current bypass pass. Memory only; saveState never writes them.
+      srsReveal: null,
+      srsPassed: {},
       // Rewrite & Translation user states
       rewriteUserInputs: {},
       rewriteChecked: {},
@@ -4217,10 +4221,16 @@ window.S3REMAP={V:V,blob:remapBlob};
       renderSRSDashboard();
       generateWorksheetPreview();
 
-      // Refresh SRS due badge every 15 seconds for cooldown expirations
+      /* Refresh the SRS numbers every 15 seconds for cooldown expirations.
+         v197: the numbers refresh, the question does not. A card that is already on screen stays
+         there until the student answers it or reopens the tab; only an empty drill area (cooldown
+         box / all caught up) is filled in when a cooldown ends. */
       setInterval(() => {
         updateStats();
-        if (state.currentTab === 'srs') renderSRSDashboard();
+        if (state.currentTab !== 'srs') return;
+        const drill = document.getElementById('srs-drill-container');
+        const onScreen = !!(drill && drill.querySelector('article[id^="q-card-"]'));
+        if (onScreen) renderSRSStatsOnly(); else renderSRSDashboard();
       }, 15000);
     });
 
@@ -4504,8 +4514,10 @@ window.S3REMAP={V:V,blob:remapBlob};
       }catch(e){ return String(stem == null ? '' : stem); }
     };
 
-    function buildQuestionCardHTML(q, displayNumber, isQuizMode, isSRSMode = false) {
-      const userChoice = isSRSMode ? undefined : state.userAnswers[q.id];
+    function buildQuestionCardHTML(q, displayNumber, isQuizMode, isSRSMode = false, srsChoice = undefined) {
+      /* v197: in Mastery the answer that was just given is passed in, so the card can show the
+         same green/red reveal and explanation the question bank shows. */
+      const userChoice = isSRSMode ? srsChoice : state.userAnswers[q.id];
       const isAnswered = userChoice !== undefined;
       const isBookmarked = state.bookmarks.includes(q.id);
       const srsInfo = state.srsMap[q.id];
@@ -4547,7 +4559,7 @@ window.S3REMAP={V:V,blob:remapBlob};
 
         const safeOpt = opt.replace(/'/g, "\\'").replace(/"/g, '&quot;');
         const clickHandler = isSRSMode
-          ? `submitSRSReviewAnswer(${q.id}, ${optIdx})`
+          ? (srsChoice !== undefined ? '' : `submitSRSReviewAnswer(${q.id}, ${optIdx})`)
           : `selectOption(${q.id}, ${optIdx}, ${isQuizMode})`;
 
         return `
@@ -5153,6 +5165,7 @@ window.S3REMAP={V:V,blob:remapBlob};
     // =========================================================================
     function forceReviewAllQueued() {
       state.srsForceAll = !state.srsForceAll;
+      if (state.srsForceAll) state.srsPassed = {}; // v197: a new bypass pass starts here
       const btn = document.getElementById('srs-force-btn');
       btn.textContent = state.srsForceAll
         ? "⏱ Respect 3-Min Cooldown"
@@ -5162,11 +5175,17 @@ window.S3REMAP={V:V,blob:remapBlob};
 
     function submitSRSReviewAnswer(questionId, optionIndex) {
       const q = s3FindQ(questionId);
-      if (!q) return;
+      if (!q) return false;
+
+      /* v197: one answer per card. While the answer is on screen the same question cannot be
+         answered again, so no question can be answered twice in a row for XP. */
+      if (state.srsReveal && state.srsReveal.id === questionId) return false;
 
       const isCorrect = optionIndex === q.answer;
       state.userAnswers[questionId] = optionIndex;
       updateSRSOnAnswer(questionId, isCorrect);
+      if (state.srsForceAll) state.srsPassed[questionId] = 1;   // v197: this bypass pass covered it
+      state.srsReveal = { id: questionId, choice: optionIndex }; // v197: show the answer before moving on
       saveState();
       updateStats();
 
@@ -5180,10 +5199,31 @@ window.S3REMAP={V:V,blob:remapBlob};
       }
 
       renderSRSDashboard();
+      return true;
+    }
+
+    function srsNextQuestion() {
+      state.srsReveal = null;
+      renderSRSDashboard();
     }
 
     function renderSRSDashboard() {
       const now = Date.now();
+      /* v197: a bypass pass ends by itself once every queued question has been answered once in
+         it, so the same question cannot come straight back for another answer. Ending the pass
+         puts the queue back on its normal 3-minute cooldown and every counter agrees with it. */
+      if (state.srsForceAll && Object.keys(state.srsMap).length) {
+        const left = state.displayOrder.some(q => {
+          const e = state.srsMap[q.id];
+          return e && e.level < 2 && !state.srsPassed[q.id];
+        });
+        if (!left) {
+          state.srsForceAll = false;
+          state.srsPassed = {};
+          const fb = document.getElementById('srs-force-btn');
+          if (fb) fb.textContent = "⚡ Practice All Queued Now (Bypass Cooldown)";
+        }
+      }
       const srsStats = getSRSStats();
 
       document.getElementById('srs-stat-due').textContent = srsStats.dueNow;
@@ -5194,6 +5234,7 @@ window.S3REMAP={V:V,blob:remapBlob};
       const dueQuestions = state.displayOrder.filter(q => {
         const entry = state.srsMap[q.id];
         if (!entry || entry.level === 2) return false;
+        if (state.srsForceAll && state.srsPassed[q.id]) return false; // v197: already answered in this pass
         return state.srsForceAll || !entry.nextReviewAt || entry.nextReviewAt <= now;
       });
 
@@ -5205,7 +5246,22 @@ window.S3REMAP={V:V,blob:remapBlob};
       const drillContainer = document.getElementById('srs-drill-container');
       const subtitle = document.getElementById('srs-queue-subtitle');
 
-      if (dueQuestions.length > 0) {
+      const revealQ = state.srsReveal ? s3FindQ(state.srsReveal.id) : null;
+      if (revealQ) {
+        /* v197: after an answer the card stays on that question and shows the answer in the same
+           style as the bank, until the student moves on. */
+        subtitle.textContent = state.srsReveal.choice === revealQ.answer
+          ? 'Correct - here is the full answer'
+          : 'Not this time - here is the full answer';
+        drillContainer.innerHTML = buildQuestionCardHTML(revealQ, 1, false, true, state.srsReveal.choice) + `
+          <div style="display:flex;justify-content:flex-end;margin-top:12px">
+            <button type="button" onclick="srsNextQuestion()"
+              class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 transition">
+              Next question →
+            </button>
+          </div>
+        `;
+      } else if (dueQuestions.length > 0) {
         const currentQ = dueQuestions[0];
         const entry = state.srsMap[currentQ.id];
         subtitle.textContent = `${dueQuestions.length} question(s) ready for review • Current Streak: ${entry.consecutiveCorrect || 0}/2`;
@@ -5255,6 +5311,20 @@ window.S3REMAP={V:V,blob:remapBlob};
           </div>
         `;
       }).join('');
+    }
+
+    /* v197: called by the 15-second refresh instead of a full re-render, so the question on
+       screen cannot change by itself. Updates the three Mastery numbers and the tab badge only. */
+    function renderSRSStatsOnly() {
+      const srsStats = getSRSStats();
+      const dEl = document.getElementById('srs-stat-due');
+      const lEl = document.getElementById('srs-stat-learning');
+      const mEl = document.getElementById('srs-stat-mastered');
+      const badge = document.getElementById('srs-due-badge');
+      if (dEl) dEl.textContent = srsStats.dueNow;
+      if (lEl) lEl.textContent = srsStats.queuedTotal;
+      if (mEl) mEl.textContent = srsStats.masteredCount;
+      if (badge) badge.textContent = srsStats.dueNow;
     }
 
     // =========================================================================
@@ -6192,7 +6262,7 @@ window.updateSpeechSettings=function(){const r0=state.voiceRate;state.voiceAccen
  window.__restoreAudUI=set})();
 
 /* ---------- STATE LOAD / SAVE PER ACCOUNT ---------- */
-function resetState(){Object.assign(state,{userAnswers:{},bookmarks:[],streak:0,srsMap:{},rewriteUserInputs:{},rewriteChecked:{},rewriteHintsShown:{},translationUserAnswers:{},translationChecked:{},translationHintsShown:{}})}
+function resetState(){Object.assign(state,{userAnswers:{},bookmarks:[],streak:0,srsMap:{},rewriteUserInputs:{},rewriteChecked:{},rewriteHintsShown:{},translationUserAnswers:{},translationChecked:{},translationHintsShown:{},srsReveal:null,srsPassed:{}})}
 function loadBlob(){resetState();const b=ls.get(blobKey(),null)||{};
  state.customQuestions=(b.customQuestions)||[];
  if(isStudent()){const t=ls.get('sec3_qbank_v2_teacher',null);state.customQuestions=(t&&t.customQuestions)||[]}
@@ -6213,7 +6283,7 @@ function logEv(q,ok,xp,kind){if(!isStudent())return;const p=getProg(SESS.id);
  p.log.push({t:Date.now(),q:q.id,u:q.unit,c:q.category,ok:ok?1:0,xp,k:kind});if(p.log.length>3000)p.log=p.log.slice(-3000);
  p.xp=(p.xp||0)+xp;p.cur=state.streak;p.best=Math.max(p.best||0,state.streak);const d=dayKey();p.days[d]=(p.days[d]||0)+1;p.last=Date.now();saveProg(p);refreshChip()}
 const _sel=window.selectOption;window.selectOption=function(id,i,quiz){const was=state.userAnswers[id]===undefined;_sel(id,i,quiz);if(was){const q=s3FindQ(id);if(q){const ok=state.userAnswers[id]===q.answer;logEv(q,ok,ok?5+(state.streak>=5?3:0):1,'q')}}};
-const _srs=window.submitSRSReviewAnswer;window.submitSRSReviewAnswer=function(id,i){const q=s3FindQ(id);_srs(id,i);if(q){const ok=state.userAnswers[id]===q.answer;const grad=state.srsMap[id]&&state.srsMap[id].level===2;logEv(q,ok,ok?(grad?20:5):0,'srs')}};
+const _srs=window.submitSRSReviewAnswer;window.submitSRSReviewAnswer=function(id,i){const q=s3FindQ(id);const r=_srs(id,i);if(r===false)return;if(q){const ok=state.userAnswers[id]===q.answer;const grad=state.srsMap[id]&&state.srsMap[id].level===2;logEv(q,ok,ok?(grad?20:5):0,'srs')}};
 const _rw=window.checkRewriteAnswer;window.checkRewriteAnswer=function(id){const was=!!state.rewriteChecked[id];_rw(id);if(!was&&state.rewriteChecked[id]){const d=REWRITE_DRILLS.find(x=>x.id===id);if(d){const ok=(d.acceptableAnswers||[d.modelAnswer.toLowerCase()]).includes(normalizeSentence(state.rewriteUserInputs[id]||''));logEv({id:'rw'+id,unit:d.unit,category:'Rewrite'},ok,ok?15:2,'rw')}}};
 const _tr=window.checkTranslationAnswer;window.checkTranslationAnswer=function(id){const was=!!state.translationChecked[id];_tr(id);if(!was&&state.translationChecked[id]){const d=TRANSLATION_DRILLS.find(x=>x.id===id);if(d){const sim=translationSimilarity(state.translationUserAnswers[id]||'',d.modelAnswer);const ok=sim>=80;logEv({id:'tr'+id,unit:d.unit,category:'Translation'},ok,ok?15:(sim>=50?6:2),'tr')}}};
 
