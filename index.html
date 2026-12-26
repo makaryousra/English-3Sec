@@ -6262,7 +6262,7 @@ window.updateSpeechSettings=function(){const r0=state.voiceRate;state.voiceAccen
  window.__restoreAudUI=set})();
 
 /* ---------- STATE LOAD / SAVE PER ACCOUNT ---------- */
-function resetState(){Object.assign(state,{userAnswers:{},bookmarks:[],streak:0,srsMap:{},rewriteUserInputs:{},rewriteChecked:{},rewriteHintsShown:{},translationUserAnswers:{},translationChecked:{},translationHintsShown:{},srsReveal:null,srsPassed:{}})}
+function resetState(){Object.assign(state,{userAnswers:{},bookmarks:[],streak:0,srsMap:{},rewriteUserInputs:{},rewriteChecked:{},rewriteHintsShown:{},translationUserAnswers:{},translationChecked:{},translationHintsShown:{},srsReveal:null,srsPassed:{},srsForceAll:false})}
 function loadBlob(){resetState();const b=ls.get(blobKey(),null)||{};
  state.customQuestions=(b.customQuestions)||[];
  if(isStudent()){const t=ls.get('sec3_qbank_v2_teacher',null);state.customQuestions=(t&&t.customQuestions)||[]}
