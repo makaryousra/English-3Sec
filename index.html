@@ -11960,8 +11960,8 @@ async function open(){
  h+=card('<div style="font-weight:800;margin-bottom:8px">😎 Milestone avatars <span style="font-weight:600;font-size:12px;opacity:.6">(tap to wear)</span></div>'
   +'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">'
   +MAV.map(m=>{const ok=unl(m),sel=cur===m[1];
-   return '<button data-av="'+m[0]+'" '+(ok?'':'disabled')+' style="border:2px solid '+(sel?'var(--ac,#4f46e5)':'var(--bd,#e2e8f0)')+';border-radius:14px;padding:8px 4px;background:'+(ok?'var(--surf2,#f1f5f9)':'transparent')+';cursor:'+(ok?'pointer':'default')+';opacity:'+(ok?1:.45)+';text-align:center;color:inherit">'
-   +'<div style="font-size:26px">'+(ok?m[1]:'🔒')+'</div><div style="font-size:11px;font-weight:700">'+m[2]+'</div><div style="font-size:10px;opacity:.65;line-height:1.25">'+(ok?(sel?'Wearing ✓':m[3]):m[3])+'</div></button>'}).join('')
+   return '<button data-av="'+m[0]+'" '+(ok?'':'disabled')+' style="border:2px solid '+(sel?'var(--ac,#4f46e5)':'var(--bd,#e2e8f0)')+';border-radius:14px;padding:8px 4px;background:'+(ok?'var(--surf2,#f1f5f9)':'transparent')+';cursor:'+(ok?'pointer':'default')+';text-align:center;color:inherit">'
+   +'<div style="font-size:26px"><span aria-hidden="true" style="position:relative;display:inline-block"><span style="display:inline-block;'+(ok?'':'filter:grayscale(1);opacity:.45')+'">'+m[1]+'</span>'+(ok?'':'<span style="position:absolute;right:-8px;bottom:0;font-size:12px;line-height:1">🔒</span>')+'</span></div><div style="font-size:11px;font-weight:700">'+m[2]+'</div><div style="font-size:10px;opacity:.65;line-height:1.25">'+(ok?(sel?'Wearing ✓':m[3]):m[3])+'</div></button>'}).join('')
   +'</div><div style="font-size:12px;opacity:.65;margin-top:8px">The 12 free avatars are in 🪪 Profile → Change picture.</div>');
  h+='</div>';
  ov.innerHTML=h;
