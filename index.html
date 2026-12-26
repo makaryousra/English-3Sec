@@ -9588,7 +9588,7 @@ window.s3Wall={apply,clear,pick,remove,has:()=>!!cur,
 <script id="s3-cloud">
 (function(){
 const CFG=window.S3_FB;const C={offline:false,on:!!(CFG&&CFG.apiKey&&CFG.projectId),mem:{}};window.S3CLOUD=C;if(!C.on)return;
-const DOM=CFG.domain||'s3.example.com',TEACHER='teacher@'+DOM,TEACHER_UID='4owWYe6V1JWhfg1YKau45B4HtK52',TEACHER_ALTS=[TEACHER,'makaryousra@gmail.com'],V='10.14.1',BASE='https://www.gstatic.com/firebasejs/'+V+'/';
+const DOM=CFG.domain||'s3.example.com',TEACHER='teacher@'+DOM,TEACHER_UID='4owWYe6V1JWhfg1YKau45B4HtK52',TEACHER_ALTS=[TEACHER,'makaryousra@gmail.com','makaryous.r@gmail.com'],V='10.14.1',BASE='https://www.gstatic.com/firebasejs/'+V+'/';
 const $=id=>document.getElementById(id),S=()=>window.S3,esc=s=>S().esc(s);
 let flushing=false,fb=null,user=null,syncT=null,lastH='',lastSum='',loadedAt=0,busy=false,gerr='',creating=false,fbFail='';
 const emailOf=u=>{u=String(u||'').trim().toLowerCase();return u.indexOf('@')>-1?u:u+'@'+DOM};
