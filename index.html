@@ -11847,6 +11847,12 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const LC=(x,f)=>{try{let n=0;(x.p.log||[]).forEach(e=>{if(f(e))n++});return n}catch(e){return 0}};
 const HR=(x,a,b)=>LC(x,e=>{const h=(window.s3Cairo?window.s3Cairo.hour(e.t):new Date(e.t).getHours());return h>=a&&h<b});
 const GAP14=x=>{try{const ks=Object.keys(x.p.days||{}).sort();for(let i=1;i<ks.length;i++)if((new Date(ks[i])-new Date(ks[i-1]))/864e5>=14)return true}catch(e){}return false};
+const milestoneAnswers=x=>{
+ const q=x.p&&x.p.led&&x.p.led.q,a=x.b&&x.b.userAnswers;
+ const ids=new Set(Array.isArray(q)?q.filter(id=>typeof id==='string'||typeof id==='number').map(String):[]);
+ if(a&&typeof a==='object'&&!Array.isArray(a))Object.keys(a).forEach(id=>ids.add(id));
+ return Math.max(x.att||0,ids.size);
+};
 const MAV=[
  [12,'🦖','Dino','Reach Master rank (15,000 XP)',x=>x.xp>=15000],
  [13,'⭐','Star','Earn 25,000 XP',x=>x.xp>=25000],
@@ -11857,8 +11863,8 @@ const MAV=[
  [18,'⚡','Bolt','Earn 125,000 XP',x=>x.xp>=125000],
  [19,'🐉','Dragon','Earn 175,000 XP (Legend)',x=>x.xp>=175000],
  [20,'👑','King','Earn 250,000 XP (Mythic)',x=>x.xp>=250000],
- [21,'🐝','Bee','Answer 1,000 questions',x=>x.att>=1000],
- [22,'🐺','Wolf','Answer 2,500 questions',x=>x.att>=2500],
+ [21,'🐝','Bee','Answer 1,000 questions',x=>milestoneAnswers(x)>=1000],
+ [22,'🐺','Wolf','Answer 2,500 questions',x=>milestoneAnswers(x)>=2500],
  [23,'🦇','Bat','Answer 10 questions after midnight',x=>HR(x,0,5)>=10],
  [24,'🌅','Sunny','Answer 10 questions before 7 AM',x=>HR(x,5,7)>=10],
  [25,'🔥','Flame','50 correct answers in a row',x=>x.best>=50],
@@ -11954,8 +11960,8 @@ async function open(){
  h+=card('<div style="font-weight:800;margin-bottom:8px">😎 Milestone avatars <span style="font-weight:600;font-size:12px;opacity:.6">(tap to wear)</span></div>'
   +'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">'
   +MAV.map(m=>{const ok=unl(m),sel=cur===m[1];
-   return '<button data-av="'+m[0]+'" '+(ok?'':'disabled')+' style="border:2px solid '+(sel?'var(--ac,#4f46e5)':'var(--bd,#e2e8f0)')+';border-radius:14px;padding:8px 4px;background:'+(ok?'var(--surf2,#f1f5f9)':'transparent')+';cursor:'+(ok?'pointer':'default')+';opacity:'+(ok?1:.45)+';text-align:center;color:inherit">'
-   +'<div style="font-size:26px">'+(ok?m[1]:'🔒')+'</div><div style="font-size:11px;font-weight:700">'+m[2]+'</div><div style="font-size:10px;opacity:.65;line-height:1.25">'+(ok?(sel?'Wearing ✓':m[3]):m[3])+'</div></button>'}).join('')
+   return '<button data-av="'+m[0]+'" '+(ok?'':'disabled')+' style="border:2px solid '+(sel?'var(--ac,#4f46e5)':'var(--bd,#e2e8f0)')+';border-radius:14px;padding:8px 4px;background:'+(ok?'var(--surf2,#f1f5f9)':'transparent')+';cursor:'+(ok?'pointer':'default')+';text-align:center;color:inherit">'
+   +'<div style="font-size:26px"><span aria-hidden="true" style="position:relative;display:inline-block"><span style="display:inline-block;'+(ok?'':'filter:grayscale(1);opacity:.45')+'">'+m[1]+'</span>'+(ok?'':'<span style="position:absolute;right:-8px;bottom:0;font-size:12px;line-height:1">🔒</span>')+'</span></div><div style="font-size:11px;font-weight:700">'+m[2]+'</div><div style="font-size:10px;opacity:.65;line-height:1.25">'+(ok?(sel?'Wearing ✓':m[3]):m[3])+'</div></button>'}).join('')
   +'</div><div style="font-size:12px;opacity:.65;margin-top:8px">The 12 free avatars are in 🪪 Profile → Change picture.</div>');
  h+='</div>';
  ov.innerHTML=h;
