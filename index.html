@@ -9660,7 +9660,7 @@ async function onUser(u){const CLS=S().CLS();const deliberate=authAttempt;authAt
  if(pvs&&pvs.preview){try{if(window.s3Preview&&s3Preview.resume&&s3Preview.resume())return}catch(e){}return}
  if(!u){idleStop();stopSync();busy=false;if(S().SESS())S().setSESS(null);S().gate();return}
  const cur=S().SESS();
- if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&isTeacherUser(u)))){if(cur.role==='teacher')idleStart();if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}if((d.updated||0)>S().ls.get(tk(u.uid),0))pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
+ if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&isTeacherUser(u)))){if(cur.role==='teacher')idleStart();if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}if(xpDocTime(d)>S().ls.get(tk(u.uid),0))pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
  try{
   if(isTeacherUser(u)){
   /* v144: a persistent session from before this update (no marker, not this tab) is not trusted: sign in again. */
@@ -9677,17 +9677,24 @@ async function onUser(u){const CLS=S().CLS();const deliberate=authAttempt;authAt
 /* ---------- student sync ---------- */
 const pk=id=>'s3_prog_'+id,bk=id=>'sec3_qbank_v2_'+id,tk=id=>'s3_cloud_ts_'+id;
 function parse(s,d){try{return JSON.parse(s)}catch(e){return d}}
+/* S3XP-GUARD v1 (preview/xp-guard): pure helpers. Side-effect free so the preview test can run them. */
+function xpDocTime(d){try{if(d&&d.updSrv){if(typeof d.updSrv.toMillis==='function')return d.updSrv.toMillis();if(d.updSrv.seconds!=null)return d.updSrv.seconds*1000}}catch(e){}return (d&&d.updated)||0}
+function xpLastT(p){try{const L=(p&&p.log)||[];let m=0;for(const e of L){const t=(e&&e.t)||0;if(t>m)m=t}return m}catch(e){return 0}}
+function xpAccept(local,stored){const lx=Number(local&&local.xp)||0,sx=Number(stored&&stored.xp)||0;if(sx>lx)return false;if(sx===lx&&xpLastT(stored)>xpLastT(local))return false;return true}
+function xpUnsent(log,d0,tLast){try{return (log||[]).filter(e=>e&&e.t>=d0&&e.t<d0+864e5&&(e.t||0)>tLast).sort((a,b)=>a.t-b.t)}catch(e){return[]}}
+window.__S3XPGUARD={docTime:xpDocTime,lastT:xpLastT,accept:xpAccept,unsent:xpUnsent};
+/* end S3XP-GUARD v1 */
 function pull(uid,d){const ls=S().ls,ts=ls.get(tk(uid),0),has=!!localStorage.getItem(pk(uid));
- if(!has||(d.updated||0)>ts){const p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(d.prog,{}));p.note=d.note||'';ls.set(pk(uid),p);ls.set(bk(uid),(window.S3REMAP?S3REMAP.blob:function(x){return x})(parse(d.blob,{})));ls.set(tk(uid),d.updated||0);lastH=''}
+ if(!has||xpDocTime(d)>ts){const p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(d.prog,{}));p.note=d.note||'';ls.set(pk(uid),p);ls.set(bk(uid),(window.S3REMAP?S3REMAP.blob:function(x){return x})(parse(d.blob,{})));ls.set(tk(uid),xpDocTime(d));lastH=''}
  else{const p=S().getProg(uid);p.note=d.note||'';ls.set(pk(uid),p)}
- const cur=snapshotOf(uid).js,hk='s3_cloud_h_'+uid;if(!has||(d.updated||0)>ts){ls.set(hk,hs(cur));lastH=cur}else lastH=(ls.get(hk,'')===hs(cur))?cur:'';try{S().ls.set('s3_tp_'+uid,d.tpLog||{});applyMis(uid,d)}catch(e){}pulled=Date.now()}
+ const cur=snapshotOf(uid).js,hk='s3_cloud_h_'+uid;if(!has||xpDocTime(d)>ts){ls.set(hk,hs(cur));lastH=cur}else lastH=(ls.get(hk,'')===hs(cur))?cur:'';try{S().ls.set('s3_tp_'+uid,d.tpLog||{});applyMis(uid,d)}catch(e){}pulled=Date.now()}
 const hs=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))>>>0;return h.toString(36)+t.length}
 function snapshotOf(uid){const p=Object.assign({},S().getProg(uid));delete p.note;if(p.log&&p.log.length>1500)p.log=p.log.slice(-1500);const b=S().ls.get(bk(uid),{})||{};return{p,b,js:JSON.stringify([p,b])}}
 /* v14.2: XP on the board can only grow together with logged answers (see Firestore rules: daylog + board in one batch) */
 let LG=null,pulled=0;const DCAP=2500,ECAP=60;
 async function ledgerLoad(uid){const F=fb.F,d=Math.floor(Date.now()/864e5),[a,b]=await Promise.all([F.getDoc(F.doc(fb.db,'daylog',uid+'_'+d)),F.getDoc(F.doc(fb.db,'board',uid))]);
  const da=a.exists()?a.data():null,bd=b.exists()?b.data():{};
- LG={uid,day:d,a:da?da.a:[],dn:da?da.a.length:0,dx:da?da.xp:0,t:(da&&da.t&&da.t.toMillis)?da.t.toMillis():0,exists:!!da,bx:bd.xp||0,bw:bd.wxp||0,ba:bd.att||0,pending:false}}
+ LG={uid,day:d,a:da?da.a:[],dn:da?da.a.length:0,dx:da?da.xp:0,t:(da&&da.t&&da.t.toMillis)?da.t.toMillis():0,exists:!!da,bx:bd.xp||0,bw:bd.wxp||0,ba:bd.att||0,pending:false,tLast:da?Math.max(0,...(da.a||[]).map(e=>(e&&e.t)||0)):0}}
 function boardNext(now,bx,bw,sx,sum,abs){const cur=now||{};
  /* v130f: abs = write the student's real total (prog.xp + tpLog, what statsFor returns) instead of
     a delta on the cached LG.bx. Absolute writes are idempotent, so a stale baseline can no longer
@@ -9700,8 +9707,8 @@ function boardNext(now,bx,bw,sx,sum,abs){const cur=now||{};
 async function pushBoard(uid,sum,p){
  if(!LG||LG.uid!==uid||LG.day!==Math.floor(Date.now()/864e5))await ledgerLoad(uid);
  const F=fb.F,d0=LG.day*864e5,E=(p.log||[]).filter(e=>e.t>=d0&&e.t<d0+864e5).sort((a,b)=>a.t-b.t);
- const k=E.length-LG.dn,allow=LG.exists?Math.max(0,Math.floor((Date.now()-LG.t)/3000)-1):8,take=Math.max(0,Math.min(k,allow,8,400-LG.dn)),add=[];let sx=0;
- for(const e of E.slice(LG.dn,LG.dn+take)){const x=Math.max(0,Math.min(Math.round(e.xp||0),ECAP,DCAP-LG.dx-sx));sx+=x;add.push({q:String(e.q==null?'':e.q),ok:e.ok?1:0,x,k:String(e.k||''),t:Math.round(e.t||0)})}
+ const allow=LG.exists?Math.max(0,Math.floor((Date.now()-LG.t)/3000)-1):8,uns=xpUnsent(p.log,d0,LG.tLast||0),take=Math.max(0,Math.min(uns.length,allow,8,400-LG.dn)),add=[];let sx=0;
+ for(const e of uns.slice(0,take)){const x=Math.max(0,Math.min(Math.round(e.xp||0),ECAP,DCAP-LG.dx-sx));sx+=x;add.push({q:String(e.q==null?'':e.q),ok:e.ok?1:0,x,k:String(e.k||''),t:Math.round(e.t||0)})}
  /* v130f: the board is read inside the transaction, so a class point awarded while this tab was
     open is never erased by a stale baseline. boardNext() only lets XP grow.
     Auto sync: after a successful pull in this session we write the student's real total as an
@@ -9736,9 +9743,9 @@ async function pushBoard(uid,sum,p){
     if(t[0])LG.absDenied=true;
     if(t[1])LG.statsOff=Date.now()}}
   if(!done)throw lastE;
- if(add.length){LG.a=LG.a.concat(add);LG.dn+=add.length;LG.dx+=sx;LG.t=Date.now();LG.exists=true}
+ if(add.length){LG.a=LG.a.concat(add);LG.dn+=add.length;LG.dx+=sx;LG.t=Date.now();LG.exists=true;LG.tLast=Math.max(LG.tLast||0,add[add.length-1].t||0)}
  if(written){LG.bx=written.xp;LG.bw=written.wxp}
- LG.pending=LG.dn<E.length&&LG.dx<DCAP}
+ LG.pending=uns.length>take&&LG.dx<DCAP}
 /* v130f: a progress file over 900,000 characters used to stop the whole sync silently, which is the
    main way a board row freezes. Now only the progress write is skipped; the board number keeps
    updating, and the student is told once a day that the account copy stopped saving. */
@@ -9748,10 +9755,19 @@ function bigSyncWarn(uid){try{const k='s3_bigwarn_'+uid,d=Math.floor(Date.now()/
   if(!shown){try{if(window.S3&&S3.toast){S3.toast(m);shown=true}}catch(e){}}
   if(!shown){try{if(typeof showToast==='function'){showToast(m);shown=true}}catch(e){}}
   console.warn('progress file too big, board still syncing (notice shown: '+shown+')')}catch(e){}}
+/* S3XP-GUARD v1: the progress file is written in a transaction that refuses to replace a copy
+   that is ahead of this device (higher XP, or same XP with later answers). Prevents an old local
+   copy from overwriting a newer one, and stamps updSrv so the pull compares server time. */
+async function xpGuardWrite(uid,progStr,blobStr,ts){const F=fb.F,ref=F.doc(fb.db,'students',uid);
+ return await F.runTransaction(fb.db,async tx=>{const sn=await tx.get(ref);if(!sn.exists())throw{code:'not-found'};
+  const d=sn.data()||{},stored=parse(d.prog,{}),local=parse(progStr,{}),prevServer=xpDocTime(d);
+  if(!xpAccept(local,stored))return{wrote:false,skipped:true,prevServer:prevServer};
+  tx.update(ref,{prog:progStr,blob:blobStr,updated:ts,updSrv:F.serverTimestamp()});
+  return{wrote:true,prevServer:prevServer}})}
 async function flush(){const ss=S().SESS();if(!ss||ss.role!=='student'||!fb||!user||user.uid!==ss.id)return;const uid=ss.id,{p,b,js}=snapshotOf(uid);const dn0=(LG&&LG.uid===uid)?LG.dn:0;
  if(js===lastH&&!(LG&&LG.pending))return;if(flushing||!navigator.onLine)return;flushing=true;const ts=Date.now(),prev=lastH;
  const big=js.length>900000;
- try{if(!big){await Promise.race([fb.F.updateDoc(fb.F.doc(fb.db,'students',uid),{prog:JSON.stringify(p),blob:JSON.stringify(b),updated:ts}),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);S().ls.set(tk(uid),ts);S().ls.set('s3_cloud_h_'+uid,hs(js))}
+ try{if(!big){const g=await Promise.race([xpGuardWrite(uid,JSON.stringify(p),JSON.stringify(b),ts),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);if(!g||!g.wrote)throw{code:'stale-copy'};S().ls.set(tk(uid),g.prevServer||ts);S().ls.set('s3_cloud_h_'+uid,hs(js))}
   const x=S().statsFor({id:uid}),sum={xp:x.xp,abs:x.xp,wxp:x.wxp,cur:x.cur,best:x.best,ds:x.ds,acc:x.acc,att:x.att,mastered:x.mastered,last:x.last},sj=JSON.stringify(sum);
   if(big||sj!==lastSum||(LG&&LG.pending)){await pushBoard(uid,sum,p);lastSum=(LG&&LG.pending)?'':sj}
   if(big)bigSyncWarn(uid);
