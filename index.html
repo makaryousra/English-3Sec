@@ -9660,7 +9660,7 @@ async function onUser(u){const CLS=S().CLS();const deliberate=authAttempt;authAt
  if(pvs&&pvs.preview){try{if(window.s3Preview&&s3Preview.resume&&s3Preview.resume())return}catch(e){}return}
  if(!u){idleStop();stopSync();busy=false;if(S().SESS())S().setSESS(null);S().gate();return}
  const cur=S().SESS();
- if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&isTeacherUser(u)))){if(cur.role==='teacher')idleStart();if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}if(xpDocTime(d)>S().ls.get(tk(u.uid),0))pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
+ if(cur&&C.offline===false&&(cur.id===u.uid||(cur.role==='teacher'&&isTeacherUser(u)))){if(cur.role==='teacher')idleStart();if(cur.role==='student'){startSync();flushing=true;fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid)).then(sn=>{if(sn.exists()){const d=sn.data();if(d.name&&cur.name!==d.name){try{S().setSESS(Object.assign({},cur,{name:d.name}));S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});const m=CLS.students.find(x=>x.id===u.uid);if(m)m.name=d.name}catch(e){}}pull(u.uid,d)}}).catch(()=>{}).then(()=>{flushing=false;flush()})}return}
  try{
   if(isTeacherUser(u)){
   /* v144: a persistent session from before this update (no marker, not this tab) is not trusted: sign in again. */
@@ -9677,17 +9677,72 @@ async function onUser(u){const CLS=S().CLS();const deliberate=authAttempt;authAt
 /* ---------- student sync ---------- */
 const pk=id=>'s3_prog_'+id,bk=id=>'sec3_qbank_v2_'+id,tk=id=>'s3_cloud_ts_'+id;
 function parse(s,d){try{return JSON.parse(s)}catch(e){return d}}
-/* S3XP-GUARD v1 (preview/xp-guard): pure helpers. Side-effect free so the preview test can run them. */
+/* S3XP-GUARD v2 (preview/xp-guard): pure helpers, side-effect free so the preview test can run them.
+   Two devices answering at the same time used to fight over one progress document: the last writer
+   replaced the other one's answers and XP fell. v2 merges the two answer logs inside the write
+   transaction, so both devices keep their answers and XP is the true sum. Nothing here trusts a
+   device clock, and no new document field is written, so the published rules keep working. */
 function xpDocTime(d){try{if(d&&d.updSrv){if(typeof d.updSrv.toMillis==='function')return d.updSrv.toMillis();if(d.updSrv.seconds!=null)return d.updSrv.seconds*1000}}catch(e){}return (d&&d.updated)||0}
 function xpLastT(p){try{const L=(p&&p.log)||[];let m=0;for(const e of L){const t=(e&&e.t)||0;if(t>m)m=t}return m}catch(e){return 0}}
-function xpAccept(local,stored){const lx=Number(local&&local.xp)||0,sx=Number(stored&&stored.xp)||0;if(sx>lx)return false;if(sx===lx&&xpLastT(stored)>xpLastT(local))return false;return true}
-function xpUnsent(log,d0,tLast){try{return (log||[]).filter(e=>e&&e.t>=d0&&e.t<d0+864e5&&(e.t||0)>tLast).sort((a,b)=>a.t-b.t)}catch(e){return[]}}
-window.__S3XPGUARD={docTime:xpDocTime,lastT:xpLastT,accept:xpAccept,unsent:xpUnsent};
-/* end S3XP-GUARD v1 */
-function pull(uid,d){const ls=S().ls,ts=ls.get(tk(uid),0),has=!!localStorage.getItem(pk(uid));
- if(!has||xpDocTime(d)>ts){const p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(d.prog,{}));p.note=d.note||'';ls.set(pk(uid),p);ls.set(bk(uid),(window.S3REMAP?S3REMAP.blob:function(x){return x})(parse(d.blob,{})));ls.set(tk(uid),xpDocTime(d));lastH=''}
- else{const p=S().getProg(uid);p.note=d.note||'';ls.set(pk(uid),p)}
- const cur=snapshotOf(uid).js,hk='s3_cloud_h_'+uid;if(!has||xpDocTime(d)>ts){ls.set(hk,hs(cur));lastH=cur}else lastH=(ls.get(hk,'')===hs(cur))?cur:'';try{S().ls.set('s3_tp_'+uid,d.tpLog||{});applyMis(uid,d)}catch(e){}pulled=Date.now()}
+function xpLogKey(e){try{return String(e&&e.k||'')+':'+String(e&&e.q==null?'':e.q)+':'+Math.round((e&&e.t)||0)}catch(x){return ''}}
+function xpDayKey(e){try{return String(e&&e.q==null?'':e.q)+':'+Math.round((e&&e.t)||0)}catch(x){return ''}}
+function xpNormProg(p){p=p||{};const led=p.led||{};return {log:Array.isArray(p.log)?p.log.slice():[],xp:Number(p.xp)||0,best:Number(p.best)||0,cur:Number(p.cur)||0,days:Object.assign({},p.days||{}),last:Number(p.last)||0,note:p.note||'',led:{q:(led.q||[]).slice(),rw:(led.rw||[]).slice(),tr:(led.tr||[]).slice(),g:(led.g||[]).slice()}}}
+/* xpMergeProg(stored,local) -> {prog,added,addedXp}. The copy with more XP is the base; the other
+   copy's answers that the base does not already hold are appended and their XP is added. Entries
+   older than the base's log window are ignored (their XP is already inside the base total), the same
+   question answered twice is recorded once and paid once, and the same bonus label is never paid twice. */
+function xpMergeProg(stored,local){
+ const a=xpNormProg(stored),b=xpNormProg(local);
+ const aWins=(a.xp>b.xp)||(a.xp===b.xp&&xpLastT(a)>=xpLastT(b));
+ const base=aWins?a:b,other=aWins?b:a;
+ const keys=new Set(base.log.map(xpLogKey));
+ const qk=new Set(base.log.map(e=>String(e.k||'')+':'+String(e.q==null?'':e.q)));
+ const bonus=new Set(base.log.filter(e=>e&&e.k==='bonus').map(e=>String(e.c||'')));
+ let cut=0;if(base.log.length){cut=Infinity;for(const e of base.log){const t=Number(e&&e.t)||0;if(t<cut)cut=t}}
+ const add=[];let addXp=0;
+ for(const e of other.log){
+  if(!e)continue;const t=Number(e.t)||0;
+  if(keys.has(xpLogKey(e)))continue;
+  if(e.k==='bonus'&&bonus.has(String(e.c||'')))continue;
+  const old=t<cut,dupQ=old||((e.k==='q'||e.k==='rw'||e.k==='tr')&&qk.has(String(e.k||'')+':'+String(e.q==null?'':e.q)));
+  add.push(dupQ?Object.assign({},e,{xp:0}):e);
+  if(!dupQ)addXp+=Number(e.xp)||0}
+ const log=base.log.concat(add).sort((x,y)=>(Number(x&&x.t)||0)-(Number(y&&y.t)||0));
+ const prog={log:log.length>3000?log.slice(-3000):log,xp:base.xp+addXp,best:Math.max(a.best,b.best),cur:base.cur,days:Object.assign({},a.days),last:Math.max(a.last,b.last),note:base.note,led:{q:[],rw:[],tr:[],g:[]}};
+ for(const k of Object.keys(b.days))prog.days[k]=Math.max(Number(prog.days[k])||0,Number(b.days[k])||0);
+ ['q','rw','tr','g'].forEach(k=>{const s=new Set(a.led[k]);b.led[k].forEach(v=>s.add(v));prog.led[k]=Array.from(s)});
+ return {prog:prog,added:add.length,addedXp:addXp}}
+/* xpMergeBlob(stored,local,baseIsStored): the per-question device state (answers, bookmarks, SRS
+   levels, rewrite/translation work). Nothing here can change XP; it is merged so neither device
+   loses its own work when the two copies meet. */
+function xpMergeBlob(stored,local,baseIsStored){
+ const clone=x=>{try{return JSON.parse(JSON.stringify(x||{}))}catch(e){return Object.assign({},x||{})}};
+ const a=clone(stored),b=clone(local);
+ const base=baseIsStored?a:b,other=baseIsStored?b:a;
+ const union=(x,y)=>{const o=Object.assign({},x||{});for(const k of Object.keys(y||{}))if(!(k in o))o[k]=y[k];return o};
+ const out={};
+ out.userAnswers=union(base.userAnswers,other.userAnswers);
+ out.rewriteUserInputs=union(base.rewriteUserInputs,other.rewriteUserInputs);
+ out.translationUserAnswers=union(base.translationUserAnswers,other.translationUserAnswers);
+ out.rewriteChecked=Object.assign({},other.rewriteChecked||{},base.rewriteChecked||{});
+ out.translationChecked=Object.assign({},other.translationChecked||{},base.translationChecked||{});
+ out.bookmarks=Array.from(new Set([].concat(base.bookmarks||[],other.bookmarks||[])));
+ out.streak=Math.max(Number(base.streak)||0,Number(other.streak)||0);
+ const srs=Object.assign({},other.srsMap||{});
+ for(const k of Object.keys(base.srsMap||{})){const x=srs[k],y=base.srsMap[k];srs[k]=(x&&y)?((Number(y.level)||0)>=(Number(x.level)||0)?y:x):(y||x)}
+ out.srsMap=srs;
+ if(base.customQuestions)out.customQuestions=base.customQuestions;
+ return out}
+window.__S3XPGUARD={docTime:xpDocTime,lastT:xpLastT,logKey:xpLogKey,dayKey:xpDayKey,mergeProg:xpMergeProg,mergeBlob:xpMergeBlob};
+/* end S3XP-GUARD v2 */
+/* S3XP-GUARD v2: a pull merges the cloud copy into this device's copy instead of replacing it, so a
+   device that answered while offline, or while another device was writing, never loses its answers. */
+function pull(uid,d){const ls=S().ls,has=!!localStorage.getItem(pk(uid)),remap=(window.S3REMAP?S3REMAP.blob:function(x){return x});
+ if(!has){const p=Object.assign({log:[],xp:0,best:0,cur:0,days:{},last:0},parse(d.prog,{}));p.note=d.note||'';ls.set(pk(uid),p);ls.set(bk(uid),remap(parse(d.blob,{})))}
+ else{const stored=parse(d.prog,{}),local=S().getProg(uid),m=xpMergeProg(stored,local);
+  const mb=xpMergeBlob(remap(parse(d.blob,{})),ls.get(bk(uid),{})||{},(Number(stored&&stored.xp)||0)>=(Number(local&&local.xp)||0));
+  m.prog.note=d.note||'';ls.set(pk(uid),m.prog);ls.set(bk(uid),mb)}
+ ls.set(tk(uid),xpDocTime(d));lastH='';try{S().ls.set('s3_tp_'+uid,d.tpLog||{});applyMis(uid,d)}catch(e){}pulled=Date.now()}
 const hs=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))>>>0;return h.toString(36)+t.length}
 function snapshotOf(uid){const p=Object.assign({},S().getProg(uid));delete p.note;if(p.log&&p.log.length>1500)p.log=p.log.slice(-1500);const b=S().ls.get(bk(uid),{})||{};return{p,b,js:JSON.stringify([p,b])}}
 /* v14.2: XP on the board can only grow together with logged answers (see Firestore rules: daylog + board in one batch) */
@@ -9707,7 +9762,8 @@ function boardNext(now,bx,bw,sx,sum,abs){const cur=now||{};
 async function pushBoard(uid,sum,p){
  if(!LG||LG.uid!==uid||LG.day!==Math.floor(Date.now()/864e5))await ledgerLoad(uid);
  const F=fb.F,d0=LG.day*864e5,E=(p.log||[]).filter(e=>e.t>=d0&&e.t<d0+864e5).sort((a,b)=>a.t-b.t);
- const allow=LG.exists?Math.max(0,Math.floor((Date.now()-LG.t)/3000)-1):8,uns=xpUnsent(p.log,d0,LG.tLast||0),take=Math.max(0,Math.min(uns.length,allow,8,400-LG.dn)),add=[];let sx=0;
+ /* S3XP-GUARD v2: the daylog is deduplicated by answer key instead of by the last timestamp, so answers a merged device brings in are never skipped. */
+ const allow=LG.exists?Math.max(0,Math.floor((Date.now()-LG.t)/3000)-1):8,seen=new Set((LG.a||[]).map(xpDayKey)),uns=(p.log||[]).filter(e=>e&&e.t>=d0&&e.t<d0+864e5&&!seen.has(xpDayKey(e))).sort((a,b)=>a.t-b.t),take=Math.max(0,Math.min(uns.length,allow,8,400-LG.dn)),add=[];let sx=0;
  for(const e of uns.slice(0,take)){const x=Math.max(0,Math.min(Math.round(e.xp||0),ECAP,DCAP-LG.dx-sx));sx+=x;add.push({q:String(e.q==null?'':e.q),ok:e.ok?1:0,x,k:String(e.k||''),t:Math.round(e.t||0)})}
  /* v130f: the board is read inside the transaction, so a class point awarded while this tab was
     open is never erased by a stale baseline. boardNext() only lets XP grow.
@@ -9755,19 +9811,29 @@ function bigSyncWarn(uid){try{const k='s3_bigwarn_'+uid,d=Math.floor(Date.now()/
   if(!shown){try{if(window.S3&&S3.toast){S3.toast(m);shown=true}}catch(e){}}
   if(!shown){try{if(typeof showToast==='function'){showToast(m);shown=true}}catch(e){}}
   console.warn('progress file too big, board still syncing (notice shown: '+shown+')')}catch(e){}}
-/* S3XP-GUARD v1: the progress file is written in a transaction that refuses to replace a copy
-   that is ahead of this device (higher XP, or same XP with later answers). Prevents an old local
-   copy from overwriting a newer one, and stamps updSrv so the pull compares server time. */
+/* S3XP-GUARD v2: the progress file is written in a transaction that merges the stored and the local
+   answer logs, so two devices answering at the same time keep both sets of answers and XP is the
+   true sum. The document is updated with the same three fields as before (prog, blob, updated), so
+   the published Firestore rules keep working with no rules change. */
 async function xpGuardWrite(uid,progStr,blobStr,ts){const F=fb.F,ref=F.doc(fb.db,'students',uid);
  return await F.runTransaction(fb.db,async tx=>{const sn=await tx.get(ref);if(!sn.exists())throw{code:'not-found'};
-  const d=sn.data()||{},stored=parse(d.prog,{}),local=parse(progStr,{}),prevServer=xpDocTime(d);
-  if(!xpAccept(local,stored))return{wrote:false,skipped:true,prevServer:prevServer};
-  tx.update(ref,{prog:progStr,blob:blobStr,updated:ts,updSrv:F.serverTimestamp()});
-  return{wrote:true,prevServer:prevServer}})}
-async function flush(){const ss=S().SESS();if(!ss||ss.role!=='student'||!fb||!user||user.uid!==ss.id)return;const uid=ss.id,{p,b,js}=snapshotOf(uid);const dn0=(LG&&LG.uid===uid)?LG.dn:0;
+  const d=sn.data()||{},stored=parse(d.prog,{}),local=parse(progStr,{});
+  const storedXp=Number(stored&&stored.xp)||0,localXp=Number(local&&local.xp)||0;
+  const storedBlob=parse(d.blob,{});
+  const m=xpMergeProg(stored,local);
+  const mb=xpMergeBlob(storedBlob,parse(blobStr,{}),storedXp>=localXp);
+  /* write when an answer was added, when this copy is ahead, or when the merged device state differs from the stored one */
+  let blobChanged=false;try{blobChanged=JSON.stringify(mb)!==JSON.stringify(storedBlob||{})}catch(e){blobChanged=true}
+  if(!m.added&&localXp<=storedXp&&!blobChanged)return{wrote:false,unchanged:true,prog:m.prog,blob:mb,added:0,addedXp:0};
+  tx.update(ref,{prog:JSON.stringify(m.prog),blob:JSON.stringify(mb),updated:ts});
+  return{wrote:true,prog:m.prog,blob:mb,added:m.added,addedXp:m.addedXp}})}
+async function flush(){const ss=S().SESS();if(!ss||ss.role!=='student'||!fb||!user||user.uid!==ss.id)return;const uid=ss.id;let {p,b,js}=snapshotOf(uid);const dn0=(LG&&LG.uid===uid)?LG.dn:0;
  if(js===lastH&&!(LG&&LG.pending))return;if(flushing||!navigator.onLine)return;flushing=true;const ts=Date.now(),prev=lastH;
  const big=js.length>900000;
- try{if(!big){const g=await Promise.race([xpGuardWrite(uid,JSON.stringify(p),JSON.stringify(b),ts),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);if(!g||!g.wrote)throw{code:'stale-copy'};S().ls.set(tk(uid),g.prevServer||ts);S().ls.set('s3_cloud_h_'+uid,hs(js))}
+ try{if(!big){const g=await Promise.race([xpGuardWrite(uid,JSON.stringify(p),JSON.stringify(b),ts),new Promise((_,r)=>setTimeout(()=>r({code:'timeout'}),20000))]);
+  /* the merged copy comes back from the transaction: this device takes it too, so the other device's answers appear here as well */
+  if(g&&g.prog){try{S().ls.set(pk(uid),g.prog);S().ls.set(bk(uid),g.blob||b);const sn=snapshotOf(uid);p=sn.p;b=sn.b;js=sn.js}catch(e){}}
+  S().ls.set(tk(uid),ts);S().ls.set('s3_cloud_h_'+uid,hs(js))}
   const x=S().statsFor({id:uid}),sum={xp:x.xp,abs:x.xp,wxp:x.wxp,cur:x.cur,best:x.best,ds:x.ds,acc:x.acc,att:x.att,mastered:x.mastered,last:x.last},sj=JSON.stringify(sum);
   if(big||sj!==lastSum||(LG&&LG.pending)){await pushBoard(uid,sum,p);lastSum=(LG&&LG.pending)?'':sj}
   if(big)bigSyncWarn(uid);
