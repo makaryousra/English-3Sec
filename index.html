@@ -6368,7 +6368,7 @@ window.s3Login=function(){
  ls.set(K_SESS,SESS);start()};
 /* v201: a teacher logout also clears the class data that used to stay on the device: the per-class
    answered sets, the attendance fallback, the session log and the class scope. */
-window.s3ClearSession=function(){['s3_class_v1','s3_picker_v1','s3_roster_v1','s3_round_v1','s3_clsans_v1','s3_att_v1','s3_sesslog_v1','s3_scope_v1'].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});try{const q=JSON.parse(localStorage.getItem('s3_award_q')||'[]');const left=(Array.isArray(q)?q:[]).filter(o=>o&&o.uid&&!o.bad);if(left.length)localStorage.setItem('s3_award_q',JSON.stringify(left));else localStorage.removeItem('s3_award_q')}catch(e){try{localStorage.removeItem('s3_award_q')}catch(x){}}};
+window.s3ClearSession=function(){['s3_class_v1','s3_picker_v1','s3_roster_v1','s3_round_v1','s3_clsans_v1','s3_att_v1','s3_sesslog_v1','s3_scope_v1','s3_classprog_v1','s3_scope_cls_v1'].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});try{const q=JSON.parse(localStorage.getItem('s3_award_q')||'[]');const left=(Array.isArray(q)?q:[]).filter(o=>o&&o.uid&&!o.bad);if(left.length)localStorage.setItem('s3_award_q',JSON.stringify(left));else localStorage.removeItem('s3_award_q')}catch(e){try{localStorage.removeItem('s3_award_q')}catch(x){}}};
 window.s3Logout=function(){if(window.S3CLOUD&&S3CLOUD.on)S3CLOUD.beforeLogout();else window.s3ClearSession();SESS=null;ls.set(K_SESS,null);resetState();if(window.s3Wall)s3Wall.clear();try{refreshChip()}catch(e){}gate()};
 function start(){gate();loadBlob();refreshAll();switchTab(SESS&&SESS.role==='teacher'?'dash':'bank');fillVoiceSel();greet();if(window.s3Wall)s3Wall.apply()}
 function greet(){try{let n='';if(SESS.role==='teacher')n=(localStorage.getItem('s3_tname')||'').trim();else n=String(SESS.name||'').trim().split(/\s+/)[0];n=n||(SESS.role==='teacher'?'Teacher':'');const t='Welcome back'+(n?', '+n:'')+'!';let g=document.getElementById('s3-greet');if(!g){g=document.createElement('div');g.id='s3-greet';g.setAttribute('role','status');g.style.cssText='position:fixed;left:50%;top:14px;transform:translate(-50%,-12px);max-width:86vw;padding:10px 20px;border-radius:999px;background:#4f46e5;color:#fff;font:700 16px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:99999;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';document.body.appendChild(g)}g.textContent='\uD83D\uDC4B '+t;requestAnimationFrame(()=>{g.style.opacity='1';g.style.transform='translate(-50%,0)'});clearTimeout(window.__s3g);window.__s3g=setTimeout(()=>{g.style.opacity='0';g.style.transform='translate(-50%,-12px)'},2600)}catch(e){}}
@@ -9694,7 +9694,7 @@ async function onUser(u){const CLS=S().CLS();const deliberate=authAttempt;authAt
   CLS.teacher={name:CFG.teacherName||'Teacher'};busy=false;S().setSESS({role:'teacher',name:CLS.teacher.name});S().start();idleStart();C.loadTeacher().catch(()=>{});
   /* v201: s3Srv.checkResume() was never called, so the "Unfinished session found" banner (and the
      picker points it restores from liveSessions) could not appear on a second teacher device. */
-  try{setTimeout(function(){if(window.s3Srv&&s3Srv.checkResume)s3Srv.checkResume()},2500)}catch(e){}
+  try{setTimeout(function(){if(window.s3Srv&&s3Srv.checkResume)s3Srv.checkResume();try{if(window.S3DEV&&S3DEV.cpRestore)S3DEV.cpRestore()}catch(e){}},2500)}catch(e){}
   return}
   const snap=await fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid));
   if(!snap.exists()){gerr='This account is not active';busy=false;await fb.Au.signOut(fb.auth);return}
@@ -18749,7 +18749,8 @@ function collect(uid){
   var wd=collectWd(uid);if(wd)p.wd=wd;
   var gb=collectGb(uid);if(keys(gb.b).length||gb.s)p.gb=mergeGb(p.gb,gb);
   var wkb=lsGet('s3wkb_'+uid,null);if(isObj(wkb))p.wkb=mergeWkb(p.wkb,wkb);
-  p.du=mergeDu(p.du,collectDu(uid));
+  var du=collectDu(uid);
+  if(isObj(p.du)||num(du.dws)||(du.tk&&du.tk.length)||keys(du.pairs).length||keys(du.caps).length)p.du=mergeDu(p.du,du);
   /* save only when one of the six stores really changed, so a quiet 90-second sync stays quiet */
   var sig=function(x){try{return JSON.stringify([x.lsb,x.rd,x.wr,x.wd,x.gb,x.wkb,x.du])}catch(e){return ''}};
   if(sig(p)!==before)S().saveProg(p);
@@ -18828,6 +18829,29 @@ function mergeProg(prog,other){
 
 window.S3DEV={collect:collect,hydrate:hydrate,mergeProg:mergeProg,
  _m:{lsb:mergeLsb,rd:mergeRd,wr:mergeWr,wd:mergeWd,gb:mergeGb,wkb:mergeWkb,du:mergeDu,state:mergeGameState}};
+
+/* the class point is wiped on logout, so a teacher who signs back in reads it from the cloud
+   before the next session starts; endSession only writes a point above zero, and this keeps
+   the device's copy from starting again at #1 and lowering it. */
+function cpRestore(){
+ try{
+  var s=S();if(!s||!s.isTeacher||!s.isTeacher())return;
+  var C=window.S3CLOUD;if(!C||!C.on||!C.fbx)return;
+  var x=C.fbx();if(!x)return;
+  var o={};try{o=JSON.parse(localStorage.getItem('s3_classprog_v1')||'{}')||{}}catch(e){o={}}
+  var list=[];try{list=(s.CLS().students||[]).map(function(z){return z&&z.cls}).filter(function(c,i,a){return c&&a.indexOf(c)===i})}catch(e){}
+  list.forEach(function(cls){
+   x.F.getDoc(x.F.doc(x.db,'classprog',String(cls))).then(function(sn){
+    if(!sn||!sn.exists())return;
+    var raw=String((sn.data()||{}).n||''),n=parseInt(raw,10)||0,fp=raw.indexOf('|')>0?raw.split('|')[1]:'';
+    if(!n)return;
+    var cur=o[cls],curN=(cur&&typeof cur==='object')?(cur.n|0):(typeof cur==='number'?cur:0);
+    if(n>curN){o[cls]={n:n,fp:fp};try{localStorage.setItem('s3_classprog_v1',JSON.stringify(o))}catch(e){}}
+   }).catch(function(){});
+  });
+ }catch(e){dbg('cpRestore',e)}
+}
+window.S3DEV.cpRestore=cpRestore;
 
 /* a student who signs in (or resumes offline) also picks the account copy up on start */
 try{var _start=S().start;S().start=function(){var r=_start.apply(this,arguments);
