@@ -8237,8 +8237,8 @@ function flat(){const f=[];T.items.forEach((it,ii)=>{if(it.qs)it.qs.forEach((q,q
 function savePr(){const st={seed:T.seed,a:T.a,i:T.i,fp:itemFp(T),last:placeItemKey(T.f[Math.max(0,(T.i||1)-1)]),t:Date.now()};S.ls.set(pk(),st);if(S.isStudent()){try{const p=S.getProg(uid());p.plr=st;S.saveProg(p)}catch(e){}}}
 /* v200: the running test also lives inside the student's progress string (p.plr), so a second
    device continues it. Same write path as everything else in prog: no new Firestore field, no rules change. */
-function acctPr(){try{if(!S.isStudent())return null;const p=S.getProg(uid());const pl=p.plr||null;return (pl&&pl.done)?null:pl}catch(e){return null}}
-function savedPr(){const a=acctPr(),l=S.ls.get(pk(),null);if(a&&(!l||(a.t||0)>=(l.t||0)))return a;return l||a}
+function acctPr(){try{if(!S.isStudent())return null;const p=S.getProg(uid());return p.plr||null}catch(e){return null}}
+function savedPr(){const a=acctPr(),l=S.ls.get(pk(),null);if(a&&a.done)return null;if(l&&l.done)return null;if(a&&(!l||(a.t||0)>=(l.t||0)))return a;return l||a}
 function resolve(f){const it=f.it;if(!it.ad||it.q)return;const pool=T.P[it.sk].filter(q=>!T.used.has(q.id));let best=[],bd=9;pool.forEach(q=>{const d=Math.abs(STEP(q)-T.cur);if(d<bd){bd=d;best=[q]}else if(d===bd)best.push(q)});const q=best.length?best[Math.floor(T.rng()*best.length)]:pool[0];T.used.add(q.id);it.q=q;it.step=STEP(q);it.cur=T.cur}
 function adapt(f,ok){if(!f.it.ad)return;T.hist.push([f.it.cur,ok?1:0]);T.cur=Math.max(1,Math.min(5,T.cur+(ok?1:-1)))}
 function placeStart(){clean();const old=readPlace();
@@ -8250,7 +8250,7 @@ async function placeGo(){ov('🧭 Placement test',card('Preparing…'));try{if(w
  T=t;T.a={};T.i=0;T.seed=seed;T.rng=mb32(seed^0x9e3779b9);T.cur=3;T.hist=[];
  T.f=flat();T.total=T.f.length;
  const rsm=placeResume(pr0,seed,itemFp(T),T.total);
- if(rsm.i>0){const A={};Object.keys(pr0.a).forEach(k=>{const v=pr0.a[k];if(v===1||v===0||v===-1)A[k]=v});T.a=A;T.i=rsm.i}
+ if(rsm.i>0){const A={};Object.keys(pr0.a).forEach(k=>{if(!(Number(k)<rsm.i))return;const v=pr0.a[k];if(v===1||v===0||v===-1)A[k]=v});T.a=A;T.i=rsm.i}
  for(let k=0;k<T.i;k++){resolve(T.f[k]);adapt(T.f[k],T.a[k])}
  let bad=rsm.restart;
  if(!bad&&T.i>0&&pr0&&pr0.last&&placeItemKey(T.f[T.i-1])!==pr0.last)bad=true;
@@ -9729,18 +9729,30 @@ function xpMergeProg(stored,local){
   if(!dupQ)addXp+=Number(e.xp)||0;
   keys.add(k);if(e.k==='q'||e.k==='rw'||e.k==='tr')qk.add(qkey);if(e.k==='bonus')bonus.add(String(e.c||''))}
  const log=base.log.concat(add).sort((x,y)=>(Number(x&&x.t)||0)-(Number(y&&y.t)||0));
- const prog={log:log.length>3000?log.slice(-3000):log,xp:base.xp+addXp,best:Math.max(a.best,b.best),cur:base.cur,days:Object.assign({},a.days),last:Math.max(a.last,b.last),note:base.note,led:{q:[],rw:[],tr:[],g:[]}};
+ /* v200a: the merge starts from a full copy of the winning side, so every field it does not manage
+    (achievements, speaking totals, exam/mock/assignment history, daily-challenge state, and anything
+    added later) survives the write. Before this the result was rebuilt from the eight normalised
+    keys only, and every sync silently erased the rest. */
+ let prog={};try{const raw=aWins?(stored||{}):(local||{});prog=JSON.parse(JSON.stringify(raw&&typeof raw==='object'?raw:{}))}catch(e){prog={}}
+ if(!prog||typeof prog!=='object'||Array.isArray(prog))prog={};
+ prog.log=log.length>3000?log.slice(-3000):log;prog.xp=base.xp+addXp;prog.best=Math.max(a.best,b.best);prog.cur=base.cur;prog.days=Object.assign({},a.days);prog.last=Math.max(a.last,b.last);prog.note=base.note;prog.led={q:[],rw:[],tr:[],g:[]};
  for(const k of Object.keys(b.days))prog.days[k]=Math.max(Number(prog.days[k])||0,Number(b.days[k])||0);
  ['q','rw','tr','g'].forEach(k=>{const s=new Set(a.led[k]);b.led[k].forEach(v=>s.add(v));prog.led[k]=Array.from(s)});
  /* v200: this merge used to keep only the XP/log keys, so every account write silently dropped the
     finished placement result (place/placeFirst), the saved running test (plr) and the chosen avatar.
-    They are carried over now: the newer copy wins, a plain string (avatar) prefers this device. */
+    They are carried over now: place and plr keep the newer copy, placeFirst keeps the earliest (the
+    first result is the one that counts), and the avatar string prefers this device. */
  try{['place','placeFirst','plr','avatar'].forEach(k=>{const A=stored&&stored[k],B=local&&local[k];
   let v=null;if(k==='avatar')v=(B?B:A);else if(A==null)v=B;else if(B==null)v=A;else if(k==='placeFirst')v=((((A&&A.t)||0)<=((B&&B.t)||0))?A:B);else v=((((B&&B.t)||0)>((A&&A.t)||0))?B:A);
   if(v!=null)prog[k]=v})}catch(e){}
+ /* v200a: a field the winning copy is missing is taken from the other copy, so a value only one side
+    holds is never lost (the winner wins only where both copies have the field). */
+ try{const oth=aWins?(local||{}):(stored||{});Object.keys(oth||{}).forEach(k=>{if(!Object.prototype.hasOwnProperty.call(prog,k)&&oth[k]!==undefined)prog[k]=oth[k]})}catch(e){}
+ /* achievements are the one preserved field where both copies can be right: keep the longer ladder. */
+ try{const A=stored&&stored.ach,B=local&&local.ach;if(A&&B){const nA=(A.list||[]).length,nB=(B.list||[]).length;prog.ach=(nB>nA||(nB===nA&&((B.at||0)>(A.at||0))))?B:A}else if(A||B)prog.ach=A||B}catch(e){}
  return {prog:prog,added:add.length,addedXp:addXp}}
 /* xpSig(p): a canonical signature of a progress copy, so a write only happens when something really changed. */
-function xpSig(p){const n=xpNormProg(p),x=p||{};return JSON.stringify([n.xp,n.log.length,n.best,n.cur,n.last,n.days,n.led,(n.log||[]).map(xpLogKey),(x.place&&x.place.t)||0,(x.placeFirst&&x.placeFirst.t)||0,(x.plr&&x.plr.t)||0,x.avatar||''])}
+function xpSig(p){const n=xpNormProg(p),x=p||{};const ks=Object.keys(x).filter(k=>!Object.prototype.hasOwnProperty.call(n,k)).sort();const rest=ks.map(k=>{let v='?';try{v=JSON.stringify(x[k])}catch(e){}return k+':'+v}).join('|');return JSON.stringify([n.xp,n.log.length,n.best,n.cur,n.last,n.days,n.led,(n.log||[]).map(xpLogKey),rest])}
 /* xpMergeBlob(stored,local,baseIsStored): the per-question device state (answers, bookmarks, SRS
    levels, rewrite/translation work). Nothing here can change XP; it is merged so neither device
    loses its own work when the two copies meet. */
