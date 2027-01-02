@@ -6366,7 +6366,9 @@ window.s3Login=function(){
  if(gateMode==='teacher'){if(hash($('g-tp').value)!==CLS.teacher.pass)return err('Wrong passcode.');SESS={role:'teacher',name:CLS.teacher.name}}
  else{const s=CLS.students.find(x=>x.id===$('g-sn').value);if(!s||hash($('g-sp').value)!==s.pin)return err('Wrong PIN. Ask your teacher if you forgot it.');SESS={role:'student',id:s.id,name:s.name};const p=getProg(s.id);p.last=Date.now();ls.set(progKey(s.id),p)}
  ls.set(K_SESS,SESS);start()};
-window.s3ClearSession=function(){['s3_class_v1','s3_picker_v1','s3_roster_v1','s3_round_v1'].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});try{const q=JSON.parse(localStorage.getItem('s3_award_q')||'[]');const left=(Array.isArray(q)?q:[]).filter(o=>o&&o.uid&&!o.bad);if(left.length)localStorage.setItem('s3_award_q',JSON.stringify(left));else localStorage.removeItem('s3_award_q')}catch(e){try{localStorage.removeItem('s3_award_q')}catch(x){}}};
+/* v201: a teacher logout also clears the class data that used to stay on the device: the per-class
+   answered sets, the attendance fallback, the session log and the class scope. */
+window.s3ClearSession=function(){['s3_class_v1','s3_picker_v1','s3_roster_v1','s3_round_v1','s3_clsans_v1','s3_att_v1','s3_sesslog_v1','s3_scope_v1','s3_classprog_v1','s3_scope_cls_v1'].forEach(function(k){try{localStorage.removeItem(k)}catch(e){}});try{const q=JSON.parse(localStorage.getItem('s3_award_q')||'[]');const left=(Array.isArray(q)?q:[]).filter(o=>o&&o.uid&&!o.bad);if(left.length)localStorage.setItem('s3_award_q',JSON.stringify(left));else localStorage.removeItem('s3_award_q')}catch(e){try{localStorage.removeItem('s3_award_q')}catch(x){}}};
 window.s3Logout=function(){if(window.S3CLOUD&&S3CLOUD.on)S3CLOUD.beforeLogout();else window.s3ClearSession();SESS=null;ls.set(K_SESS,null);resetState();if(window.s3Wall)s3Wall.clear();try{refreshChip()}catch(e){}gate()};
 function start(){gate();loadBlob();refreshAll();switchTab(SESS&&SESS.role==='teacher'?'dash':'bank');fillVoiceSel();greet();if(window.s3Wall)s3Wall.apply()}
 function greet(){try{let n='';if(SESS.role==='teacher')n=(localStorage.getItem('s3_tname')||'').trim();else n=String(SESS.name||'').trim().split(/\s+/)[0];n=n||(SESS.role==='teacher'?'Teacher':'');const t='Welcome back'+(n?', '+n:'')+'!';let g=document.getElementById('s3-greet');if(!g){g=document.createElement('div');g.id='s3-greet';g.setAttribute('role','status');g.style.cssText='position:fixed;left:50%;top:14px;transform:translate(-50%,-12px);max-width:86vw;padding:10px 20px;border-radius:999px;background:#4f46e5;color:#fff;font:700 16px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:99999;pointer-events:none;opacity:0;transition:opacity .35s,transform .35s;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';document.body.appendChild(g)}g.textContent='\uD83D\uDC4B '+t;requestAnimationFrame(()=>{g.style.opacity='1';g.style.transform='translate(-50%,0)'});clearTimeout(window.__s3g);window.__s3g=setTimeout(()=>{g.style.opacity='0';g.style.transform='translate(-50%,-12px)'},2600)}catch(e){}}
@@ -6921,7 +6923,10 @@ LESSONS.forEach(L=>{L.vocab=L.ar.map((a,i)=>({n:i+1,en:'',ar:a}));L.sents=[];
   const plain=p.replace(/\{([^|}]+)\|(\d+)\}/g,(m,w,n)=>{L.vocab[n-1].en=w;return w});
   const ns=[...p.matchAll(/\{([^|}]+)\|(\d+)\}/g)].map(m=>+m[2]);
   L.sents.push({sp:t[0],ti,plain,raw:p,ns})})})});
-const K='s3_listen_best';const best=ls=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch(e){return{}}};
+/* v201: one key per student. The old shared key could show the last student's records to the next
+   student on the same phone; it is migrated once (see s3-device-sync) and then left behind. */
+const K=()=>'s3_listen_best_'+((function(){try{const s=window.S3&&S3.SESS&&S3.SESS();return (s&&s.id)||'guest'}catch(e){return 'guest'}})());
+const best=ls=>{try{return JSON.parse(localStorage.getItem(K()))||{}}catch(e){return{}}};
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const ACCS=[['us','🇺🇸 US','en-US'],['uk','🇬🇧 UK','en-GB'],['au','🇦🇺 Australian','en-AU'],['in','🇮🇳 Indian','en-IN']];
@@ -7037,7 +7042,7 @@ const textBtn=L=>(window.S3_V106_PRACTICE&&window.S3_V106_PRACTICE.some(p=>+p.un
 const TITLE={gap:'Fill the gaps',ear:'Listen & choose',mean:'Meanings',timed:'Timed round',text:'Text questions'};
 function HRT(n,t){t=t||3;n=Math.max(0,n);return '<span style="letter-spacing:2px">'+'❤️'.repeat(n)+'🖤'.repeat(t-n)+'</span>'}
 function quizUI(){const q0=Q,L=Q.L;const v=view();
- if(Q.end||Q.i>=Q.qs.length){clearInterval(timer);let nb='';if(Q.kind==='timed'){const b=best();if(Q.score>(b[L.unit]||0)){b[L.unit]=Q.score;try{localStorage.setItem(K,JSON.stringify(b))}catch(e){};nb=' 🏆 New best!'}}
+ if(Q.end||Q.i>=Q.qs.length){clearInterval(timer);let nb='';if(Q.kind==='timed'){const b=best();if(Q.score>(b[L.unit]||0)){b[L.unit]=Q.score;try{localStorage.setItem(K(),JSON.stringify(b))}catch(e){};nb=' 🏆 New best!'}}
   v.innerHTML=head(L,TITLE[Q.kind])+'<div class="lsc" style="text-align:center"><div style="font-size:40px">'+(Q.score>=Q.qs.length*.8||Q.kind==='timed'?'🎉':'💪')+'</div><div style="font-size:20px;font-weight:800">Score: '+Q.score+(Q.kind==='timed'?' correct in 60s':' / '+Q.qs.length)+nb+'</div><div style="margin-top:12px"><button class="lsb" onclick="s3Listen.go(\'quiz\','+L.unit+',\''+Q.kind+'\')">Play again</button><button class="lsb g" onclick="s3Listen.go(\'listen\','+L.unit+')">Back to lesson</button></div></div>';return}
  const q=Q.qs[Q.i];let prompt='';
  if(q.t==='gap')prompt='<div style="font-size:17px;line-height:1.7;font-weight:600">'+esc(q.gap).replace('_____','<span style="border-bottom:3px solid var(--ac,#4f46e5);padding:0 18px">&nbsp;</span>')+'</div><button class="lsb g" onclick="s3Listen.say()">🔊 Hear the speaker</button>';
@@ -8039,7 +8044,7 @@ function openWrite(id){open={kind:'write',t:D.write.find(x=>x.id===id),shown:fal
 function wc(s){return (s.trim().match(/\S+/g)||[]).length}
 function drawTask(){if(open.t.type==='Dialogue')return drawDlg();const{t}=open,s=store(),draft=s.draft[t.id]||'',lo=+t.range.split('-')[0],hi=+t.range.split('-')[1];
  $('view-write').innerHTML='<div style="margin-bottom:10px"><button class="s3btn ghost" onclick="s3RW.backWrite()">← All tasks</button></div><div class="bg-white rounded-2xl border p-5" style="margin-bottom:14px"><div class="s3sub">'+(t.free?'Your own topic':esc(t.type)+' · Unit '+t.unit+': '+esc(UT[t.unit]||''))+'</div><div class="s3h" style="font-size:17px;margin:4px 0 8px">'+esc(t.title)+'</div><p style="font-size:15px;line-height:1.6">'+esc(t.prompt)+'</p><div class="s3lbl" style="margin-top:10px">Include</div><ul style="margin:4px 0 0 18px;font-size:14px;list-style:disc">'+t.points.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul><div class="s3sub" style="margin-top:8px">Length: '+esc(t.range)+' words</div></div>'+
- '<div class="bg-white rounded-2xl border p-5" style="margin-bottom:14px"><div class="s3lbl">Your answer</div><textarea id="w-text" class="s3in" rows="9" style="width:100%;font-size:15px;line-height:1.6" oninput="s3RW.typing()" placeholder="Write here. Your draft is saved on this device.">'+esc(draft)+'</textarea><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:8px"><span id="w-count" class="s3pill"></span>'+(open.shown?'':'<button class="s3btn" onclick="s3RW.reveal()">Show model answer and checklist</button>')+'</div></div>'+
+ '<div class="bg-white rounded-2xl border p-5" style="margin-bottom:14px"><div class="s3lbl">Your answer</div><textarea id="w-text" class="s3in" rows="9" style="width:100%;font-size:15px;line-height:1.6" oninput="s3RW.typing()" placeholder="Write here. Your draft is saved to your account.">'+esc(draft)+'</textarea><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:8px"><span id="w-count" class="s3pill"></span>'+(open.shown?'':'<button class="s3btn" onclick="s3RW.reveal()">Show model answer and checklist</button>')+'</div></div>'+
  (open.shown?model(t):'')+WC.card();typing()}
 function typing(){const e=$('w-text');if(!e||!open)return;const t=open.t,n=wc(e.value),lo=+t.range.split('-')[0],hi=+t.range.split('-')[1];const s=store();s.draft[t.id]=e.value;save(s);
  const c=$('w-count');c.textContent=n+' words';c.style.color=n===0?'':(n<lo?'#d97706':n>hi?'#e11d48':'var(--ok)')}
@@ -9686,7 +9691,11 @@ async function onUser(u){const CLS=S().CLS();const deliberate=authAttempt;authAt
   /* v144: a persistent session from before this update (no marker, not this tab) is not trusted: sign in again. */
   if(!deliberate&&!trusted()&&!tabAuth()){gerr='Please sign in again: this device is not marked as trusted.';busy=false;try{await fb.Au.signOut(fb.auth)}catch(e){}S().gate();return}
   if(trusted())S().ls.set(LAST,{uid:u.uid,teacher:1});else S().ls.set(LAST,null);
-  CLS.teacher={name:CFG.teacherName||'Teacher'};busy=false;S().setSESS({role:'teacher',name:CLS.teacher.name});S().start();idleStart();C.loadTeacher().catch(()=>{});return}
+  CLS.teacher={name:CFG.teacherName||'Teacher'};busy=false;S().setSESS({role:'teacher',name:CLS.teacher.name});S().start();idleStart();C.loadTeacher().catch(()=>{});
+  /* v201: s3Srv.checkResume() was never called, so the "Unfinished session found" banner (and the
+     picker points it restores from liveSessions) could not appear on a second teacher device. */
+  try{setTimeout(function(){if(window.s3Srv&&s3Srv.checkResume)s3Srv.checkResume();try{if(window.S3DEV&&S3DEV.cpRestore)S3DEV.cpRestore()}catch(e){}},2500)}catch(e){}
+  return}
   const snap=await fb.F.getDoc(fb.F.doc(fb.db,'students',u.uid));
   if(!snap.exists()){gerr='This account is not active';busy=false;await fb.Au.signOut(fb.auth);return}
   const d=snap.data();S().ls.set(LAST,{uid:u.uid,name:d.name,cls:d.cls});pull(u.uid,d);CLS.teacher={name:CFG.teacherName||'Teacher'};CLS.students=[{id:u.uid,name:d.name,cls:d.cls}];
@@ -9750,6 +9759,9 @@ function xpMergeProg(stored,local){
  try{const oth=aWins?(local||{}):(stored||{});Object.keys(oth||{}).forEach(k=>{if(!Object.prototype.hasOwnProperty.call(prog,k)&&oth[k]!==undefined)prog[k]=oth[k]})}catch(e){}
  /* achievements are the one preserved field where both copies can be right: keep the longer ladder. */
  try{const A=stored&&stored.ach,B=local&&local.ach;if(A&&B){const nA=(A.list||[]).length,nB=(B.list||[]).length;prog.ach=(nB>nA||(nB===nA&&((B.at||0)>(A.at||0))))?B:A}else if(A||B)prog.ach=A||B}catch(e){}
+ /* v201: the six device-sync stores merge field by field (best kept, lists joined) instead of
+    the winning copy replacing the other one, so neither device loses a badge, a result or a cap. */
+ try{if(window.S3DEV&&S3DEV.mergeProg)prog=S3DEV.mergeProg(prog,aWins?(local||{}):(stored||{}))}catch(e){}
  return {prog:prog,added:add.length,addedXp:addXp}}
 /* xpSig(p): a canonical signature of a progress copy, so a write only happens when something really changed. */
 function xpSig(p){const n=xpNormProg(p),x=p||{};const ks=Object.keys(x).filter(k=>!Object.prototype.hasOwnProperty.call(n,k)).sort();const rest=ks.map(k=>{let v='?';try{v=JSON.stringify(x[k])}catch(e){}return k+':'+v}).join('|');return JSON.stringify([n.xp,n.log.length,n.best,n.cur,n.last,n.days,n.led,(n.log||[]).map(xpLogKey),rest])}
@@ -9783,7 +9795,7 @@ function pull(uid,d){const ls=S().ls,has=!!localStorage.getItem(pk(uid)),remap=(
  else{const stored=parse(d.prog,{}),local=S().getProg(uid),m=xpMergeProg(stored,local);
   const mb=xpMergeBlob(remap(parse(d.blob,{})),ls.get(bk(uid),{})||{},(Number(stored&&stored.xp)||0)>=(Number(local&&local.xp)||0));
   m.prog.note=d.note||'';ls.set(pk(uid),m.prog);ls.set(bk(uid),mb)}
- ls.set(tk(uid),xpDocTime(d));lastH='';try{S().ls.set('s3_tp_'+uid,d.tpLog||{});applyMis(uid,d)}catch(e){}pulled=Date.now()}
+ ls.set(tk(uid),xpDocTime(d));lastH='';try{S().ls.set('s3_tp_'+uid,d.tpLog||{});applyMis(uid,d)}catch(e){}try{window.S3DEV&&S3DEV.hydrate(uid)}catch(e){}pulled=Date.now()}
 const hs=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))>>>0;return h.toString(36)+t.length}
 function snapshotOf(uid){const p=Object.assign({},S().getProg(uid));delete p.note;if(p.log&&p.log.length>1500)p.log=p.log.slice(-1500);const b=S().ls.get(bk(uid),{})||{};return{p,b,js:JSON.stringify([p,b])}}
 /* v14.2: XP on the board can only grow together with logged answers (see Firestore rules: daylog + board in one batch) */
@@ -9869,7 +9881,7 @@ async function xpGuardWrite(uid,progStr,blobStr,ts){const F=fb.F,ref=F.doc(fb.db
   if(!progChanged&&!blobChanged)return{wrote:false,unchanged:true,prog:m.prog,blob:mb,added:0,addedXp:0};
   tx.update(ref,{prog:JSON.stringify(m.prog),blob:JSON.stringify(mb),updated:ts});
   return{wrote:true,prog:m.prog,blob:mb,added:m.added,addedXp:m.addedXp}})}
-async function flush(){const ss=S().SESS();if(!ss||ss.role!=='student'||!fb||!user||user.uid!==ss.id)return;const uid=ss.id;let {p,b,js}=snapshotOf(uid);const dn0=(LG&&LG.uid===uid)?LG.dn:0;
+async function flush(){const ss=S().SESS();if(!ss||ss.role!=='student'||!fb||!user||user.uid!==ss.id)return;const uid=ss.id;try{window.S3DEV&&S3DEV.collect(uid)}catch(e){}let {p,b,js}=snapshotOf(uid);const dn0=(LG&&LG.uid===uid)?LG.dn:0;
  if(js===lastH&&!(LG&&LG.pending))return;if(flushing||!navigator.onLine)return;flushing=true;const ts=Date.now(),prev=lastH;
  const big=js.length>900000;
  let moved=false;
@@ -18606,5 +18618,250 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
   body.qb3-fm:not(.qb3-fopen) .s3-wmean{display:block;direction:rtl;text-align:right;font-family:Cairo,sans-serif;font-weight:700;font-size:12.5px;line-height:1.6;color:var(--noink,#881337);background:color-mix(in srgb,var(--noink,#881337) 8%,transparent);border:1px solid color-mix(in srgb,var(--noink,#881337) 20%,transparent);border-radius:8px;padding:3px 8px;margin:0 0 4px}
 }
 </style>
+
+<script id="s3-device-sync">
+/* ===== v201: six small stores that lived only in this browser now follow the account =====
+   They ride inside the progress string the site already saves (students/{uid}.prog), the same
+   pattern v200 used for the placement test: no new Firestore field, no rules change, and one
+   write per change on the sync that already runs.
+     prog.lsb  listening best per unit        was localStorage  s3_listen_best
+     prog.rd   reading results per passage    was  s3rw_<uid>.read
+     prog.wr   writing results per task       was  s3rw_<uid>.write
+     prog.wd   writing drafts (last 5 tasks,   was  s3rw_<uid>.draft
+               2000 characters each)
+     prog.gb   game badges + per-game bests   was  s3gb2_<uid> + s3gb_<uid>_*
+     prog.wkb  weekly-bonus milestones paid   was  s3wkb_<uid>
+     prog.du   duel guards + daily caps       was  s3_dws_/s3_dpair_/s3_tk_/s3gx_/s3sx_/s3coach_
+   Every teacher key is deliberately untouched.
+   Nothing here can change XP, answers, questions, results or any other progress field:
+   it only reads the six stores and writes them back, merged, into the same object. */
+(function(){
+'use strict';
+function S(){return window.S3}
+function dbg(where,e){try{if(window.console&&console.warn)console.warn('S3DEV '+where,e)}catch(_){}}
+function lsGet(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function num(v){return (typeof v==='number'&&isFinite(v))?v:0}
+function isObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
+function clone(o){try{return JSON.parse(JSON.stringify(o||{}))}catch(e){return {}}}
+function keys(o){return isObj(o)?Object.keys(o):[]}
+function dayKey(t){try{return S().dayKey(t)}catch(e){return new Date(t==null?Date.now():t).toISOString().slice(0,10)}}
+function recent(){return [dayKey(),dayKey(Date.now()-864e5)]}
+function me(){try{var s=S().SESS();return (s&&s.role==='student'&&s.id)?s.id:null}catch(e){return null}}
+function uidNow(){return me()}
+
+/* ---------- per-field merges (pure; each returns a new object) ---------- */
+function mergeLsb(a,b){var o=clone(a);keys(b).forEach(function(k){o[k]=Math.max(num(o[k]),num(b[k]))});return o}
+function mergeRd(a,b){var o=clone(a);keys(b).forEach(function(k){var x=o[k]||{},y=b[k]||{};o[k]={best:Math.max(num(x.best),num(y.best)),tries:Math.max(num(x.tries),num(y.tries)),t:Math.max(num(x.t),num(y.t))}});return o}
+function mergeWr(a,b){var o=clone(a);keys(b).forEach(function(k){var x=o[k],y=b[k];if(!x){o[k]=clone(y);return}
+ var sx=num(x.score),sy=num(y.score);
+ if(sy>sx||(sy===sx&&num(y.t)>num(x.t)))o[k]=clone(y)});return o}
+/* game state: best is "higher wins", except Memory Flip where the number is seconds */
+function mergeGameState(A,B){
+ var a=clone(A),b=clone(B),o={};
+ o.best=clone(a.best);keys(b.best).forEach(function(g){var x=o.best[g],y=num(b.best[g]);
+  if(x==null){o.best[g]=y;return} o.best[g]=(g==='memory')?Math.min(num(x),y||num(x)):Math.max(num(x),y)});
+ ['played','days','unlocked'].forEach(function(f){var m=clone(a[f]);keys(b[f]).forEach(function(k){m[k]=b[f][k]||1});o[f]=m});
+ ['bossWins','duelW','speedRec','tfMax'].forEach(function(f){o[f]=Math.max(num(a[f]),num(b[f]))});
+ ['flaw','pmatch','comeback','usFlaw'].forEach(function(f){o[f]=(a[f]||b[f])?1:0});
+ o.counts=clone(a.counts);keys(b.counts).forEach(function(k){o.counts[k]=Math.max(num(o.counts[k]),num(b.counts[k]))});
+ keys(b).forEach(function(k){if(!(k in o)&&!(k in a))o[k]=b[k]});
+ keys(a).forEach(function(k){if(!(k in o))o[k]=a[k]});
+ return o}
+function mergeGb(a,b){var o={b:clone(a&&a.b),s:clone(a&&a.s)};keys(b&&b.b).forEach(function(k){var x=o.b[k],y=num(b.b[k]);
+ if(x==null){o.b[k]=y;return} o.b[k]=(k==='match'||/memory/.test(k))?Math.min(num(x),y||num(x)):Math.max(num(x),y)});
+ o.s=mergeGameState(o.s,b&&b.s);return o}
+function trunc(s){return String(s==null?'':s).slice(0,2000)}
+/* drafts: last 5 tasks, 2000 characters each, ordered by when they were last edited
+   (prog.wd = {o:[ids newest first], d:{id:text}, t:{id:timestamp}}) */
+function mergeWd(a,b){
+ var A=isObj(a)?a:{},B=isObj(b)?b:{},d={},t={},ids=[];
+ (A.o||[]).concat(B.o||[]).forEach(function(id){if(ids.indexOf(id)<0)ids.push(id)});
+ ids.forEach(function(id){
+  var ta=(A.d&&A.d[id]!=null)?String(A.d[id]):null,tb=(B.d&&B.d[id]!=null)?String(B.d[id]):null;
+  var v=(ta!=null)?ta:(tb||'');if(!v)return;
+  var sa=num(A.t&&A.t[id]),sb=num(B.t&&B.t[id]);
+  d[id]=trunc(v);t[id]=Math.max(sa,sb)});
+ var order=Object.keys(d).sort(function(x,y){return num(t[y])-num(t[x])}).slice(0,5);
+ var out={o:order,d:{},t:{}};
+ order.forEach(function(id){out.d[id]=d[id];out.t[id]=t[id]});
+ return out}
+function mergeWkb(a,b){var A=isObj(a)?a:{},B=isObj(b)?b:{},wa=num(A.wk),wb=num(B.wk);
+ if(!wa&&!wb){var g=[];(A.got||[]).concat(B.got||[]).forEach(function(x){if(g.indexOf(x)<0)g.push(x)});return {wk:0,got:g}}
+ if(wb>wa)return {wk:wb,got:(B.got||[]).slice()};
+ if(wa>wb)return {wk:wa,got:(A.got||[]).slice()};
+ var g2=(A.got||[]).slice();(B.got||[]).forEach(function(x){if(g2.indexOf(x)<0)g2.push(x)});
+ return {wk:wa,got:g2}}
+/* only today and yesterday are kept: these are per-day guards, nothing older matters */
+function mergeDayMap(A,B,allowed){var o=clone(A),b=clone(B);keys(b).forEach(function(d){
+ var x=isObj(o[d])?o[d]:{},y=isObj(b[d])?b[d]:{};keys(y).forEach(function(k){x[k]=Math.max(num(x[k]),num(y[k]))});o[d]=x});
+ keys(o).forEach(function(d){if(!allowed||allowed.indexOf(d)<0)delete o[d]});return o}
+function mergeDu(a,b){var A=isObj(a)?a:{},B=isObj(b)?b:{},o={};
+ o.dws=Math.max(num(A.dws),num(B.dws));
+ var tk=(A.tk||[]).slice();(B.tk||[]).forEach(function(x){if(tk.indexOf(x)<0)tk.push(x)});
+ o.tk=tk.slice(-40);
+ o.pairs=mergeDayMap(A.pairs,B.pairs,recent());
+ o.caps=mergeDayMap(A.caps,B.caps,recent());
+ return o}
+
+function collectWd(uid){
+ var rw=lsGet('s3rw_'+uid,null),dr=(isObj(rw)&&isObj(rw.draft))?rw.draft:null;
+ if(!dr)return null;
+ var p=S().getProg(uid),cur=isObj(p.wd)?p.wd:{o:[],d:{}},out={o:(cur.o||[]).slice(),d:clone(cur.d||{}),t:clone(cur.t||{})};
+ var now=Date.now();
+ keys(dr).forEach(function(id){
+  var t=String(dr[id]==null?'':dr[id]);if(!t)return;
+  if(out.d[id]===trunc(t))return;
+  out.d[id]=trunc(t);out.t[id]=now;
+  var i=out.o.indexOf(id);if(i>=0)out.o.splice(i,1);
+  out.o.unshift(id)});
+ out.o=out.o.slice(0,5);
+ var keep={},kt={};out.o.forEach(function(id){if(out.d[id]!=null){keep[id]=out.d[id];kt[id]=num(out.t[id])}});
+ out.d=keep;out.t=kt;out.o=out.o.filter(function(id){return keep[id]!=null});
+ return out}
+
+/* ---------- reading the device ---------- */
+function collectGb(uid){
+ var out={b:{},s:null},p='s3gb_'+uid+'_';
+ try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||k.indexOf(p)!==0)continue;
+  var suf=k.slice(p.length),v=Number(localStorage.getItem(k));if(isFinite(v))out.b[suf]=v}}catch(e){}
+ var st=lsGet('s3gb2_'+uid,null);if(isObj(st))out.s=st;
+ return out}
+function collectDu(uid){
+ var out={dws:num(lsGet('s3_dws_'+uid,0)),tk:[],pairs:{},caps:{}},rs=recent();
+ rs.forEach(function(d){var pr=lsGet('s3_dpair_'+d,null);if(isObj(pr))out.pairs[d]=pr;
+  var c={g:num(lsGet('s3gx_'+uid+'_'+d,0)),s:num(lsGet('s3sx_'+uid+'_'+d,0)),c:num(lsGet('s3coach_'+uid+'_'+d,0))};
+  if(c.g||c.s||c.c)out.caps[d]=c});
+ try{var suf='_'+uid;for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+  if(!k||k.indexOf('s3_tk_')!==0||k.slice(-suf.length)!==suf)continue;
+  var code=k.slice(6,k.length-suf.length);if(code)out.tk.push(code)}}catch(e){}
+ return out}
+
+/* ---------- collect(): device -> progress string ---------- */
+function collect(uid){
+ try{
+  if(!uid||uid!==me())return;
+  var p=S().getProg(uid);if(!isObj(p))return;
+  var before=(function(){try{return JSON.stringify([p.lsb,p.rd,p.wr,p.wd,p.gb,p.wkb,p.du])}catch(e){return ''}})();
+  var lb=lsGet('s3_listen_best_'+uid,null);if(isObj(lb))p.lsb=mergeLsb(p.lsb,lb);
+  var rw=lsGet('s3rw_'+uid,null);
+  if(isObj(rw)){if(isObj(rw.read))p.rd=mergeRd(p.rd,rw.read);if(isObj(rw.write))p.wr=mergeWr(p.wr,rw.write)}
+  var wd=collectWd(uid);if(wd)p.wd=wd;
+  var gb=collectGb(uid);
+  /* only sync a game state that actually holds something, so an untouched account gains no empty object */
+  var gs=gb.s||{},gsN=keys(gs.unlocked).length+keys(gs.best).length+keys(gs.played).length+keys(gs.days).length
+    +(num(gs.bossWins)+num(gs.duelW)+num(gs.speedRec)+num(gs.tfMax))+(gs.flaw?1:0)+(gs.pmatch?1:0)+(gs.comeback?1:0)+(gs.usFlaw?1:0);
+  if(keys(gb.b).length||gsN)p.gb=mergeGb(p.gb,gb);
+  var wkb=lsGet('s3wkb_'+uid,null);
+  if(isObj(wkb)&&(wkb.got||[]).length)p.wkb=mergeWkb(p.wkb,wkb);  /* an empty paid list has nothing to remember */
+  var du=collectDu(uid);
+  if(isObj(p.du)||num(du.dws)||(du.tk&&du.tk.length)||keys(du.pairs).length||keys(du.caps).length)p.du=mergeDu(p.du,du);
+  /* save only when one of the six stores really changed, so a quiet 90-second sync stays quiet */
+  var sig=function(x){try{return JSON.stringify([x.lsb,x.rd,x.wr,x.wd,x.gb,x.wkb,x.du])}catch(e){return ''}};
+  if(sig(p)!==before)S().saveProg(p);
+ }catch(e){dbg('collect',e)}
+}
+
+/* ---------- hydrate(): progress string -> device ---------- */
+function hydrateGb(uid,G){
+ var st=lsGet('s3gb2_'+uid,null),merged=mergeGameState(st||{},G.s||{});
+ lsSet('s3gb2_'+uid,merged);
+ keys(G.b).forEach(function(suf){var k='s3gb_'+uid+'_'+suf,cur=localStorage.getItem(k),v=num(G.b[suf]);
+  if(cur==null){try{localStorage.setItem(k,String(v))}catch(e){}return}
+  var c=Number(cur);if(!isFinite(c))return;
+  var better=(suf==='match'||/memory/.test(suf))?(v<c):(v>c);
+  if(better)try{localStorage.setItem(k,String(v))}catch(e){}});
+}
+function hydrateWd(uid,W){
+ var rw=lsGet('s3rw_'+uid,{});if(!isObj(rw))rw={};var dr=isObj(rw.draft)?rw.draft:{},ch=false;
+ (W.o||[]).forEach(function(id){var t=W.d&&W.d[id];if(t==null)return;
+  if(dr[id]==null||dr[id]===''){dr[id]=t;ch=true}});
+ if(ch){rw.draft=dr;lsSet('s3rw_'+uid,rw)}
+}
+function hydrateDu(uid,D){
+ if(num(D.dws)>num(lsGet('s3_dws_'+uid,0)))lsSet('s3_dws_'+uid,num(D.dws));
+ var d=dayKey(),pr=lsGet('s3_dpair_'+d,{});if(!isObj(pr))pr={};
+ var pd=(D.pairs&&D.pairs[d])||{},ch=false;
+ keys(pd).forEach(function(k){if(num(pd[k])>num(pr[k])){pr[k]=num(pd[k]);ch=true}});
+ if(ch)lsSet('s3_dpair_'+d,pr);
+ var c=(D.caps&&D.caps[d])||{};
+ [['g','s3gx_'],['s','s3sx_'],['c','s3coach_']].forEach(function(x){
+  var k=x[1]+uid+'_'+d,v=num(c[x[0]]);
+  if(v>num(lsGet(k,0)))try{localStorage.setItem(k,String(v))}catch(e){}});
+ (D.tk||[]).forEach(function(code){var k='s3_tk_'+code+'_'+uid;
+  if(localStorage.getItem(k)==null)try{localStorage.setItem(k,'1')}catch(e){}});
+}
+/* the old shared listening key is adopted once, and only when this device's last session
+   on the site was this same student, so one student's records are never handed to another. */
+function migrateListen(uid){
+ try{
+  var mine='s3_listen_best_'+uid;if(localStorage.getItem(mine)!=null)return;
+  var legacy=localStorage.getItem('s3_listen_best');if(legacy==null)return;
+  var last=lsGet('s3_cloud_last',null);
+  if(!last||!last.uid||last.uid!==uid)return;
+  var v=JSON.parse(legacy);if(!isObj(v))return;
+  lsSet(mine,v);localStorage.removeItem('s3_listen_best');
+ }catch(e){}
+}
+function hydrate(uid){
+ try{
+  if(!uid||uid!==me())return;
+  var p=S().getProg(uid);if(!isObj(p))return;
+  migrateListen(uid);
+  if(isObj(p.lsb))lsSet('s3_listen_best_'+uid,mergeLsb(lsGet('s3_listen_best_'+uid,{}),p.lsb));
+  if(isObj(p.rd)||isObj(p.wr)){var rw=lsGet('s3rw_'+uid,{});if(!isObj(rw))rw={};
+   if(isObj(p.rd))rw.read=mergeRd(rw.read,p.rd);
+   if(isObj(p.wr))rw.write=mergeWr(rw.write,p.wr);
+   lsSet('s3rw_'+uid,rw)}
+  if(isObj(p.wd))hydrateWd(uid,p.wd);
+  if(isObj(p.gb))hydrateGb(uid,p.gb);
+  if(isObj(p.wkb))lsSet('s3wkb_'+uid,mergeWkb(lsGet('s3wkb_'+uid,{}),p.wkb));
+  if(isObj(p.du))hydrateDu(uid,p.du);
+ }catch(e){dbg('hydrate',e)}
+}
+
+/* ---------- used by xpMergeProg() so two devices keep both copies ---------- */
+function mergeProg(prog,other){
+ if(!isObj(prog))prog={};if(!isObj(other))return prog;
+ try{if(isObj(other.lsb))prog.lsb=mergeLsb(prog.lsb,other.lsb)}catch(e){}
+ try{if(isObj(other.rd))prog.rd=mergeRd(prog.rd,other.rd)}catch(e){}
+ try{if(isObj(other.wr))prog.wr=mergeWr(prog.wr,other.wr)}catch(e){}
+ try{if(isObj(other.wd))prog.wd=mergeWd(prog.wd,other.wd)}catch(e){}
+ try{if(isObj(other.gb))prog.gb=mergeGb(prog.gb,other.gb)}catch(e){}
+ try{if(isObj(other.wkb))prog.wkb=mergeWkb(prog.wkb,other.wkb)}catch(e){}
+ try{if(isObj(other.du))prog.du=mergeDu(prog.du,other.du)}catch(e){}
+ return prog}
+
+window.S3DEV={collect:collect,hydrate:hydrate,mergeProg:mergeProg,
+ _m:{lsb:mergeLsb,rd:mergeRd,wr:mergeWr,wd:mergeWd,gb:mergeGb,wkb:mergeWkb,du:mergeDu,state:mergeGameState}};
+
+/* the class point is wiped on logout, so a teacher who signs back in reads it from the cloud
+   before the next session starts; endSession only writes a point above zero, and this keeps
+   the device's copy from starting again at #1 and lowering it. */
+function cpRestore(){
+ try{
+  var s=S();if(!s||!s.isTeacher||!s.isTeacher())return;
+  var C=window.S3CLOUD;if(!C||!C.on||!C.fbx)return;
+  var x=C.fbx();if(!x)return;
+  var o={};try{o=JSON.parse(localStorage.getItem('s3_classprog_v1')||'{}')||{}}catch(e){o={}}
+  var list=[];try{list=(s.CLS().students||[]).map(function(z){return z&&z.cls}).filter(function(c,i,a){return c&&a.indexOf(c)===i})}catch(e){}
+  list.forEach(function(cls){
+   x.F.getDoc(x.F.doc(x.db,'classprog',String(cls))).then(function(sn){
+    if(!sn||!sn.exists())return;
+    var raw=String((sn.data()||{}).n||''),n=parseInt(raw,10)||0,fp=raw.indexOf('|')>0?raw.split('|')[1]:'';
+    if(!n)return;
+    var cur=o[cls],curN=(cur&&typeof cur==='object')?(cur.n|0):(typeof cur==='number'?cur:0);
+    if(n>curN){o[cls]={n:n,fp:fp};try{localStorage.setItem('s3_classprog_v1',JSON.stringify(o))}catch(e){}}
+   }).catch(function(){});
+  });
+ }catch(e){dbg('cpRestore',e)}
+}
+window.S3DEV.cpRestore=cpRestore;
+
+/* a student who signs in (or resumes offline) also picks the account copy up on start */
+try{var _start=S().start;S().start=function(){var r=_start.apply(this,arguments);
+ try{var u=me();if(u)hydrate(u)}catch(e){}return r}}catch(e){}
+})();
+</script>
 </body>
 </html>
