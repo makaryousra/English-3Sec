@@ -18638,6 +18638,7 @@ body.qb3-fm .qb3-fhead #qb3-setg{padding:4px 11px;font-size:12px}
 (function(){
 'use strict';
 function S(){return window.S3}
+function dbg(where,e){try{if(window.console&&console.warn)console.warn('S3DEV '+where,e)}catch(_){}}
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function num(v){return (typeof v==='number'&&isFinite(v))?v:0}
@@ -18671,17 +18672,19 @@ function mergeGb(a,b){var o={b:clone(a&&a.b),s:clone(a&&a.s)};keys(b&&b.b).forEa
  if(x==null){o.b[k]=y;return} o.b[k]=(k==='match'||/memory/.test(k))?Math.min(num(x),y||num(x)):Math.max(num(x),y)});
  o.s=mergeGameState(o.s,b&&b.s);return o}
 function trunc(s){return String(s==null?'':s).slice(0,2000)}
-/* drafts: last 5 tasks, 2000 characters each; o is the recency order, most recent first */
+/* drafts: last 5 tasks, 2000 characters each, ordered by when they were last edited
+   (prog.wd = {o:[ids newest first], d:{id:text}, t:{id:timestamp}}) */
 function mergeWd(a,b){
- var A=isObj(a)?a:{},B=isObj(b)?b:{},o=[],d={};
- (A.o||[]).concat(B.o||[]).forEach(function(id){if(o.indexOf(id)<0)o.push(id)});
- o.forEach(function(id){
+ var A=isObj(a)?a:{},B=isObj(b)?b:{},d={},t={},ids=[];
+ (A.o||[]).concat(B.o||[]).forEach(function(id){if(ids.indexOf(id)<0)ids.push(id)});
+ ids.forEach(function(id){
   var ta=(A.d&&A.d[id]!=null)?String(A.d[id]):null,tb=(B.d&&B.d[id]!=null)?String(B.d[id]):null;
-  var t=(ta!=null)?ta:(tb||'');if(t)d[id]=trunc(t)});
- var out={o:[],d:{}};
- o.forEach(function(id){if(d[id]!=null){out.o.push(id);out.d[id]=d[id]}});
- out.o=out.o.slice(0,5);
- keys(out.d).forEach(function(id){if(out.o.indexOf(id)<0)delete out.d[id]});
+  var v=(ta!=null)?ta:(tb||'');if(!v)return;
+  var sa=num(A.t&&A.t[id]),sb=num(B.t&&B.t[id]);
+  d[id]=trunc(v);t[id]=Math.max(sa,sb)});
+ var order=Object.keys(d).sort(function(x,y){return num(t[y])-num(t[x])}).slice(0,5);
+ var out={o:order,d:{},t:{}};
+ order.forEach(function(id){out.d[id]=d[id];out.t[id]=t[id]});
  return out}
 function mergeWkb(a,b){var A=isObj(a)?a:{},B=isObj(b)?b:{},wa=num(A.wk),wb=num(B.wk);
  if(!wa&&!wb){var g=[];(A.got||[]).concat(B.got||[]).forEach(function(x){if(g.indexOf(x)<0)g.push(x)});return {wk:0,got:g}}
@@ -18704,16 +18707,17 @@ function mergeDu(a,b){var A=isObj(a)?a:{},B=isObj(b)?b:{},o={};
 function collectWd(uid){
  var rw=lsGet('s3rw_'+uid,null),dr=(isObj(rw)&&isObj(rw.draft))?rw.draft:null;
  if(!dr)return null;
- var p=S().getProg(uid),cur=isObj(p.wd)?p.wd:{o:[],d:{}},out={o:(cur.o||[]).slice(),d:clone(cur.d||{})};
+ var p=S().getProg(uid),cur=isObj(p.wd)?p.wd:{o:[],d:{}},out={o:(cur.o||[]).slice(),d:clone(cur.d||{}),t:clone(cur.t||{})};
+ var now=Date.now();
  keys(dr).forEach(function(id){
   var t=String(dr[id]==null?'':dr[id]);if(!t)return;
   if(out.d[id]===trunc(t))return;
-  out.d[id]=trunc(t);
+  out.d[id]=trunc(t);out.t[id]=now;
   var i=out.o.indexOf(id);if(i>=0)out.o.splice(i,1);
   out.o.unshift(id)});
  out.o=out.o.slice(0,5);
- var keep={};out.o.forEach(function(id){if(out.d[id]!=null)keep[id]=out.d[id]});
- out.d=keep;out.o=out.o.filter(function(id){return keep[id]!=null});
+ var keep={},kt={};out.o.forEach(function(id){if(out.d[id]!=null){keep[id]=out.d[id];kt[id]=num(out.t[id])}});
+ out.d=keep;out.t=kt;out.o=out.o.filter(function(id){return keep[id]!=null});
  return out}
 
 /* ---------- reading the device ---------- */
@@ -18738,6 +18742,7 @@ function collect(uid){
  try{
   if(!uid||uid!==me())return;
   var p=S().getProg(uid);if(!isObj(p))return;
+  var before=(function(){try{return JSON.stringify([p.lsb,p.rd,p.wr,p.wd,p.gb,p.wkb,p.du])}catch(e){return ''}})();
   var lb=lsGet('s3_listen_best_'+uid,null);if(isObj(lb))p.lsb=mergeLsb(p.lsb,lb);
   var rw=lsGet('s3rw_'+uid,null);
   if(isObj(rw)){if(isObj(rw.read))p.rd=mergeRd(p.rd,rw.read);if(isObj(rw.write))p.wr=mergeWr(p.wr,rw.write)}
@@ -18745,8 +18750,10 @@ function collect(uid){
   var gb=collectGb(uid);if(keys(gb.b).length||gb.s)p.gb=mergeGb(p.gb,gb);
   var wkb=lsGet('s3wkb_'+uid,null);if(isObj(wkb))p.wkb=mergeWkb(p.wkb,wkb);
   p.du=mergeDu(p.du,collectDu(uid));
-  S().saveProg(p);
- }catch(e){}
+  /* save only when one of the six stores really changed, so a quiet 90-second sync stays quiet */
+  var sig=function(x){try{return JSON.stringify([x.lsb,x.rd,x.wr,x.wd,x.gb,x.wkb,x.du])}catch(e){return ''}};
+  if(sig(p)!==before)S().saveProg(p);
+ }catch(e){dbg('collect',e)}
 }
 
 /* ---------- hydrate(): progress string -> device ---------- */
@@ -18804,7 +18811,7 @@ function hydrate(uid){
   if(isObj(p.gb))hydrateGb(uid,p.gb);
   if(isObj(p.wkb))lsSet('s3wkb_'+uid,mergeWkb(lsGet('s3wkb_'+uid,{}),p.wkb));
   if(isObj(p.du))hydrateDu(uid,p.du);
- }catch(e){}
+ }catch(e){dbg('hydrate',e)}
 }
 
 /* ---------- used by xpMergeProg() so two devices keep both copies ---------- */
